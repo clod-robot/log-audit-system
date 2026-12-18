@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SysUserMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SysUser">
+    <id column="id" property="id"/>
+    <result column="username" property="username"/>
+    <result column="password" property="password"/>
+    <result column="real_name" property="realName"/>
+    <result column="email" property="email"/>
+    <result column="phone" property="phone"/>
+    <result column="role" property="role"/>
+    <result column="node_code" property="nodeCode"/>
+    <result column="data_scope_override" property="dataScopeOverride"/>
+    <result column="status" property="status"/>
+    <result column="last_login_time" property="lastLoginTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, username, password, real_name, email, phone, role, node_code, data_scope_override, status, last_login_time, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SysUser">
+    INSERT INTO sys_user
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="username != null">username,</if>
+      <if test="password != null">password,</if>
+      <if test="realName != null">real_name,</if>
+      <if test="email != null">email,</if>
+      <if test="phone != null">phone,</if>
+      <if test="role != null">role,</if>
+      <if test="nodeCode != null">node_code,</if>
+      <if test="dataScopeOverride != null">data_scope_override,</if>
+      <if test="status != null">status,</if>
+      <if test="lastLoginTime != null">last_login_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="username != null">#{username},</if>
+      <if test="password != null">#{password},</if>
+      <if test="realName != null">#{realName},</if>
+      <if test="email != null">#{email},</if>
+      <if test="phone != null">#{phone},</if>
+      <if test="role != null">#{role},</if>
+      <if test="nodeCode != null">#{nodeCode},</if>
+      <if test="dataScopeOverride != null">#{dataScopeOverride},</if>
+      <if test="status != null">#{status},</if>
+      <if test="lastLoginTime != null">#{lastLoginTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SysUser">
+    UPDATE sys_user
+    <set>
+      <if test="username != null">username = #{username},</if>
+      <if test="password != null">password = #{password},</if>
+      <if test="realName != null">real_name = #{realName},</if>
+      <if test="email != null">email = #{email},</if>
+      <if test="phone != null">phone = #{phone},</if>
+      <if test="role != null">role = #{role},</if>
+      <if test="nodeCode != null">node_code = #{nodeCode},</if>
+      <if test="dataScopeOverride != null">data_scope_override = #{dataScopeOverride},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="lastLoginTime != null">last_login_time = #{lastLoginTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE sys_user SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectByUsername" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user
+    WHERE username = #{username} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="selectAllOrderedByUsername" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user
+    WHERE deleted = 0
+    ORDER BY username ASC
+  </select>
+
+
+</mapper>

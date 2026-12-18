@@ -1,0 +1,278 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AlertEventMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.AlertEvent">
+    <id column="id" property="id"/>
+    <result column="event_id" property="eventId"/>
+    <result column="alert_title" property="alertTitle"/>
+    <result column="alert_type" property="alertType"/>
+    <result column="threat_level" property="threatLevel"/>
+    <result column="rule_id" property="ruleId"/>
+    <result column="rule_name" property="ruleName"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="dest_ip" property="destIp"/>
+    <result column="user_name" property="userName"/>
+    <result column="asset_name" property="assetName"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="geo_country" property="geoCountry"/>
+    <result column="geo_city" property="geoCity"/>
+    <result column="raw_message" property="rawMessage"/>
+    <result column="status" property="status"/>
+    <result column="handle_by" property="handleBy"/>
+    <result column="handle_remark" property="handleRemark"/>
+    <result column="event_time" property="eventTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, event_id, alert_title, alert_type, threat_level, rule_id, rule_name, source_ip, dest_ip, user_name, asset_name, risk_score, geo_country, geo_city, raw_message, status, handle_by, handle_remark, event_time, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.AlertEvent">
+    INSERT INTO alert_event
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="eventId != null">event_id,</if>
+      <if test="alertTitle != null">alert_title,</if>
+      <if test="alertType != null">alert_type,</if>
+      <if test="threatLevel != null">threat_level,</if>
+      <if test="ruleId != null">rule_id,</if>
+      <if test="ruleName != null">rule_name,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="destIp != null">dest_ip,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="assetName != null">asset_name,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="geoCountry != null">geo_country,</if>
+      <if test="geoCity != null">geo_city,</if>
+      <if test="rawMessage != null">raw_message,</if>
+      <if test="status != null">status,</if>
+      <if test="handleBy != null">handle_by,</if>
+      <if test="handleRemark != null">handle_remark,</if>
+      <if test="eventTime != null">event_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="eventId != null">#{eventId},</if>
+      <if test="alertTitle != null">#{alertTitle},</if>
+      <if test="alertType != null">#{alertType},</if>
+      <if test="threatLevel != null">#{threatLevel},</if>
+      <if test="ruleId != null">#{ruleId},</if>
+      <if test="ruleName != null">#{ruleName},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="destIp != null">#{destIp},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="assetName != null">#{assetName},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="geoCountry != null">#{geoCountry},</if>
+      <if test="geoCity != null">#{geoCity},</if>
+      <if test="rawMessage != null">#{rawMessage},</if>
+      <if test="status != null">#{status},</if>
+      <if test="handleBy != null">#{handleBy},</if>
+      <if test="handleRemark != null">#{handleRemark},</if>
+      <if test="eventTime != null">#{eventTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.AlertEvent">
+    UPDATE alert_event
+    <set>
+      <if test="eventId != null">event_id = #{eventId},</if>
+      <if test="alertTitle != null">alert_title = #{alertTitle},</if>
+      <if test="alertType != null">alert_type = #{alertType},</if>
+      <if test="threatLevel != null">threat_level = #{threatLevel},</if>
+      <if test="ruleId != null">rule_id = #{ruleId},</if>
+      <if test="ruleName != null">rule_name = #{ruleName},</if>
+      <if test="sourceIp != null">source_ip = #{sourceIp},</if>
+      <if test="destIp != null">dest_ip = #{destIp},</if>
+      <if test="userName != null">user_name = #{userName},</if>
+      <if test="assetName != null">asset_name = #{assetName},</if>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="geoCountry != null">geo_country = #{geoCountry},</if>
+      <if test="geoCity != null">geo_city = #{geoCity},</if>
+      <if test="rawMessage != null">raw_message = #{rawMessage},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="handleBy != null">handle_by = #{handleBy},</if>
+      <if test="handleRemark != null">handle_remark = #{handleRemark},</if>
+      <if test="eventTime != null">event_time = #{eventTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_event
+    WHERE id = #{id} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE alert_event SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_event
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 告警聚合统计（原注解 SQL） ===== -->
+  <select id="countByLevel" resultType="java.util.Map">
+    SELECT threat_level AS threatLevel, COUNT(*) AS cnt FROM alert_event WHERE deleted = 0 GROUP BY threat_level
+  </select>
+
+  <select id="countByType" resultType="java.util.Map">
+    SELECT alert_type AS alertType, COUNT(*) AS cnt FROM alert_event WHERE deleted = 0
+    GROUP BY alert_type ORDER BY cnt DESC LIMIT 10
+  </select>
+
+  <select id="countByGeo" resultType="java.util.Map">
+    SELECT COALESCE(NULLIF(geo_country, ''), '未知') AS geoCountry, COUNT(*) AS cnt
+    FROM alert_event WHERE deleted = 0 GROUP BY geoCountry ORDER BY cnt DESC LIMIT 8
+  </select>
+
+  <select id="countByHour" resultType="java.util.Map">
+    SELECT DATE_FORMAT(event_time, '%Y-%m-%d %H') AS bucket, COUNT(*) AS cnt
+    FROM alert_event WHERE deleted = 0 AND event_time &gt;= #{from}
+    GROUP BY bucket ORDER BY bucket
+  </select>
+
+  <!-- ===== 数据范围过滤（alert_event 无归属列：SELF 按账号，NODE 默认拒绝） ===== -->
+  <sql id="AlertScope">
+    <if test="q.scope != null">
+      <choose>
+        <when test="q.scope.mode == 'SELF'">AND user_name = #{q.scope.username}</when>
+        <when test="q.scope.showUnassigned"></when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+    </if>
+  </sql>
+
+  <sql id="AlertSearchWhere">
+    <where>
+      deleted = 0
+      <include refid="AlertScope"/>
+      <if test="q.id != null">AND id = #{q.id}</if>
+      <if test="q.keyword != null and q.keyword != ''">
+        AND (alert_title LIKE CONCAT('%', #{q.keyword}, '%')
+          OR source_ip LIKE CONCAT('%', #{q.keyword}, '%')
+          OR user_name LIKE CONCAT('%', #{q.keyword}, '%'))
+      </if>
+      <if test="q.threatLevel != null">AND threat_level = #{q.threatLevel}</if>
+      <if test="q.status != null">AND status = #{q.status}</if>
+      <if test="q.alertType != null">AND alert_type = #{q.alertType}</if>
+      <if test="q.sourceIp != null">AND source_ip = #{q.sourceIp}</if>
+      <if test="q.userName != null">AND user_name = #{q.userName}</if>
+    </where>
+  </sql>
+
+  <select id="search" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_event
+    <include refid="AlertSearchWhere"/>
+    <!-- 与 idx_deleted_event_time(deleted, event_time) 对齐，id 兜底稳定分页 -->
+    ORDER BY event_time DESC, id DESC
+    LIMIT #{q.offset}, #{q.limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM alert_event
+    <include refid="AlertSearchWhere"/>
+  </select>
+
+  <select id="searchByIdScoped" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_event
+    <include refid="AlertSearchWhere"/>
+    LIMIT 1
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM alert_event
+    <where>
+      deleted = 0
+      <include refid="AlertScope"/>
+    </where>
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(*) FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.status != null">AND status = #{q.status}</if>
+      <include refid="AlertScope"/>
+    </where>
+  </select>
+
+  <select id="countByLevelScoped" resultType="java.util.Map">
+    SELECT threat_level AS threatLevel, COUNT(*) AS cnt FROM alert_event
+    <where>
+      deleted = 0
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY threat_level
+  </select>
+
+  <select id="countByTypeScoped" resultType="java.util.Map">
+    SELECT alert_type AS alertType, COUNT(*) AS cnt FROM alert_event
+    <where>
+      deleted = 0
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY alert_type ORDER BY cnt DESC LIMIT 10
+  </select>
+
+  <select id="countByGeoScoped" resultType="java.util.Map">
+    SELECT COALESCE(NULLIF(geo_country, ''), '未知') AS geoCountry, COUNT(*) AS cnt
+    FROM alert_event
+    <where>
+      deleted = 0
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY geoCountry ORDER BY cnt DESC LIMIT 8
+  </select>
+
+  <select id="countByHourScoped" resultType="java.util.Map">
+    SELECT DATE_FORMAT(event_time, '%Y-%m-%d %H') AS bucket, COUNT(*) AS cnt
+    FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.from != null">AND event_time &gt;= #{q.from}</if>
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY bucket ORDER BY bucket
+  </select>
+
+
+  <select id="countSince" resultType="long">
+    SELECT COUNT(*) FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.from != null">AND event_time &gt;= #{q.from}</if>
+      <if test="q.status != null">AND status = #{q.status}</if>
+      <if test="q.threatLevel != null">AND threat_level = #{q.threatLevel}</if>
+      <if test="q.alertType != null">AND alert_type = #{q.alertType}</if>
+      <if test="q.sourceIp != null">AND source_ip = #{q.sourceIp}</if>
+      <if test="q.userName != null">AND user_name = #{q.userName}</if>
+      <include refid="AlertScope"/>
+    </where>
+  </select>
+
+  <select id="countByTypeSince" resultType="java.util.Map">
+    SELECT alert_type AS alertType, COUNT(*) AS cnt FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.from != null">AND event_time &gt;= #{q.from}</if>
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY alert_type ORDER BY cnt DESC LIMIT 10
+  </select>
+
+</mapper>

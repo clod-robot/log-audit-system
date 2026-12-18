@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  操作日志（三权分立监督数据）：
+  - 故意不提供 update/delete 语句，审计记录只增不改不删
+  - 查询全部走 idx_op_time / idx_op_user 索引
+-->
+<mapper namespace="com.audit.mapper.OperationLogMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.OperationLog">
+    <id column="id" property="id"/>
+    <result column="username" property="username"/>
+    <result column="role" property="role"/>
+    <result column="http_method" property="httpMethod"/>
+    <result column="uri" property="uri"/>
+    <result column="params" property="params"/>
+    <result column="result_code" property="resultCode"/>
+    <result column="http_status" property="httpStatus"/>
+    <result column="client_ip" property="clientIp"/>
+    <result column="cost_ms" property="costMs"/>
+    <result column="success" property="success"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, username, role, http_method, uri, params, result_code, http_status,
+    client_ip, cost_ms, success, create_time
+  </sql>
+
+  <sql id="SearchWhere">
+    <where>
+      <if test="username != null and username != ''">AND username = #{username}</if>
+      <if test="httpMethod != null and httpMethod != ''">AND http_method = #{httpMethod}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (uri LIKE CONCAT('%', #{keyword}, '%') OR params LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="startTime != null and startTime != ''">AND create_time &gt;= #{startTime}</if>
+      <if test="endTime != null and endTime != ''">AND create_time &lt; #{endTime}</if>
+      <if test="success != null">AND success = #{success}</if>
+    </where>
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.OperationLog">
+    INSERT INTO operation_log
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="username != null">username,</if>
+      <if test="role != null">role,</if>
+      <if test="httpMethod != null">http_method,</if>
+      <if test="uri != null">uri,</if>
+      <if test="params != null">params,</if>
+      <if test="resultCode != null">result_code,</if>
+      <if test="httpStatus != null">http_status,</if>
+      <if test="clientIp != null">client_ip,</if>
+      <if test="costMs != null">cost_ms,</if>
+      <if test="success != null">success,</if>
+      <if test="createTime != null">create_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="username != null">#{username},</if>
+      <if test="role != null">#{role},</if>
+      <if test="httpMethod != null">#{httpMethod},</if>
+      <if test="uri != null">#{uri},</if>
+      <if test="params != null">#{params},</if>
+      <if test="resultCode != null">#{resultCode},</if>
+      <if test="httpStatus != null">#{httpStatus},</if>
+      <if test="clientIp != null">#{clientIp},</if>
+      <if test="costMs != null">#{costMs},</if>
+      <if test="success != null">#{success},</if>
+      <if test="createTime != null">#{createTime},</if>
+    </trim>
+  </insert>
+
+  <!-- 批量插入：固定列 + 多行 VALUES -->
+  <insert id="insertBatch">
+    INSERT INTO operation_log (
+      id, username, role, http_method, uri, params, result_code, http_status,
+      client_ip, cost_ms, success, create_time
+    ) VALUES
+    <foreach collection="list" item="o" separator=",">
+      (
+        #{o.id}, #{o.username}, #{o.role}, #{o.httpMethod}, #{o.uri}, #{o.params},
+        #{o.resultCode}, #{o.httpStatus}, #{o.clientIp}, #{o.costMs}, #{o.success}, #{o.createTime}
+      )
+    </foreach>
+  </insert>
+
+  <!-- 按 create_time 倒序 + id 兜底，配合 idx_op_time 索引反向扫描 -->
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM operation_log
+    <include refid="SearchWhere"/>
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM operation_log
+    <include refid="SearchWhere"/>
+  </select>
+
+  <select id="countSince" resultType="long">
+    SELECT COUNT(*) FROM operation_log WHERE create_time &gt;= #{from}
+  </select>
+
+</mapper>

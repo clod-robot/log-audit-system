@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.LogArchiveManifestMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.LogArchiveManifest">
+    <id column="id" property="id"/>
+    <result column="archive_id" property="archiveId"/>
+    <result column="partition_date" property="partitionDate"/>
+    <result column="file_name" property="fileName"/>
+    <result column="file_path" property="filePath"/>
+    <result column="record_count" property="recordCount"/>
+    <result column="raw_bytes" property="rawBytes"/>
+    <result column="compressed_bytes" property="compressedBytes"/>
+    <result column="checksum" property="checksum"/>
+    <result column="prev_hash" property="prevHash"/>
+    <result column="chain_hash" property="chainHash"/>
+    <result column="compression" property="compression"/>
+    <result column="storage_volume" property="storageVolume"/>
+    <result column="status" property="status"/>
+    <result column="backup_status" property="backupStatus"/>
+    <result column="backup_target" property="backupTarget"/>
+    <result column="backup_time" property="backupTime"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, archive_id, partition_date, file_name, file_path, record_count, raw_bytes, compressed_bytes, checksum, prev_hash, chain_hash, compression, storage_volume, status, backup_status, backup_target, backup_time, create_time
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.LogArchiveManifest">
+    INSERT INTO log_archive_manifest
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="archiveId != null">archive_id,</if>
+      <if test="partitionDate != null">partition_date,</if>
+      <if test="fileName != null">file_name,</if>
+      <if test="filePath != null">file_path,</if>
+      <if test="recordCount != null">record_count,</if>
+      <if test="rawBytes != null">raw_bytes,</if>
+      <if test="compressedBytes != null">compressed_bytes,</if>
+      <if test="checksum != null">checksum,</if>
+      <if test="prevHash != null">prev_hash,</if>
+      <if test="chainHash != null">chain_hash,</if>
+      <if test="compression != null">compression,</if>
+      <if test="storageVolume != null">storage_volume,</if>
+      <if test="status != null">status,</if>
+      <if test="backupStatus != null">backup_status,</if>
+      <if test="backupTarget != null">backup_target,</if>
+      <if test="backupTime != null">backup_time,</if>
+      <if test="createTime != null">create_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="archiveId != null">#{archiveId},</if>
+      <if test="partitionDate != null">#{partitionDate},</if>
+      <if test="fileName != null">#{fileName},</if>
+      <if test="filePath != null">#{filePath},</if>
+      <if test="recordCount != null">#{recordCount},</if>
+      <if test="rawBytes != null">#{rawBytes},</if>
+      <if test="compressedBytes != null">#{compressedBytes},</if>
+      <if test="checksum != null">#{checksum},</if>
+      <if test="prevHash != null">#{prevHash},</if>
+      <if test="chainHash != null">#{chainHash},</if>
+      <if test="compression != null">#{compression},</if>
+      <if test="storageVolume != null">#{storageVolume},</if>
+      <if test="status != null">#{status},</if>
+      <if test="backupStatus != null">#{backupStatus},</if>
+      <if test="backupTarget != null">#{backupTarget},</if>
+      <if test="backupTime != null">#{backupTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.LogArchiveManifest">
+    UPDATE log_archive_manifest
+    <set>
+      <if test="archiveId != null">archive_id = #{archiveId},</if>
+      <if test="partitionDate != null">partition_date = #{partitionDate},</if>
+      <if test="fileName != null">file_name = #{fileName},</if>
+      <if test="filePath != null">file_path = #{filePath},</if>
+      <if test="recordCount != null">record_count = #{recordCount},</if>
+      <if test="rawBytes != null">raw_bytes = #{rawBytes},</if>
+      <if test="compressedBytes != null">compressed_bytes = #{compressedBytes},</if>
+      <if test="checksum != null">checksum = #{checksum},</if>
+      <if test="prevHash != null">prev_hash = #{prevHash},</if>
+      <if test="chainHash != null">chain_hash = #{chainHash},</if>
+      <if test="compression != null">compression = #{compression},</if>
+      <if test="storageVolume != null">storage_volume = #{storageVolume},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="backupStatus != null">backup_status = #{backupStatus},</if>
+      <if test="backupTarget != null">backup_target = #{backupTarget},</if>
+      <if test="backupTime != null">backup_time = #{backupTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest WHERE id = #{id}
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM log_archive_manifest WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+  <select id="selectByPartitionDateActive" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE partition_date = #{day} AND status &lt;&gt; 'PURGED'
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <select id="selectByArchiveId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE archive_id = #{archiveId}
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <select id="selectAllActiveOrderById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE status &lt;&gt; 'PURGED'
+    ORDER BY id ASC
+  </select>
+
+  <select id="selectAllOrderById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    ORDER BY id ASC
+  </select>
+
+  <sql id="Search_Where">
+    <where>
+      <if test="status != null and status != ''">status = #{status}</if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    <include refid="Search_Where"/>
+    ORDER BY partition_date DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM log_archive_manifest
+    <include refid="Search_Where"/>
+  </select>
+
+  <select id="countByPartitionDate" resultType="long">
+    SELECT COUNT(*) FROM log_archive_manifest WHERE partition_date = #{day}
+  </select>
+
+  <select id="selectLatestChainHash" resultType="string">
+    SELECT chain_hash FROM log_archive_manifest
+    ORDER BY id DESC LIMIT 1
+  </select>
+
+  <select id="selectBackupCandidates" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE status &lt;&gt; 'PURGED'
+      AND (backup_status &lt;&gt; 'DONE' OR backup_status IS NULL)
+    ORDER BY id ASC
+  </select>
+
+  <select id="countBackupPending" resultType="long">
+    SELECT COUNT(*) FROM log_archive_manifest
+    WHERE status &lt;&gt; 'PURGED'
+      AND (backup_status &lt;&gt; 'DONE' OR backup_status IS NULL)
+  </select>
+
+  <select id="countBackupDone" resultType="long">
+    SELECT COUNT(*) FROM log_archive_manifest WHERE backup_status = 'DONE'
+  </select>
+
+  <select id="selectLatestBackupTime" resultType="java.time.LocalDateTime">
+    SELECT backup_time FROM log_archive_manifest
+    WHERE backup_status = 'DONE'
+    ORDER BY backup_time DESC LIMIT 1
+  </select>
+
+  <select id="selectActiveOrderByPartitionDate" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE status &lt;&gt; 'PURGED'
+    ORDER BY partition_date ASC
+  </select>
+
+  <select id="selectExpiredBefore" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM log_archive_manifest
+    WHERE partition_date &lt; #{cutoff} AND status &lt;&gt; 'PURGED'
+    ORDER BY partition_date ASC
+  </select>
+
+  <!-- 归档流水线：按 id 游标增量读取时间窗内审计日志 -->
+  <select id="selectAuditLogBatch" resultType="com.audit.entity.AuditLog">
+    SELECT id, log_time, log_type, vendor, product, event_name, event_category,
+           source_ip, dest_ip, source_port, dest_port, protocol, user_name, host_name,
+           threat_level, risk_score, raw_message, geo_country, geo_city, extra_json,
+           parse_status, parser_name, watermark
+    FROM audit_log
+    WHERE deleted = 0
+      AND id &gt; #{lastId}
+      AND log_time &gt;= #{start}
+      AND log_time &lt; #{end}
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

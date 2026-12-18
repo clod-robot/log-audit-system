@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.collector.mapper.CollectRuleMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.collector.entity.CollectRule">
+    <id column="id" property="id"/>
+    <result column="rule_name" property="ruleName"/>
+    <result column="cloud_account_id" property="cloudAccountId"/>
+    <result column="provider" property="provider"/>
+    <result column="product_code" property="productCode"/>
+    <result column="scope_type" property="scopeType"/>
+    <result column="instance_ids" property="instanceIds"/>
+    <result column="attribute_filter" property="attributeFilter"/>
+    <result column="region_scope" property="regionScope"/>
+    <result column="auto_create" property="autoCreate"/>
+    <result column="protocol" property="protocol"/>
+    <result column="interval_sec" property="intervalSec"/>
+    <result column="enabled" property="enabled"/>
+    <result column="last_run_time" property="lastRunTime"/>
+    <result column="discovered_count" property="discoveredCount"/>
+    <result column="last_result" property="lastResult"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, rule_name, cloud_account_id, provider, product_code, scope_type, instance_ids, attribute_filter, region_scope, auto_create, protocol, interval_sec, enabled, last_run_time, discovered_count, last_result, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.collector.entity.CollectRule">
+    INSERT INTO collect_rule
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="ruleName != null">rule_name,</if>
+      <if test="cloudAccountId != null">cloud_account_id,</if>
+      <if test="provider != null">provider,</if>
+      <if test="productCode != null">product_code,</if>
+      <if test="scopeType != null">scope_type,</if>
+      <if test="instanceIds != null">instance_ids,</if>
+      <if test="attributeFilter != null">attribute_filter,</if>
+      <if test="regionScope != null">region_scope,</if>
+      <if test="autoCreate != null">auto_create,</if>
+      <if test="protocol != null">protocol,</if>
+      <if test="intervalSec != null">interval_sec,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="lastRunTime != null">last_run_time,</if>
+      <if test="discoveredCount != null">discovered_count,</if>
+      <if test="lastResult != null">last_result,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="ruleName != null">#{ruleName},</if>
+      <if test="cloudAccountId != null">#{cloudAccountId},</if>
+      <if test="provider != null">#{provider},</if>
+      <if test="productCode != null">#{productCode},</if>
+      <if test="scopeType != null">#{scopeType},</if>
+      <if test="instanceIds != null">#{instanceIds},</if>
+      <if test="attributeFilter != null">#{attributeFilter},</if>
+      <if test="regionScope != null">#{regionScope},</if>
+      <if test="autoCreate != null">#{autoCreate},</if>
+      <if test="protocol != null">#{protocol},</if>
+      <if test="intervalSec != null">#{intervalSec},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="lastRunTime != null">#{lastRunTime},</if>
+      <if test="discoveredCount != null">#{discoveredCount},</if>
+      <if test="lastResult != null">#{lastResult},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.collector.entity.CollectRule">
+    UPDATE collect_rule
+    <set>
+      <if test="ruleName != null">rule_name = #{ruleName},</if>
+      <if test="cloudAccountId != null">cloud_account_id = #{cloudAccountId},</if>
+      <if test="provider != null">provider = #{provider},</if>
+      <if test="productCode != null">product_code = #{productCode},</if>
+      <if test="scopeType != null">scope_type = #{scopeType},</if>
+      <if test="instanceIds != null">instance_ids = #{instanceIds},</if>
+      <if test="attributeFilter != null">attribute_filter = #{attributeFilter},</if>
+      <if test="regionScope != null">region_scope = #{regionScope},</if>
+      <if test="autoCreate != null">auto_create = #{autoCreate},</if>
+      <if test="protocol != null">protocol = #{protocol},</if>
+      <if test="intervalSec != null">interval_sec = #{intervalSec},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="lastRunTime != null">last_run_time = #{lastRunTime},</if>
+      <if test="discoveredCount != null">discovered_count = #{discoveredCount},</if>
+      <if test="lastResult != null">last_result = #{lastResult},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_rule WHERE id = #{id}
+    AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    UPDATE collect_rule SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_rule
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_rule
+    WHERE enabled = 1 AND deleted = 0
+    <!-- enabled 等值命中 idx_enabled，二级索引隐含主键升序，避免 filesort -->
+    ORDER BY id ASC
+  </select>
+
+  <sql id="Search_Where">
+    <where>
+      deleted = 0
+      <if test="keyword != null and keyword != ''">
+        AND rule_name LIKE CONCAT('%', #{keyword}, '%')
+      </if>
+      <if test="cloudAccountId != null">AND cloud_account_id = #{cloudAccountId}</if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_rule
+    <include refid="Search_Where"/>
+    <!-- 与 idx_deleted_create(deleted, create_time) 对齐，id 兜底稳定分页 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM collect_rule
+    <include refid="Search_Where"/>
+  </select>
+
+</mapper>

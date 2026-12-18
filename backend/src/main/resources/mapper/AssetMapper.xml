@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AssetMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.Asset">
+    <id column="id" property="id"/>
+    <result column="asset_name" property="assetName"/>
+    <result column="asset_ip" property="assetIp"/>
+    <result column="asset_type" property="assetType"/>
+    <result column="vendor" property="vendor"/>
+    <result column="model" property="model"/>
+    <result column="os" property="os"/>
+    <result column="owner" property="owner"/>
+    <result column="importance" property="importance"/>
+    <result column="status" property="status"/>
+    <result column="classified_level" property="classifiedLevel"/>
+    <result column="lifecycle_status" property="lifecycleStatus"/>
+    <result column="health_status" property="healthStatus"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="alert_count" property="alertCount"/>
+    <result column="discover_source" property="discoverSource"/>
+    <result column="last_seen_time" property="lastSeenTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="location" property="location"/>
+    <result column="tags" property="tags"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, asset_name, asset_ip, asset_type, vendor, model, os, owner, importance, status, classified_level, lifecycle_status, health_status, risk_score, alert_count, discover_source, last_seen_time, update_time, location, tags, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.Asset">
+    INSERT INTO asset
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="assetName != null">asset_name,</if>
+      <if test="assetIp != null">asset_ip,</if>
+      <if test="assetType != null">asset_type,</if>
+      <if test="vendor != null">vendor,</if>
+      <if test="model != null">model,</if>
+      <if test="os != null">os,</if>
+      <if test="owner != null">owner,</if>
+      <if test="importance != null">importance,</if>
+      <if test="status != null">status,</if>
+      <if test="classifiedLevel != null">classified_level,</if>
+      <if test="lifecycleStatus != null">lifecycle_status,</if>
+      <if test="healthStatus != null">health_status,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="alertCount != null">alert_count,</if>
+      <if test="discoverSource != null">discover_source,</if>
+      <if test="lastSeenTime != null">last_seen_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="location != null">location,</if>
+      <if test="tags != null">tags,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="assetName != null">#{assetName},</if>
+      <if test="assetIp != null">#{assetIp},</if>
+      <if test="assetType != null">#{assetType},</if>
+      <if test="vendor != null">#{vendor},</if>
+      <if test="model != null">#{model},</if>
+      <if test="os != null">#{os},</if>
+      <if test="owner != null">#{owner},</if>
+      <if test="importance != null">#{importance},</if>
+      <if test="status != null">#{status},</if>
+      <if test="classifiedLevel != null">#{classifiedLevel},</if>
+      <if test="lifecycleStatus != null">#{lifecycleStatus},</if>
+      <if test="healthStatus != null">#{healthStatus},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="alertCount != null">#{alertCount},</if>
+      <if test="discoverSource != null">#{discoverSource},</if>
+      <if test="lastSeenTime != null">#{lastSeenTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="location != null">#{location},</if>
+      <if test="tags != null">#{tags},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.Asset">
+    UPDATE asset
+    <set>
+      <if test="assetName != null">asset_name = #{assetName},</if>
+      <if test="assetIp != null">asset_ip = #{assetIp},</if>
+      <if test="assetType != null">asset_type = #{assetType},</if>
+      <if test="vendor != null">vendor = #{vendor},</if>
+      <if test="model != null">model = #{model},</if>
+      <if test="os != null">os = #{os},</if>
+      <if test="owner != null">owner = #{owner},</if>
+      <if test="importance != null">importance = #{importance},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="classifiedLevel != null">classified_level = #{classifiedLevel},</if>
+      <if test="lifecycleStatus != null">lifecycle_status = #{lifecycleStatus},</if>
+      <if test="healthStatus != null">health_status = #{healthStatus},</if>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="alertCount != null">alert_count = #{alertCount},</if>
+      <if test="discoverSource != null">discover_source = #{discoverSource},</if>
+      <if test="lastSeenTime != null">last_seen_time = #{lastSeenTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="location != null">location = #{location},</if>
+      <if test="tags != null">tags = #{tags},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset
+    WHERE id = #{id} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE asset SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 资产发现与风险评分（原注解 SQL） ===== -->
+  <select id="candidateIps" resultType="java.util.Map">
+    SELECT ip, SUM(cnt) AS cnt, MAX(last_time) AS lastTime FROM (
+      SELECT source_ip AS ip, COUNT(*) AS cnt, MAX(create_time) AS last_time FROM audit_log
+       WHERE deleted=0 AND create_time &gt;= #{from} AND source_ip IS NOT NULL AND source_ip &lt;&gt; '' GROUP BY source_ip
+      UNION ALL
+      SELECT dest_ip AS ip, COUNT(*) AS cnt, MAX(create_time) AS last_time FROM audit_log
+       WHERE deleted=0 AND create_time &gt;= #{from} AND dest_ip IS NOT NULL AND dest_ip &lt;&gt; '' GROUP BY dest_ip
+      UNION ALL
+      SELECT host_ip AS ip, COUNT(*) AS cnt, MAX(last_heartbeat) AS last_time FROM collect_agent
+       WHERE deleted=0 AND host_ip IS NOT NULL AND host_ip &lt;&gt; '' GROUP BY host_ip
+    ) t GROUP BY ip ORDER BY cnt DESC LIMIT 500
+  </select>
+
+  <select id="alertRiskByIp" resultType="java.util.Map">
+    SELECT ip, COUNT(*) AS cnt, COALESCE(MAX(threat_level),0) AS maxLevel,
+           COALESCE(SUM(risk_score),0) AS totalScore FROM (
+      SELECT source_ip AS ip, threat_level, risk_score FROM alert_event WHERE deleted=0 AND source_ip IS NOT NULL
+      UNION ALL
+      SELECT dest_ip AS ip, threat_level, risk_score FROM alert_event WHERE deleted=0 AND dest_ip IS NOT NULL
+    ) t GROUP BY ip
+  </select>
+
+  <select id="riskTop" resultType="java.util.Map">
+    SELECT asset_name AS name, asset_ip AS ip, classified_level AS level,
+           lifecycle_status AS status, risk_score AS score, alert_count AS alertCount
+    FROM asset WHERE deleted=0
+    ORDER BY COALESCE(risk_score,0) DESC, id ASC LIMIT 20
+  </select>
+
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM asset WHERE deleted = 0
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(*) FROM asset WHERE deleted = 0
+    <if test="status != null">AND status = #{status}</if>
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset WHERE deleted = 0
+  </select>
+
+  <select id="selectAllIps" resultMap="BaseResultMap">
+    SELECT id, asset_ip FROM asset WHERE deleted = 0
+  </select>
+
+  <select id="selectProbeCandidates" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset
+    WHERE deleted = 0 AND (lifecycle_status IS NULL OR lifecycle_status &lt;&gt; 'RETIRED')
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+
+  <!-- ===== 批量写：发现/探测/风险刷新从逐条写改为单语句批量写 ===== -->
+  <insert id="insertBatch">
+    INSERT INTO asset (
+      id, asset_name, asset_ip, asset_type, vendor, model, os, owner,
+      importance, status, classified_level, lifecycle_status, health_status, risk_score,
+      alert_count, discover_source, last_seen_time, update_time, location, tags, create_time, deleted
+    ) VALUES
+    <foreach collection="list" item="a" separator=",">
+      (
+        #{a.id}, #{a.assetName}, #{a.assetIp}, #{a.assetType}, #{a.vendor}, #{a.model},
+        #{a.os}, #{a.owner}, #{a.importance}, #{a.status},
+        #{a.classifiedLevel}, #{a.lifecycleStatus}, #{a.healthStatus}, #{a.riskScore},
+        #{a.alertCount}, #{a.discoverSource}, #{a.lastSeenTime}, #{a.updateTime},
+        #{a.location}, #{a.tags}, #{a.createTime}, #{a.deleted}
+      )
+    </foreach>
+  </insert>
+
+  <update id="updateProbeBatch">
+    UPDATE asset
+    SET status = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN #{a.status} </foreach>
+      ELSE status END,
+      health_status = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN #{a.healthStatus} </foreach>
+      ELSE health_status END,
+      last_seen_time = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN COALESCE(#{a.lastSeenTime}, last_seen_time) </foreach>
+      ELSE last_seen_time END,
+      update_time = NOW()
+    WHERE deleted = 0 AND id IN
+    <foreach collection="list" item="a" open="(" separator="," close=")">#{a.id}</foreach>
+  </update>
+
+  <update id="updateRiskBatch">
+    UPDATE asset
+    SET risk_score = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN #{a.riskScore} </foreach>
+      ELSE risk_score END,
+      alert_count = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN #{a.alertCount} </foreach>
+      ELSE alert_count END,
+      health_status = CASE id
+      <foreach collection="list" item="a">WHEN #{a.id} THEN #{a.healthStatus} </foreach>
+      ELSE health_status END,
+      update_time = NOW()
+    WHERE deleted = 0 AND id IN
+    <foreach collection="list" item="a" open="(" separator="," close=")">#{a.id}</foreach>
+  </update>
+
+</mapper>

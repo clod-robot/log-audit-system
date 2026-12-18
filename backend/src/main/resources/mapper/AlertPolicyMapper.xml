@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AlertPolicyMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.AlertPolicy">
+    <id column="id" property="id"/>
+    <result column="policy_name" property="policyName"/>
+    <result column="min_level" property="minLevel"/>
+    <result column="alert_type" property="alertType"/>
+    <result column="channel_types" property="channelTypes"/>
+    <result column="recipients" property="recipients"/>
+    <result column="enabled" property="enabled"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, policy_name, min_level, alert_type, channel_types, recipients, enabled, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.AlertPolicy">
+    INSERT INTO alert_policy
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="policyName != null">policy_name,</if>
+      <if test="minLevel != null">min_level,</if>
+      <if test="alertType != null">alert_type,</if>
+      <if test="channelTypes != null">channel_types,</if>
+      <if test="recipients != null">recipients,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="policyName != null">#{policyName},</if>
+      <if test="minLevel != null">#{minLevel},</if>
+      <if test="alertType != null">#{alertType},</if>
+      <if test="channelTypes != null">#{channelTypes},</if>
+      <if test="recipients != null">#{recipients},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.AlertPolicy">
+    UPDATE alert_policy
+    <set>
+      <if test="policyName != null">policy_name = #{policyName},</if>
+      <if test="minLevel != null">min_level = #{minLevel},</if>
+      <if test="alertType != null">alert_type = #{alertType},</if>
+      <if test="channelTypes != null">channel_types = #{channelTypes},</if>
+      <if test="recipients != null">recipients = #{recipients},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_policy WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE alert_policy SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_policy
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectAllOrderByCreateTimeDesc" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_policy
+    WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_policy
+    WHERE enabled = 1 AND deleted = 0
+    ORDER BY id ASC
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM alert_policy WHERE deleted = 0
+  </select>
+
+</mapper>

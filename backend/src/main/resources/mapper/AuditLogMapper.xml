@@ -1,0 +1,403 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AuditLogMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.AuditLog">
+    <id column="id" property="id"/>
+    <result column="event_id" property="eventId"/>
+    <result column="log_time" property="logTime"/>
+    <result column="log_type" property="logType"/>
+    <result column="vendor" property="vendor"/>
+    <result column="product" property="product"/>
+    <result column="event_name" property="eventName"/>
+    <result column="event_category" property="eventCategory"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="dest_ip" property="destIp"/>
+    <result column="source_port" property="sourcePort"/>
+    <result column="dest_port" property="destPort"/>
+    <result column="protocol" property="protocol"/>
+    <result column="user_name" property="userName"/>
+    <result column="host_name" property="hostName"/>
+    <result column="threat_level" property="threatLevel"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="raw_message" property="rawMessage"/>
+    <result column="rule_id" property="ruleId"/>
+    <result column="rule_name" property="ruleName"/>
+    <result column="geo_country" property="geoCountry"/>
+    <result column="geo_city" property="geoCity"/>
+    <result column="extra_json" property="extraJson"/>
+    <result column="parse_status" property="parseStatus"/>
+    <result column="parser_name" property="parserName"/>
+    <result column="watermark" property="watermark"/>
+    <result column="repeat_count" property="repeatCount"/>
+    <result column="last_time" property="lastTime"/>
+    <result column="node_code" property="nodeCode"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, event_id, log_time, log_type, vendor, product, event_name, event_category, source_ip, dest_ip, source_port, dest_port, protocol, user_name, host_name, threat_level, risk_score, raw_message, rule_id, rule_name, geo_country, geo_city, extra_json, parse_status, parser_name, watermark, repeat_count, last_time, node_code, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.AuditLog">
+    INSERT INTO audit_log
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="eventId != null">event_id,</if>
+      <if test="logTime != null">log_time,</if>
+      <if test="logType != null">log_type,</if>
+      <if test="vendor != null">vendor,</if>
+      <if test="product != null">product,</if>
+      <if test="eventName != null">event_name,</if>
+      <if test="eventCategory != null">event_category,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="destIp != null">dest_ip,</if>
+      <if test="sourcePort != null">source_port,</if>
+      <if test="destPort != null">dest_port,</if>
+      <if test="protocol != null">protocol,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="hostName != null">host_name,</if>
+      <if test="threatLevel != null">threat_level,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="rawMessage != null">raw_message,</if>
+      <if test="ruleId != null">rule_id,</if>
+      <if test="ruleName != null">rule_name,</if>
+      <if test="geoCountry != null">geo_country,</if>
+      <if test="geoCity != null">geo_city,</if>
+      <if test="extraJson != null">extra_json,</if>
+      <if test="parseStatus != null">parse_status,</if>
+      <if test="parserName != null">parser_name,</if>
+      <if test="watermark != null">watermark,</if>
+      <if test="repeatCount != null">repeat_count,</if>
+      <if test="lastTime != null">last_time,</if>
+      <if test="nodeCode != null">node_code,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="eventId != null">#{eventId},</if>
+      <if test="logTime != null">#{logTime},</if>
+      <if test="logType != null">#{logType},</if>
+      <if test="vendor != null">#{vendor},</if>
+      <if test="product != null">#{product},</if>
+      <if test="eventName != null">#{eventName},</if>
+      <if test="eventCategory != null">#{eventCategory},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="destIp != null">#{destIp},</if>
+      <if test="sourcePort != null">#{sourcePort},</if>
+      <if test="destPort != null">#{destPort},</if>
+      <if test="protocol != null">#{protocol},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="hostName != null">#{hostName},</if>
+      <if test="threatLevel != null">#{threatLevel},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="rawMessage != null">#{rawMessage},</if>
+      <if test="ruleId != null">#{ruleId},</if>
+      <if test="ruleName != null">#{ruleName},</if>
+      <if test="geoCountry != null">#{geoCountry},</if>
+      <if test="geoCity != null">#{geoCity},</if>
+      <if test="extraJson != null">#{extraJson},</if>
+      <if test="parseStatus != null">#{parseStatus},</if>
+      <if test="parserName != null">#{parserName},</if>
+      <if test="watermark != null">#{watermark},</if>
+      <if test="repeatCount != null">#{repeatCount},</if>
+      <if test="lastTime != null">#{lastTime},</if>
+      <if test="nodeCode != null">#{nodeCode},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+    <!-- 幂等 + 重复聚合：event_id 命中唯一键时不新增行，累加重复次数并推进最近出现时间；
+         log_time 取较早值，保证「首次出现时间」在跨分区乱序下仍然准确 -->
+    ON DUPLICATE KEY UPDATE
+      repeat_count = repeat_count + VALUES(repeat_count),
+      log_time = LEAST(COALESCE(log_time, VALUES(log_time)), COALESCE(VALUES(log_time), log_time)),
+      last_time = GREATEST(COALESCE(last_time, log_time), COALESCE(VALUES(last_time), VALUES(log_time)))
+  </insert>
+
+  <!-- 批量插入：固定列 + 多行 VALUES，调用方保证 id/create_time/deleted 已填充 -->
+  <insert id="insertBatch">
+    INSERT INTO audit_log (
+      id, event_id, log_time, log_type, vendor, product, event_name, event_category,
+      source_ip, dest_ip, source_port, dest_port, protocol, user_name, host_name,
+      threat_level, risk_score, raw_message, rule_id, rule_name, geo_country, geo_city,
+      extra_json, parse_status, parser_name, watermark, repeat_count, last_time, node_code, create_time, deleted
+    ) VALUES
+    <foreach collection="list" item="item" separator=",">
+      (
+        #{item.id}, #{item.eventId}, #{item.logTime}, #{item.logType}, #{item.vendor},
+        #{item.product}, #{item.eventName}, #{item.eventCategory}, #{item.sourceIp},
+        #{item.destIp}, #{item.sourcePort}, #{item.destPort}, #{item.protocol},
+        #{item.userName}, #{item.hostName}, #{item.threatLevel}, #{item.riskScore},
+        #{item.rawMessage}, #{item.ruleId}, #{item.ruleName}, #{item.geoCountry},
+        #{item.geoCity}, #{item.extraJson}, #{item.parseStatus}, #{item.parserName},
+        #{item.watermark}, #{item.repeatCount}, #{item.lastTime}, #{item.nodeCode},
+        #{item.createTime}, #{item.deleted}
+      )
+    </foreach>
+    <!-- 幂等：Kafka 重投/重平衡回放时，按 uk_event_id 静默去重，避免整批因唯一键冲突回滚。
+         重复日志的计数累加走 insertBatchAggregated，二者区分以避免回放膨胀 repeat_count -->
+    ON DUPLICATE KEY UPDATE id = id
+  </insert>
+
+  <!-- 批量插入（重复项）：event_id 命中已有记录时累加重复次数并推进最近出现时间 -->
+  <insert id="insertBatchAggregated">
+    INSERT INTO audit_log (
+      id, event_id, log_time, log_type, vendor, product, event_name, event_category,
+      source_ip, dest_ip, source_port, dest_port, protocol, user_name, host_name,
+      threat_level, risk_score, raw_message, rule_id, rule_name, geo_country, geo_city,
+      extra_json, parse_status, parser_name, watermark, repeat_count, last_time, node_code, create_time, deleted
+    ) VALUES
+    <foreach collection="list" item="item" separator=",">
+      (
+        #{item.id}, #{item.eventId}, #{item.logTime}, #{item.logType}, #{item.vendor},
+        #{item.product}, #{item.eventName}, #{item.eventCategory}, #{item.sourceIp},
+        #{item.destIp}, #{item.sourcePort}, #{item.destPort}, #{item.protocol},
+        #{item.userName}, #{item.hostName}, #{item.threatLevel}, #{item.riskScore},
+        #{item.rawMessage}, #{item.ruleId}, #{item.ruleName}, #{item.geoCountry},
+        #{item.geoCity}, #{item.extraJson}, #{item.parseStatus}, #{item.parserName},
+        #{item.watermark}, #{item.repeatCount}, #{item.lastTime}, #{item.nodeCode},
+        #{item.createTime}, #{item.deleted}
+      )
+    </foreach>
+    ON DUPLICATE KEY UPDATE
+      repeat_count = repeat_count + VALUES(repeat_count),
+      log_time = LEAST(COALESCE(log_time, VALUES(log_time)), COALESCE(VALUES(log_time), log_time)),
+      last_time = GREATEST(COALESCE(last_time, log_time), COALESCE(VALUES(last_time), VALUES(log_time)))
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.AuditLog">
+    UPDATE audit_log
+    <set>
+      <if test="eventId != null">event_id = #{eventId},</if>
+      <if test="logTime != null">log_time = #{logTime},</if>
+      <if test="logType != null">log_type = #{logType},</if>
+      <if test="vendor != null">vendor = #{vendor},</if>
+      <if test="product != null">product = #{product},</if>
+      <if test="eventName != null">event_name = #{eventName},</if>
+      <if test="eventCategory != null">event_category = #{eventCategory},</if>
+      <if test="sourceIp != null">source_ip = #{sourceIp},</if>
+      <if test="destIp != null">dest_ip = #{destIp},</if>
+      <if test="sourcePort != null">source_port = #{sourcePort},</if>
+      <if test="destPort != null">dest_port = #{destPort},</if>
+      <if test="protocol != null">protocol = #{protocol},</if>
+      <if test="userName != null">user_name = #{userName},</if>
+      <if test="hostName != null">host_name = #{hostName},</if>
+      <if test="threatLevel != null">threat_level = #{threatLevel},</if>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="rawMessage != null">raw_message = #{rawMessage},</if>
+      <if test="ruleId != null">rule_id = #{ruleId},</if>
+      <if test="ruleName != null">rule_name = #{ruleName},</if>
+      <if test="geoCountry != null">geo_country = #{geoCountry},</if>
+      <if test="geoCity != null">geo_city = #{geoCity},</if>
+      <if test="extraJson != null">extra_json = #{extraJson},</if>
+      <if test="parseStatus != null">parse_status = #{parseStatus},</if>
+      <if test="parserName != null">parser_name = #{parserName},</if>
+      <if test="watermark != null">watermark = #{watermark},</if>
+      <if test="repeatCount != null">repeat_count = #{repeatCount},</if>
+      <if test="lastTime != null">last_time = #{lastTime},</if>
+      <if test="nodeCode != null">node_code = #{nodeCode},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    <!-- 主键点查放在最前，软删条件随行过滤，命中 PRIMARY -->
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    WHERE id = #{id} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE audit_log SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 大屏 / 行为基线聚合（原注解 SQL） ===== -->
+  <select id="countByHour" resultType="java.util.Map">
+    SELECT DATE_FORMAT(log_time, '%Y-%m-%d %H') AS bucket, COUNT(*) AS cnt
+    FROM audit_log WHERE deleted = 0 AND log_time &gt;= #{from}
+    GROUP BY bucket ORDER BY bucket
+  </select>
+
+  <select id="userHourHistogram" resultType="java.util.Map">
+    SELECT user_name AS k, HOUR(log_time) AS h, COUNT(*) AS c FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND user_name IS NOT NULL AND user_name != ''
+    GROUP BY k, h
+  </select>
+
+  <select id="userIpDistribution" resultType="java.util.Map">
+    SELECT user_name AS k, source_ip AS ip, COUNT(*) AS c FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND user_name IS NOT NULL AND user_name != ''
+      AND source_ip IS NOT NULL AND source_ip != ''
+    GROUP BY k, ip
+  </select>
+
+  <select id="userDailyCount" resultType="java.util.Map">
+    SELECT user_name AS k, DATE(log_time) AS d, COUNT(*) AS c FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND user_name IS NOT NULL AND user_name != ''
+    GROUP BY k, d
+  </select>
+
+  <select id="assetDailyCount" resultType="java.util.Map">
+    SELECT host_name AS k, DATE(log_time) AS d, COUNT(*) AS c FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND host_name IS NOT NULL AND host_name != ''
+    GROUP BY k, d
+  </select>
+
+  <select id="countByUserSince" resultType="long">
+    SELECT COUNT(*) FROM audit_log
+    WHERE deleted = 0 AND user_name = #{userName} AND log_time &gt;= #{from}
+  </select>
+
+  <select id="countByHostSince" resultType="long">
+    SELECT COUNT(*) FROM audit_log
+    WHERE deleted = 0 AND host_name = #{hostName} AND log_time &gt;= #{from}
+  </select>
+
+  <!-- ===== 数据范围过滤（SELF 按账号 / NODE 按节点） ===== -->
+  <sql id="LogScope">
+    <if test="q.scope != null">
+      <choose>
+        <when test="q.scope.mode == 'SELF'">
+          AND user_name = #{q.scope.username}
+        </when>
+        <otherwise>
+          <choose>
+            <when test="q.scope.nodeCode == null or q.scope.nodeCode == ''">
+              <choose>
+                <when test="q.scope.showUnassigned">AND node_code IS NULL</when>
+                <otherwise>AND 1 = 0</otherwise>
+              </choose>
+            </when>
+            <otherwise>
+              AND (<choose>
+                <when test="q.scope.showUnassigned">node_code = #{q.scope.nodeCode} OR node_code IS NULL</when>
+                <otherwise>node_code = #{q.scope.nodeCode}</otherwise>
+              </choose>)
+            </otherwise>
+          </choose>
+        </otherwise>
+      </choose>
+    </if>
+  </sql>
+
+  <!-- ===== 组合检索条件 ===== -->
+  <sql id="LogSearchWhere">
+    <where>
+      deleted = 0
+      <include refid="LogScope"/>
+      <if test="q.id != null">AND id = #{q.id}</if>
+      <if test="q.keyword != null and q.keyword != ''">
+        AND (raw_message LIKE CONCAT('%', #{q.keyword}, '%')
+          OR user_name LIKE CONCAT('%', #{q.keyword}, '%')
+          OR event_name LIKE CONCAT('%', #{q.keyword}, '%')
+          OR source_ip LIKE CONCAT('%', #{q.keyword}, '%')
+          OR dest_ip LIKE CONCAT('%', #{q.keyword}, '%'))
+      </if>
+      <if test="q.startTime != null">AND log_time &gt;= #{q.startTime}</if>
+      <if test="q.endTime != null">AND log_time &lt;= #{q.endTime}</if>
+      <if test="q.logType != null">AND log_type = #{q.logType}</if>
+      <if test="q.sourceIp != null">AND source_ip = #{q.sourceIp}</if>
+      <if test="q.destIp != null">AND dest_ip = #{q.destIp}</if>
+      <if test="q.userName != null">AND user_name = #{q.userName}</if>
+      <if test="q.hostName != null">AND host_name = #{q.hostName}</if>
+      <if test="q.eventCategory != null">AND event_category = #{q.eventCategory}</if>
+      <if test="q.eventName != null">AND event_name = #{q.eventName}</if>
+      <if test="q.vendor != null">AND vendor = #{q.vendor}</if>
+      <if test="q.product != null">AND product = #{q.product}</if>
+      <if test="q.protocol != null">AND protocol = #{q.protocol}</if>
+      <if test="q.parseStatus != null">AND parse_status = #{q.parseStatus}</if>
+      <if test="q.threatLevel != null">AND threat_level = #{q.threatLevel}</if>
+      <if test="q.minRisk != null">AND risk_score &gt;= #{q.minRisk}</if>
+      <if test="q.dimensions != null">
+        <!-- 动态 JSON 路径无法命中函数索引，这里用 ->> 运算符等价替代 JSON_UNQUOTE(JSON_EXTRACT(...))，减少表达式解析开销 -->
+        <foreach collection="q.dimensions" item="d">
+          <choose>
+            <when test="d.op == 'like'">
+              AND extra_json ->> CONCAT('$.', #{d.field}) LIKE CONCAT('%', #{d.value}, '%')
+            </when>
+            <when test="d.op == 'gt'">
+              AND CAST(extra_json ->> CONCAT('$.', #{d.field}) AS DECIMAL(20,4)) &gt; #{d.value}
+            </when>
+            <when test="d.op == 'lt'">
+              AND CAST(extra_json ->> CONCAT('$.', #{d.field}) AS DECIMAL(20,4)) &lt; #{d.value}
+            </when>
+            <when test="d.op == 'neq'">
+              AND extra_json ->> CONCAT('$.', #{d.field}) &lt;&gt; #{d.value}
+            </when>
+            <otherwise>
+              AND extra_json ->> CONCAT('$.', #{d.field}) = #{d.value}
+            </otherwise>
+          </choose>
+        </foreach>
+      </if>
+    </where>
+  </sql>
+
+  <select id="search" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    <include refid="LogSearchWhere"/>
+    <!-- 排序与 idx_deleted_log_time(deleted, log_time) 对齐；id 兜底保证同秒数据分页稳定 -->
+    ORDER BY log_time DESC, id DESC
+    LIMIT #{q.offset}, #{q.limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM audit_log
+    <include refid="LogSearchWhere"/>
+  </select>
+
+  <select id="searchTimeline" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    <include refid="LogSearchWhere"/>
+    ORDER BY log_time ASC, id ASC
+    LIMIT 500
+  </select>
+
+  <select id="searchByIdScoped" resultMap="BaseResultMap">
+    <!-- 单条详情：接口返回单对象，补 LIMIT 1 避免全表扫描后取首行 -->
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    <include refid="LogSearchWhere"/>
+    LIMIT 1
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM audit_log
+    <where>
+      deleted = 0
+      <include refid="LogScope"/>
+    </where>
+  </select>
+
+  <select id="countSince" resultType="long">
+    SELECT COUNT(*) FROM audit_log
+    <where>
+      deleted = 0
+      <if test="q.startTime != null">AND log_time &gt;= #{q.startTime}</if>
+      <include refid="LogScope"/>
+    </where>
+  </select>
+
+  <select id="countByHourScoped" resultType="java.util.Map">
+    SELECT DATE_FORMAT(log_time, '%Y-%m-%d %H') AS bucket, COUNT(*) AS cnt
+    FROM audit_log
+    <where>
+      deleted = 0
+      <if test="q.startTime != null">AND log_time &gt;= #{q.startTime}</if>
+      <include refid="LogScope"/>
+    </where>
+    GROUP BY bucket ORDER BY bucket
+  </select>
+
+</mapper>

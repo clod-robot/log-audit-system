@@ -1,0 +1,164 @@
+# Log Audit System · 日志审计系统
+
+一个面向网络安全合规场景的**集中式日志审计平台**，覆盖日志的采集、归一化、存储、检索、告警分析、可视化与运维全生命周期。采用 Spring Boot 3 + Vue 3 前后端分离架构，支持 syslog / SNMP Trap / Kafka / JDBC / 云日志等多源接入，内置规则引擎、行为基线、关联分析、合规评估与自动化响应能力。
+
+> **许可证**：[GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE)。任何通过网络提供本软件服务的修改版本，都必须向用户提供对应源代码。
+
+---
+
+## 技术栈
+
+| 层次 | 技术 |
+|---|---|
+| 后端 | Java 21、Spring Boot 3.2.12、Spring Security、MyBatis、Netty、Spring Kafka、Redis、EasyExcel、POI、PDFBox、snmp4j、JSch |
+| 前端 | Vue 3、Vite 6、Element Plus、Pinia、Vue Router、Axios、ECharts |
+| 存储 | MySQL 8、Redis、Kafka（KRaft）、可选 Elasticsearch / ClickHouse 分层存储 |
+| 运维 | Jenkins、Nginx、systemd、蓝绿部署脚本、SSE 实时推送 |
+
+---
+
+## 功能一览
+
+### 1. 日志采集（Collector）
+- **多协议接入**：Syslog（UDP/TCP/TLS）、SNMP Trap、HTTP Ingest、Kafka Topic、JDBC 轮询、文件传输、WMI、Agent 上报。
+- **云日志采集**：阿里云 / 华为云 / 腾讯云日志服务接入，云账号密钥加密存储，云资源自动发现。
+- **设备画像目录**：内置 `device-profiles.json` 设备型号适配库，日志源自动注册。
+- **接收端口自适应**：`ReceiverPortResolver` 统一管理各协议监听端口。
+- **独立采集进程**：`AUDIT_ROLE=collector` 模式下独占 514/601 等端口，主进程蓝绿升级时采集**零中断**。
+
+### 2. 日志归一化（Normalization）
+- 内置 15+ 解析器：Syslog、CEF、LEEF、JSON、KV、CSV、Grok、Windows Event、IIS W3C、Web Access、MySQL 慢查询、Kubernetes CRI、SNMP Trap、华为 VRP、DP 模板。
+- 模板化提取（`SequenceAligner` / `TemplateLibrary` / `MessageTemplateizer`）与维度字典映射。
+- 日志聚合（`LogAggregator`）：重复日志合并计数（`repeat_count`），保留原始数量不丢失。
+- 水位线机制（`WatermarkService`）与归一化统计。
+
+### 3. 日志检索与取证
+- 多条件组合检索、全文检索、时间范围过滤、分页查询。
+- 事件溯源（`ForensicQuery` / `EventChain`）：按会话/资产/账号串联攻击链。
+- 检索结果支持 Excel 导出（EasyExcel）。
+
+### 4. 规则引擎与告警
+- 安全规则（`SecurityRule`）与关联规则（`CorrelationService`）：条件匹配、阈值、多事件序列关联。
+- CIS 内置规则加载器（`CisRuleLoader`）与安全场景库（`SecurityScenario` / `ScenarioLoader`）。
+- 告警中心（`AlertCenter`）：告警事件管理、告警策略、告警去重与恢复。
+- **实时推送**：基于 SSE（Server-Sent Events），`AlertSsePublisher` 抽象；采集进程经 Kafka `audit-alert-sse` 主题将告警转发至 Web 进程下发浏览器。
+- **系统资源告警**：`SystemMetricsService` 采集 CPU / 内存 / 磁盘使用率，阈值触发告警并实时推送。
+
+### 5. 安全态势与可视化
+- 安全态势大屏（ECharts）：攻击趋势、资产分布、告警等级、地域来源等图谱。
+- 行为分析（`BehaviorBaselineService`）：行为基线建模与异常检测（`BehaviorAnomaly`）。
+- 关联分析（`CorrelationAnalysis`）：跨日志源、跨时间的事件关联。
+
+### 6. 自动化响应（SOAR）
+- 响应规则（`ResponseRule`）与响应动作（`ResponseAction`）。
+- 响应编排器（`ResponseOrchestrator`）与执行记录（`ResponseExecution`）。
+- 支持封禁 IP、通知推送、工单联动等动作。
+
+### 7. 合规管理
+- 合规标准 / 检查项 / 评估记录（`ComplianceStandard` / `ComplianceCheck` / `ComplianceAssessment`）。
+- 合规评估器（`ComplianceEvaluator`）按规则集自动打分。
+
+### 8. 报表中心
+- 报表模板、`ReportDataService` 数据聚合、PDF（`PdfReportGenerator`）/ Word（`WordReportGenerator`）导出。
+- 自定义报表设计器（`CustomReportDesigner`）。
+- 定时任务生成与归档。
+
+### 9. 资产管理
+- 资产台账（`Asset`）、资产生命周期（`AssetLifecycleLog`）、资产自动发现（云资源 / 日志源）。
+- 分级分权（数据权限 `DataScope`，RBAC `SysUser` / `SysRole`）。
+
+### 10. 存储生命周期
+- 分层存储策略（Hot / Warm / Cold / Frozen），设计模式 Strategy + Decorator + Chain 实现。
+- 冷热数据物理介质隔离、ILM 策略（`IlmPolicyBuilder`）。
+- 归档（`ArchiveService`）、备份（本地 / NFS / FTP）、保留策略（`RetentionPolicyService`）、容量监控。
+- 完整性校验：Hash 链（`HashChain`）防篡改、Gzip 压缩、列式 / 字典 / 差分编码。
+
+### 11. 系统管理与安全
+- 认证授权：JWT + 验证码（`CaptchaService`）、Token 黑名单、会话空闲超时。
+- **登录防爆破**：Redis（`audit:loginfail:*`）记录失败次数，支持按 IP / 账号 / 来源 IP 多维判定，1 小时内 5 次失败全屏蓝底阻断并倒计时，管理员可解锁。
+- 可信代理 XFF 解析（`ClientIpResolver`），拒绝全放行配置。
+- 审计监督（`OperationLogAspect`）：操作日志留痕、口令策略（`PasswordPolicyService`）。
+- 网络管理（`NetworkManageController`）：网卡识别、IP 设置、ping / traceroute 诊断、NTP 时间同步、日志时间语义说明。
+- 系统设置热更新（`RuntimeSettings` / `SettingsBootstrap`），统一时区。
+- 健康探针：`/api/health/live`、`/api/health/ready` 探测 DB / Redis。
+
+### 12. 集群与部署
+- 集群节点心跳（`ClusterNode` / `ClusterHeartbeat`）。
+- **蓝绿部署**（`deploy_bluegreen.py`）：临时端口预热 → 健康探针 → Nginx 切流 → 失败回滚，补丁式升级几乎无需重启。
+- **补丁式热升级**：Redis 分布式锁避免并发升级，主进程与采集进程解耦。
+- Jenkins CI/CD（`Jenkinsfile`）与一键部署脚本。
+
+---
+
+## 系统架构
+
+```
+                         ┌──────────────────────┐
+   Syslog/TLS/SNMP/Kafka │  采集进程 (collector) │
+   云日志/JDBC/HTTP ─────▶│  AUDIT_ROLE=collector │
+                         │  端口 514/514/601     │
+                         └──────────┬───────────┘
+                                    │ Kafka audit-normalized
+                                    ▼
+                         ┌──────────────────────┐
+                         │   Web 进程 (8080)     │
+                         │  AUDIT_ROLE=web       │
+                         │  入库 / 规则 / API     │
+                         └──────────┬───────────┘
+                                    │ SSE
+                                    ▼
+                         ┌──────────────────────┐
+                         │  Vue 3 前端 (Nginx)   │
+                         └──────────────────────┘
+```
+
+Web 与 Collector 双进程部署，通过 Kafka 解耦；蓝绿升级只重启 Web 进程，采集持续运行。
+
+---
+
+## 快速开始
+
+```bash
+# 后端构建（需 JDK 21 + Maven）
+cd backend
+mvn clean package -DskipTests
+
+# 前端构建
+cd frontend
+npm install && npm run build:prod
+
+# 初始化数据库
+mysql -u root -p < infra/mysql/init/schema.sql
+
+# 配置 infra/.env 后启动基础设施
+cd infra && docker compose up -d
+
+# 启动应用（示例）
+java -jar backend/target/log-audit-system.jar
+```
+
+详细部署见 [`docs/部署文档.md`](./docs/部署文档.md)、[`docs/部署报告-192.168.100.3.md`](./docs/部署报告-192.168.100.3.md) 与 [`docs/部署报告-192.168.100.21.md`](./docs/部署报告-192.168.100.21.md)。
+
+> 默认管理员账号密码等敏感信息**不在**本仓库中明文存放，请部署时通过环境变量或初始化脚本自行设置。
+
+---
+
+## 目录结构
+
+- `backend/` — Spring Boot 后端源码与 MyBatis 映射
+- `frontend/` — Vue 3 前端源码
+- `infra/` — Docker Compose、MySQL / ES / ClickHouse / Logstash / Filebeat 配置
+- `deploy/` — 部署脚本、蓝绿发布、运维工具
+- `docs/` — 部署文档、安全审计报告、架构设计文档
+
+---
+
+## 许可证
+
+本项目使用 **GNU Affero General Public License v3.0** 开源，详见 [LICENSE](./LICENSE)。
+
+简而言之：
+- 可以自由使用、修改、分发；
+- **若修改后通过网络对外提供服务，必须向用户开放修改版源码**；
+-  derivatives 必须同样采用 AGPL-3.0；
+- 不提供任何担保。

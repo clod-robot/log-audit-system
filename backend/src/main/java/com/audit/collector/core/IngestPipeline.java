@@ -1,0 +1,123 @@
+package com.audit.collector.core;
+
+import com.audit.collector.model.NormalizedLogEvent;
+import com.audit.concurrent.MetricsCollector;
+import com.audit.concurrent.RingBuffer;
+import com.audit.concurrent.ThreadPoolManager;
+import com.audit.kafka.LogProducer;
+import com.audit.normalizer.aggregate.LogAggregator;
+import com.audit.rule.RuleEngine;
+import com.audit.service.LogService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.util.Map;
+
+/**
+ * 统一入湖管道（多源异构采集的公共出口）
+ * <p>
+ * 数据流与既有 Syslog 链路保持一致：
+ * RingBuffer 批量刷盘 -> Kafka(audit-normalized) -> native 落 MySQL；
+ * 同时投递原始通道 audit-raw-* 供 Logstash 写 Elasticsearch。
+ * 规则引擎复用同一入口，保证所有协议都能触发关联分析。
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class IngestPipeline {
+
+    private final RingBuffer<Map<String, Object>> ringBuffer;
+    private final LogProducer logProducer;
+    private final MetricsCollector metrics;
+    private final ThreadPoolManager poolManager;
+    private final LogService logService;
+    private final RuleEngine ruleEngine;
+    private final CollectStatsService statsService;
+    /** 重复日志聚合：同窗口内结构相同的日志只落一条，重复次数累加到 repeat_count */
+    private final LogAggregator logAggregator;
+
+    /**
+     * 投递一条归一化日志
+     *
+     * @param event        统一事件
+     * @param datasourceId 数据源ID（用于采集量/健康度统计，可为空）
+     */
+    public void ingest(NormalizedLogEvent event, Long datasourceId) {
+        if (event == null) {
+            return;
+        }
+        metrics.increment("logs.received");
+        statsService.markReceived(datasourceId);
+
+        // 重复日志聚合：命中窗口的重复项复用 leader 的 event_id，
+        // 由落库层累加 repeat_count，不产生冗余行。
+        LogAggregator.Outcome aggregation = logAggregator.classify(event);
+        boolean duplicate = aggregation.duplicate();
+        // 聚合器返回最终事件 ID（首条为自身/新生成，重复项为 leader ID）
+        event.setEventId(aggregation.eventId());
+        event.setAggregateDuplicate(duplicate);
+        if (duplicate) {
+            metrics.increment("logs.suppressed");
+        }
+        if (event.getRepeatCount() == null || event.getRepeatCount() < 1) {
+            event.setRepeatCount(1);
+        }
+        if (event.getLastTime() == null) {
+            event.setLastTime(event.getLogTime() == null ? LocalDateTime.now() : event.getLogTime());
+        }
+
+        Map<String, Object> record = event.toRecord();
+        if (!ringBuffer.publish(record)) {
+            // 背压：缓冲满时异步直写，尽最大努力不丢日志
+            metrics.increment("logs.backpressure");
+            appendDirectly(record);
+        }
+        // 原始全文通道（Logstash topics_pattern = audit-raw-.*）
+        // 重复项不再写原始通道，否则 Elasticsearch 侧会与 MySQL 的聚合口径不一致。
+        // 异步投递到写线程池：Kafka 元数据抖动时 send 最多阻塞 max.block.ms，
+        // 不能在采集/HTTP 线程上承担这段延迟（raw map 也在池内构建，降低调用线程开销）。
+        if (!duplicate) {
+            String topic = "audit-raw-" + topicSlug(event.getLogType());
+            String rawKey = String.valueOf(record.get("fingerprint"));
+            try {
+                poolManager.getWritePool().submit(() -> {
+                    try {
+                        logProducer.send(topic, rawKey, event.toRawMap());
+                    } catch (Exception e) {
+                        metrics.increment("logs.raw_dropped");
+                        log.warn("原始日志通道投递失败: {}", e.getMessage());
+                    }
+                });
+            } catch (RuntimeException e) {
+                metrics.increment("logs.raw_dropped");
+                log.warn("原始日志通道线程池不可用: {}", e.getMessage());
+            }
+        }
+        // 关联分析（异步、有界队列，不阻塞采集线程）；重复日志同样参与评估，
+        // 暴力破解等阈值规则依赖重复次数，聚合只影响存储，不影响检测。
+        ruleEngine.evaluateAsync(event.toSyslogMessage());
+    }
+
+    private void appendDirectly(Map<String, Object> record) {
+        try {
+            poolManager.getWritePool().submit(() -> {
+                try {
+                    logService.saveNormalizedLog(record);
+                } catch (Exception e) {
+                    log.error("采集直写落库失败: {}", e.getMessage());
+                }
+            });
+        } catch (RuntimeException e) {
+            log.error("采集直写线程池不可用: {}", e.getMessage());
+        }
+    }
+
+    private static String topicSlug(String logType) {
+        if (logType == null || logType.isBlank()) {
+            return "unknown";
+        }
+        return logType.toLowerCase().replace('_', '-');
+    }
+}

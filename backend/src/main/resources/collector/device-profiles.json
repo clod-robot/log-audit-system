@@ -1,0 +1,8603 @@
+{
+  "brands": [
+    {
+      "name": "Cisco",
+      "category": "网络设备",
+      "patterns": [
+        "cisco",
+        "ios",
+        "nx-os",
+        "catalyst"
+      ],
+      "series": [
+        "Catalyst 9200",
+        "Catalyst 9300",
+        "Catalyst 9500",
+        "Nexus 9000",
+        "ISR 4000",
+        "ASR 1000",
+        "ASA 5500-X",
+        "Firepower 2100"
+      ]
+    },
+    {
+      "name": "Huawei",
+      "category": "网络设备",
+      "patterns": [
+        "huawei",
+        "vrp",
+        "quidway"
+      ],
+      "series": [
+        "S5700",
+        "S6700",
+        "S7700",
+        "S12700",
+        "CE6800",
+        "CE12800",
+        "AR6000",
+        "NE40E",
+        "USG6000",
+        "Eudemon"
+      ]
+    },
+    {
+      "name": "H3C",
+      "category": "网络设备",
+      "patterns": [
+        "h3c",
+        "comware"
+      ],
+      "series": [
+        "S5130",
+        "S5560",
+        "S6520",
+        "S7500",
+        "S10500",
+        "MSR 3600",
+        "SR6600",
+        "SecPath F1000"
+      ]
+    },
+    {
+      "name": "Ruijie",
+      "category": "网络设备",
+      "patterns": [
+        "ruijie",
+        "锐捷",
+        "rg-"
+      ],
+      "series": [
+        "RG-S2910",
+        "RG-S5750",
+        "RG-S6220",
+        "RG-N18000",
+        "RG-RSR7700",
+        "RG-WALL"
+      ]
+    },
+    {
+      "name": "Juniper",
+      "category": "网络设备",
+      "patterns": [
+        "juniper",
+        "junos",
+        "ex Series"
+      ],
+      "series": [
+        "EX2300",
+        "EX3400",
+        "EX4300",
+        "QFX5100",
+        "SRX300",
+        "SRX1500",
+        "MX480"
+      ]
+    },
+    {
+      "name": "Aruba",
+      "category": "网络设备",
+      "patterns": [
+        "aruba",
+        "arubaos"
+      ],
+      "series": [
+        "CX 6300",
+        "CX 8300",
+        "2930F",
+        "5400R",
+        "7005",
+        "7205"
+      ]
+    },
+    {
+      "name": "HPE",
+      "category": "网络设备",
+      "patterns": [
+        "hpe",
+        "procurve",
+        "comware"
+      ],
+      "series": [
+        "FlexNetwork 5130",
+        "FlexNetwork 5940",
+        "FlexFabric 5900",
+        "MSR 3000"
+      ]
+    },
+    {
+      "name": "ZTE",
+      "category": "网络设备",
+      "patterns": [
+        "zte",
+        "中兴",
+        "zxr10"
+      ],
+      "series": [
+        "ZXR10 5900",
+        "ZXR10 8900",
+        "ZXR10 M6000",
+        "ZXR10 9900"
+      ]
+    },
+    {
+      "name": "FiberHome",
+      "category": "网络设备",
+      "patterns": [
+        "fiberhome",
+        "烽火"
+      ],
+      "series": [
+        "AN5516",
+        "R4200",
+        "S6700"
+      ]
+    },
+    {
+      "name": "MikroTik",
+      "category": "网络设备",
+      "patterns": [
+        "mikrotik",
+        "routeros"
+      ],
+      "series": [
+        "CCR2004",
+        "CRS326",
+        "RB4011",
+        "RB5009"
+      ]
+    },
+    {
+      "name": "Fortinet",
+      "category": "安全设备",
+      "patterns": [
+        "fortinet",
+        "fortigate",
+        "fortios"
+      ],
+      "series": [
+        "FortiGate 60F",
+        "FortiGate 100F",
+        "FortiGate 600E",
+        "FortiGate 1800F",
+        "FortiWeb",
+        "FortiMail",
+        "FortiManager"
+      ]
+    },
+    {
+      "name": "Palo Alto",
+      "category": "安全设备",
+      "patterns": [
+        "palo alto",
+        "pan-os",
+        "pa-"
+      ],
+      "series": [
+        "PA-220",
+        "PA-440",
+        "PA-820",
+        "PA-3220",
+        "PA-5250",
+        "PA-7080"
+      ]
+    },
+    {
+      "name": "Check Point",
+      "category": "安全设备",
+      "patterns": [
+        "check point",
+        "checkpoint",
+        "gaia"
+      ],
+      "series": [
+        "Quantum 3600",
+        "Quantum 6600",
+        "Quantum 16200",
+        "CloudGuard"
+      ]
+    },
+    {
+      "name": "SonicWall",
+      "category": "安全设备",
+      "patterns": [
+        "sonicwall",
+        "sonicos"
+      ],
+      "series": [
+        "TZ370",
+        "TZ570",
+        "NSA 2700",
+        "NSa 6700"
+      ]
+    },
+    {
+      "name": "Sophos",
+      "category": "安全设备",
+      "patterns": [
+        "sophos",
+        "xg firewall"
+      ],
+      "series": [
+        "XGS 87",
+        "XGS 2100",
+        "XGS 4300",
+        "XG 750"
+      ]
+    },
+    {
+      "name": "F5",
+      "category": "安全设备",
+      "patterns": [
+        "f5",
+        "big-ip"
+      ],
+      "series": [
+        "BIG-IP i2600",
+        "BIG-IP i5800",
+        "BIG-IP r10600",
+        "BIG-IP Advanced WAF"
+      ]
+    },
+    {
+      "name": "A10",
+      "category": "安全设备",
+      "patterns": [
+        "a10",
+        "thunder"
+      ],
+      "series": [
+        "Thunder 1030",
+        "Thunder 4435",
+        "Thunder 6435"
+      ]
+    },
+    {
+      "name": "Imperva",
+      "category": "安全设备",
+      "patterns": [
+        "imperva",
+        "incapsula"
+      ],
+      "series": [
+        "SecureSphere X6510",
+        "MX",
+        "Cloud WAF"
+      ]
+    },
+    {
+      "name": "Sangfor",
+      "category": "安全设备",
+      "patterns": [
+        "sangfor",
+        "深信服",
+        "af-",
+        "ac-"
+      ],
+      "series": [
+        "AF-1000",
+        "AF-2000",
+        "AC-1000",
+        "SIP-1000",
+        "EDR"
+      ]
+    },
+    {
+      "name": "QiAnXin",
+      "category": "安全设备",
+      "patterns": [
+        "qianxin",
+        "奇安信",
+        "天擎"
+      ],
+      "series": [
+        "网神 SecGate",
+        "天擎终端",
+        "NGSOC",
+        "椒图"
+      ]
+    },
+    {
+      "name": "Topsec",
+      "category": "安全设备",
+      "patterns": [
+        "topsec",
+        "天融信"
+      ],
+      "series": [
+        "NGFW4000",
+        "TopSAP",
+        "TopAudit",
+        "TopWAF"
+      ]
+    },
+    {
+      "name": "NSFOCUS",
+      "category": "安全设备",
+      "patterns": [
+        "nsfocus",
+        "绿盟"
+      ],
+      "series": [
+        "NFNX3",
+        "NIPS",
+        "WAF",
+        "RSAS",
+        "ADS"
+      ]
+    },
+    {
+      "name": "Hillstone",
+      "category": "安全设备",
+      "patterns": [
+        "hillstone",
+        "山石"
+      ],
+      "series": [
+        "SG-6000",
+        "E3960",
+        "M7260"
+      ]
+    },
+    {
+      "name": "DBAPPSecurity",
+      "category": "安全设备",
+      "patterns": [
+        "dbappsecurity",
+        "安恒",
+        "明御"
+      ],
+      "series": [
+        "明御 WAF",
+        "明御堡垒机",
+        "AiLPHA"
+      ]
+    },
+    {
+      "name": "Venustech",
+      "category": "安全设备",
+      "patterns": [
+        "venustech",
+        "启明星辰",
+        "天阗"
+      ],
+      "series": [
+        "天清 NIPS",
+        "天镜",
+        "天玥"
+      ]
+    },
+    {
+      "name": "Leadsec",
+      "category": "安全设备",
+      "patterns": [
+        "leadsec",
+        "网御星云"
+      ],
+      "series": [
+        "Power V",
+        "Leadsec NGFW"
+      ]
+    },
+    {
+      "name": "Anheng",
+      "category": "安全设备",
+      "patterns": [
+        "anheng",
+        "安恒信息"
+      ],
+      "series": [
+        "玄武盾",
+        "风暴中心"
+      ]
+    },
+    {
+      "name": "360",
+      "category": "安全设备",
+      "patterns": [
+        "360",
+        "奇虎"
+      ],
+      "series": [
+        "360 天擎",
+        "360 NGSOC"
+      ]
+    },
+    {
+      "name": "Cisco Security",
+      "category": "安全设备",
+      "patterns": [
+        "firepower",
+        "sourcefire"
+      ],
+      "series": [
+        "Firepower 1140",
+        "Firepower 4120",
+        "SecureX"
+      ]
+    },
+    {
+      "name": "McAfee",
+      "category": "安全设备",
+      "patterns": [
+        "mcafee",
+        "trellix"
+      ],
+      "series": [
+        "Network Security Platform",
+        "ePO",
+        "Trellix EDR"
+      ]
+    },
+    {
+      "name": "Trend Micro",
+      "category": "安全设备",
+      "patterns": [
+        "trend micro",
+        "deep security"
+      ],
+      "series": [
+        "Deep Security",
+        "TippingPoint",
+        "Apex One"
+      ]
+    },
+    {
+      "name": "Symantec",
+      "category": "安全设备",
+      "patterns": [
+        "symantec",
+        "blue coat"
+      ],
+      "series": [
+        "ProxySG",
+        "Messaging Gateway",
+        "Endpoint Protection"
+      ]
+    },
+    {
+      "name": "Citrix",
+      "category": "安全设备",
+      "patterns": [
+        "citrix",
+        "netscaler"
+      ],
+      "series": [
+        "ADC MPX",
+        "ADC VPX",
+        "Gateway"
+      ]
+    },
+    {
+      "name": "Radware",
+      "category": "安全设备",
+      "patterns": [
+        "radware",
+        "defensepro"
+      ],
+      "series": [
+        "DefensePro",
+        "Alteon",
+        "AppWall"
+      ]
+    },
+    {
+      "name": "Forescout",
+      "category": "安全设备",
+      "patterns": [
+        "forescout",
+        "counteract"
+      ],
+      "series": [
+        "eyeSight",
+        "eyeControl"
+      ]
+    },
+    {
+      "name": "Dell",
+      "category": "主机",
+      "patterns": [
+        "dell",
+        "poweredge",
+        "idrac"
+      ],
+      "series": [
+        "PowerEdge R750",
+        "PowerEdge R740",
+        "PowerEdge R650",
+        "PowerEdge T640",
+        "PowerEdge MX750c"
+      ]
+    },
+    {
+      "name": "HPE Server",
+      "category": "主机",
+      "patterns": [
+        "proliant",
+        "ilo"
+      ],
+      "series": [
+        "ProLiant DL380",
+        "ProLiant DL360",
+        "ProLiant ML350",
+        "Synergy 480"
+      ]
+    },
+    {
+      "name": "Lenovo",
+      "category": "主机",
+      "patterns": [
+        "lenovo",
+        "thinksystem",
+        "xcc"
+      ],
+      "series": [
+        "ThinkSystem SR650",
+        "ThinkSystem SR630",
+        "ThinkSystem ST550",
+        "ThinkAgile"
+      ]
+    },
+    {
+      "name": "Inspur",
+      "category": "主机",
+      "patterns": [
+        "inspur",
+        "浪潮",
+        "nf5280"
+      ],
+      "series": [
+        "NF5280M6",
+        "NF5180M6",
+        "TS860M6",
+        "SA5212M5"
+      ]
+    },
+    {
+      "name": "Sugon",
+      "category": "主机",
+      "patterns": [
+        "sugon",
+        "曙光",
+        "i620"
+      ],
+      "series": [
+        "I620-G30",
+        "I840-G30",
+        "TC6600"
+      ]
+    },
+    {
+      "name": "Huawei Server",
+      "category": "主机",
+      "patterns": [
+        "2288h",
+        "1288h",
+        "ibmc"
+      ],
+      "series": [
+        "2288H V5",
+        "2288H V6",
+        "1288H V5",
+        "TaiShan 200"
+      ]
+    },
+    {
+      "name": "IBM",
+      "category": "主机",
+      "patterns": [
+        "ibm",
+        "power systems",
+        "aix"
+      ],
+      "series": [
+        "Power S922",
+        "Power E980",
+        "FlashSystem 5200",
+        "TS4500"
+      ]
+    },
+    {
+      "name": "Oracle",
+      "category": "数据库",
+      "patterns": [
+        "oracle",
+        "ora-",
+        "tns"
+      ],
+      "series": [
+        "Oracle 19c",
+        "Oracle 21c",
+        "Exadata X9M",
+        "GoldenGate"
+      ]
+    },
+    {
+      "name": "MySQL",
+      "category": "数据库",
+      "patterns": [
+        "mysql",
+        "mariadb",
+        "innodb"
+      ],
+      "series": [
+        "MySQL 5.7",
+        "MySQL 8.0",
+        "MariaDB 10.x",
+        "Percona Server"
+      ]
+    },
+    {
+      "name": "PostgreSQL",
+      "category": "数据库",
+      "patterns": [
+        "postgres",
+        "postgresql",
+        "pgsql"
+      ],
+      "series": [
+        "PostgreSQL 13",
+        "PostgreSQL 14",
+        "PostgreSQL 15",
+        "PostgreSQL 16"
+      ]
+    },
+    {
+      "name": "SQLServer",
+      "category": "数据库",
+      "patterns": [
+        "mssql",
+        "sql server",
+        "microsoft sql"
+      ],
+      "series": [
+        "SQL Server 2016",
+        "SQL Server 2019",
+        "SQL Server 2022",
+        "Azure SQL"
+      ]
+    },
+    {
+      "name": "MongoDB",
+      "category": "数据库",
+      "patterns": [
+        "mongodb",
+        "mongod"
+      ],
+      "series": [
+        "MongoDB 4.4",
+        "MongoDB 5.0",
+        "MongoDB 6.0",
+        "Atlas"
+      ]
+    },
+    {
+      "name": "Redis",
+      "category": "数据库",
+      "patterns": [
+        "redis"
+      ],
+      "series": [
+        "Redis 5",
+        "Redis 6",
+        "Redis 7",
+        "Redis Cluster"
+      ]
+    },
+    {
+      "name": "Elasticsearch",
+      "category": "数据库",
+      "patterns": [
+        "elasticsearch",
+        "elastic"
+      ],
+      "series": [
+        "Elasticsearch 7.x",
+        "Elasticsearch 8.x",
+        "OpenSearch"
+      ]
+    },
+    {
+      "name": "ClickHouse",
+      "category": "数据库",
+      "patterns": [
+        "clickhouse"
+      ],
+      "series": [
+        "ClickHouse 22.x",
+        "ClickHouse 23.x"
+      ]
+    },
+    {
+      "name": "Dameng",
+      "category": "数据库",
+      "patterns": [
+        "dameng",
+        "达梦",
+        "dm8"
+      ],
+      "series": [
+        "DM8",
+        "DM7",
+        "DSC"
+      ]
+    },
+    {
+      "name": "Kingbase",
+      "category": "数据库",
+      "patterns": [
+        "kingbase",
+        "人大金仓"
+      ],
+      "series": [
+        "KingbaseES V8",
+        "KingbaseES V9"
+      ]
+    },
+    {
+      "name": "GBase",
+      "category": "数据库",
+      "patterns": [
+        "gbase",
+        "南大通用"
+      ],
+      "series": [
+        "GBase 8a",
+        "GBase 8s",
+        "GBase 8c"
+      ]
+    },
+    {
+      "name": "OceanBase",
+      "category": "数据库",
+      "patterns": [
+        "oceanbase",
+        "obproxy"
+      ],
+      "series": [
+        "OceanBase 3.x",
+        "OceanBase 4.x"
+      ]
+    },
+    {
+      "name": "TiDB",
+      "category": "数据库",
+      "patterns": [
+        "tidb",
+        "tikv"
+      ],
+      "series": [
+        "TiDB 5.x",
+        "TiDB 6.x",
+        "TiDB 7.x"
+      ]
+    },
+    {
+      "name": "SQLite",
+      "category": "数据库",
+      "patterns": [
+        "sqlite"
+      ],
+      "series": [
+        "SQLite 3"
+      ]
+    },
+    {
+      "name": "WebLogic",
+      "category": "中间件",
+      "patterns": [
+        "weblogic",
+        "wls"
+      ],
+      "series": [
+        "WebLogic 12c",
+        "WebLogic 14c"
+      ]
+    },
+    {
+      "name": "WebSphere",
+      "category": "中间件",
+      "patterns": [
+        "websphere",
+        "was"
+      ],
+      "series": [
+        "WebSphere 8.5",
+        "WebSphere 9.0",
+        "Liberty"
+      ]
+    },
+    {
+      "name": "Tomcat",
+      "category": "中间件",
+      "patterns": [
+        "tomcat",
+        "catalina"
+      ],
+      "series": [
+        "Tomcat 8.5",
+        "Tomcat 9",
+        "Tomcat 10"
+      ]
+    },
+    {
+      "name": "JBoss",
+      "category": "中间件",
+      "patterns": [
+        "jboss",
+        "wildfly"
+      ],
+      "series": [
+        "JBoss EAP 7",
+        "WildFly 26"
+      ]
+    },
+    {
+      "name": "Nginx",
+      "category": "中间件",
+      "patterns": [
+        "nginx"
+      ],
+      "series": [
+        "Nginx 1.20",
+        "Nginx 1.24",
+        "Nginx Plus"
+      ]
+    },
+    {
+      "name": "Apache",
+      "category": "中间件",
+      "patterns": [
+        "apache",
+        "httpd"
+      ],
+      "series": [
+        "HTTP Server 2.4",
+        "APISIX"
+      ]
+    },
+    {
+      "name": "Kafka",
+      "category": "中间件",
+      "patterns": [
+        "kafka"
+      ],
+      "series": [
+        "Kafka 2.8",
+        "Kafka 3.x",
+        "Confluent"
+      ]
+    },
+    {
+      "name": "RabbitMQ",
+      "category": "中间件",
+      "patterns": [
+        "rabbitmq"
+      ],
+      "series": [
+        "RabbitMQ 3.9",
+        "RabbitMQ 3.11"
+      ]
+    },
+    {
+      "name": "RocketMQ",
+      "category": "中间件",
+      "patterns": [
+        "rocketmq",
+        "nameserver"
+      ],
+      "series": [
+        "RocketMQ 4.9",
+        "RocketMQ 5.x"
+      ]
+    },
+    {
+      "name": "Zookeeper",
+      "category": "中间件",
+      "patterns": [
+        "zookeeper"
+      ],
+      "series": [
+        "Zookeeper 3.6",
+        "Zookeeper 3.7"
+      ]
+    },
+    {
+      "name": "Redis Sentinel",
+      "category": "中间件",
+      "patterns": [
+        "sentinel"
+      ],
+      "series": [
+        "Sentinel 2.x"
+      ]
+    },
+    {
+      "name": "Kubernetes",
+      "category": "业务系统",
+      "patterns": [
+        "kube",
+        "k8s",
+        "containerd"
+      ],
+      "series": [
+        "Kubernetes 1.24",
+        "Kubernetes 1.26",
+        "Kubernetes 1.28"
+      ]
+    },
+    {
+      "name": "Docker",
+      "category": "业务系统",
+      "patterns": [
+        "docker",
+        "dockerd"
+      ],
+      "series": [
+        "Docker 20.10",
+        "Docker 24"
+      ]
+    },
+    {
+      "name": "Spring Boot",
+      "category": "业务系统",
+      "patterns": [
+        "spring",
+        "springboot"
+      ],
+      "series": [
+        "Spring Boot 3.x",
+        "Spring Cloud"
+      ]
+    },
+    {
+      "name": "Windows",
+      "category": "业务系统",
+      "patterns": [
+        "windows",
+        "winlogon",
+        "security-auditing"
+      ],
+      "series": [
+        "Windows Server 2016",
+        "Windows Server 2019",
+        "Windows Server 2022",
+        "Windows 10/11"
+      ]
+    },
+    {
+      "name": "Linux",
+      "category": "业务系统",
+      "patterns": [
+        "linux",
+        "sshd",
+        "auditd",
+        "systemd"
+      ],
+      "series": [
+        "CentOS 7",
+        "Rocky Linux 8",
+        "Ubuntu 22.04",
+        "Kylin V10",
+        "openEuler 22.03"
+      ]
+    },
+    {
+      "name": "Citrix ADC",
+      "category": "业务系统",
+      "patterns": [
+        "netscaler"
+      ],
+      "series": [
+        "ADC 13.0",
+        "ADC 13.1"
+      ]
+    },
+    {
+      "name": "IBM MQ",
+      "category": "中间件",
+      "patterns": [
+        "mqseries",
+        "ibm mq"
+      ],
+      "series": [
+        "IBM MQ 9.1",
+        "IBM MQ 9.2"
+      ]
+    },
+    {
+      "name": "Vmware",
+      "category": "业务系统",
+      "patterns": [
+        "vmware",
+        "esxi",
+        "vcenter"
+      ],
+      "series": [
+        "ESXi 7.0",
+        "ESXi 8.0",
+        "vCenter 8"
+      ]
+    },
+    {
+      "name": "Extreme Networks",
+      "category": "网络设备",
+      "patterns": [
+        "extreme",
+        "summit"
+      ],
+      "series": [
+        "Summit X460",
+        "Summit X460-S",
+        "Summit X460-E",
+        "Summit X460-L",
+        "Summit X460-X",
+        "Summit X670",
+        "Summit X670-S",
+        "Summit X670-E",
+        "Summit X670-L",
+        "Summit X670-X",
+        "SLX 9640",
+        "SLX 9640-S",
+        "SLX 9640-E",
+        "SLX 9640-L",
+        "SLX 9640-X",
+        "VSP 8400",
+        "VSP 8400-S",
+        "VSP 8400-E",
+        "VSP 8400-L",
+        "VSP 8400-X",
+        "EXOS",
+        "EXOS-S",
+        "EXOS-E",
+        "EXOS-L",
+        "EXOS-X"
+      ]
+    },
+    {
+      "name": "Arista",
+      "category": "网络设备",
+      "patterns": [
+        "arista",
+        "eos"
+      ],
+      "series": [
+        "7050X",
+        "7050X-S",
+        "7050X-E",
+        "7050X-L",
+        "7050X-X",
+        "7280R",
+        "7280R-S",
+        "7280R-E",
+        "7280R-L",
+        "7280R-X",
+        "7500R",
+        "7500R-S",
+        "7500R-E",
+        "7500R-L",
+        "7500R-X",
+        "720XP",
+        "720XP-S",
+        "720XP-E",
+        "720XP-L",
+        "720XP-X",
+        "CCS-720",
+        "CCS-720-S",
+        "CCS-720-E",
+        "CCS-720-L",
+        "CCS-720-X"
+      ]
+    },
+    {
+      "name": "Mellanox",
+      "category": "网络设备",
+      "patterns": [
+        "mellanox",
+        "spectrum"
+      ],
+      "series": [
+        "Spectrum SN2700",
+        "Spectrum SN2700-S",
+        "Spectrum SN2700-E",
+        "Spectrum SN2700-L",
+        "Spectrum SN2700-X",
+        "Spectrum SN3700",
+        "Spectrum SN3700-S",
+        "Spectrum SN3700-E",
+        "Spectrum SN3700-L",
+        "Spectrum SN3700-X",
+        "ConnectX-6",
+        "ConnectX-6-S",
+        "ConnectX-6-E",
+        "ConnectX-6-L",
+        "ConnectX-6-X",
+        "Onyx",
+        "Onyx-S",
+        "Onyx-E",
+        "Onyx-L",
+        "Onyx-X",
+        "SN4600",
+        "SN4600-S",
+        "SN4600-E",
+        "SN4600-L",
+        "SN4600-X"
+      ]
+    },
+    {
+      "name": "Netgear",
+      "category": "网络设备",
+      "patterns": [
+        "netgear"
+      ],
+      "series": [
+        "M4300",
+        "M4300-S",
+        "M4300-E",
+        "M4300-L",
+        "M4300-X",
+        "GS724T",
+        "GS724T-S",
+        "GS724T-E",
+        "GS724T-L",
+        "GS724T-X",
+        "XS748T",
+        "XS748T-S",
+        "XS748T-E",
+        "XS748T-L",
+        "XS748T-X",
+        "Insight",
+        "Insight-S",
+        "Insight-E",
+        "Insight-L",
+        "Insight-X",
+        "Orbi Pro",
+        "Orbi Pro-S",
+        "Orbi Pro-E",
+        "Orbi Pro-L",
+        "Orbi Pro-X"
+      ]
+    },
+    {
+      "name": "TP-Link",
+      "category": "网络设备",
+      "patterns": [
+        "tp-link",
+        "tplink"
+      ],
+      "series": [
+        "TL-SG3428",
+        "TL-SG3428-S",
+        "TL-SG3428-E",
+        "TL-SG3428-L",
+        "TL-SG3428-X",
+        "TL-SG1024",
+        "TL-SG1024-S",
+        "TL-SG1024-E",
+        "TL-SG1024-L",
+        "TL-SG1024-X",
+        "JetStream",
+        "JetStream-S",
+        "JetStream-E",
+        "JetStream-L",
+        "JetStream-X",
+        "Omada EAP",
+        "Omada EAP-S",
+        "Omada EAP-E",
+        "Omada EAP-L",
+        "Omada EAP-X",
+        "Archer AX",
+        "Archer AX-S",
+        "Archer AX-E",
+        "Archer AX-L",
+        "Archer AX-X"
+      ]
+    },
+    {
+      "name": "D-Link",
+      "category": "网络设备",
+      "patterns": [
+        "d-link",
+        "dlink"
+      ],
+      "series": [
+        "DGS-1210",
+        "DGS-1210-S",
+        "DGS-1210-E",
+        "DGS-1210-L",
+        "DGS-1210-X",
+        "DGS-3620",
+        "DGS-3620-S",
+        "DGS-3620-E",
+        "DGS-3620-L",
+        "DGS-3620-X",
+        "DXS-3400",
+        "DXS-3400-S",
+        "DXS-3400-E",
+        "DXS-3400-L",
+        "DXS-3400-X",
+        "Nuclias",
+        "Nuclias-S",
+        "Nuclias-E",
+        "Nuclias-L",
+        "Nuclias-X",
+        "DIR-X",
+        "DIR-X-S",
+        "DIR-X-E",
+        "DIR-X-L",
+        "DIR-X-X"
+      ]
+    },
+    {
+      "name": "Tenda",
+      "category": "网络设备",
+      "patterns": [
+        "tenda"
+      ],
+      "series": [
+        "TEG5328",
+        "TEG5328-S",
+        "TEG5328-E",
+        "TEG5328-L",
+        "TEG5328-X",
+        "TEG1128",
+        "TEG1128-S",
+        "TEG1128-E",
+        "TEG1128-L",
+        "TEG1128-X",
+        "W30E",
+        "W30E-S",
+        "W30E-E",
+        "W30E-L",
+        "W30E-X",
+        "AC23",
+        "AC23-S",
+        "AC23-E",
+        "AC23-L",
+        "AC23-X",
+        "Nova",
+        "Nova-S",
+        "Nova-E",
+        "Nova-L",
+        "Nova-X"
+      ]
+    },
+    {
+      "name": "Maipu",
+      "category": "网络设备",
+      "patterns": [
+        "maipu",
+        "迈普"
+      ],
+      "series": [
+        "MyPower S4120",
+        "MyPower S4120-S",
+        "MyPower S4120-E",
+        "MyPower S4120-L",
+        "MyPower S4120-X",
+        "MyPower S6800",
+        "MyPower S6800-S",
+        "MyPower S6800-E",
+        "MyPower S6800-L",
+        "MyPower S6800-X",
+        "MP2900",
+        "MP2900-S",
+        "MP2900-E",
+        "MP2900-L",
+        "MP2900-X",
+        "MPSec",
+        "MPSec-S",
+        "MPSec-E",
+        "MPSec-L",
+        "MPSec-X",
+        "NSS",
+        "NSS-S",
+        "NSS-E",
+        "NSS-L",
+        "NSS-X"
+      ]
+    },
+    {
+      "name": "Raisecom",
+      "category": "网络设备",
+      "patterns": [
+        "raisecom",
+        "瑞斯康达"
+      ],
+      "series": [
+        "ISCOM2600",
+        "ISCOM2600-S",
+        "ISCOM2600-E",
+        "ISCOM2600-L",
+        "ISCOM2600-X",
+        "ISCOM6800",
+        "ISCOM6800-S",
+        "ISCOM6800-E",
+        "ISCOM6800-L",
+        "ISCOM6800-X",
+        "Gazelle",
+        "Gazelle-S",
+        "Gazelle-E",
+        "Gazelle-L",
+        "Gazelle-X",
+        "RC3000",
+        "RC3000-S",
+        "RC3000-E",
+        "RC3000-L",
+        "RC3000-X",
+        "OPCOM",
+        "OPCOM-S",
+        "OPCOM-E",
+        "OPCOM-L",
+        "OPCOM-X"
+      ]
+    },
+    {
+      "name": "BDCOM",
+      "category": "网络设备",
+      "patterns": [
+        "bdcom",
+        "博达"
+      ],
+      "series": [
+        "S2900",
+        "S2900-S",
+        "S2900-E",
+        "S2900-L",
+        "S2900-X",
+        "S3900",
+        "S3900-S",
+        "S3900-E",
+        "S3900-L",
+        "S3900-X",
+        "S5800",
+        "S5800-S",
+        "S5800-E",
+        "S5800-L",
+        "S5800-X",
+        "P3310",
+        "P3310-S",
+        "P3310-E",
+        "P3310-L",
+        "P3310-X",
+        "GP1700",
+        "GP1700-S",
+        "GP1700-E",
+        "GP1700-L",
+        "GP1700-X"
+      ]
+    },
+    {
+      "name": "Nokia",
+      "category": "网络设备",
+      "patterns": [
+        "nokia",
+        "alcatel"
+      ],
+      "series": [
+        "7250 IXR",
+        "7250 IXR-S",
+        "7250 IXR-E",
+        "7250 IXR-L",
+        "7250 IXR-X",
+        "7750 SR",
+        "7750 SR-S",
+        "7750 SR-E",
+        "7750 SR-L",
+        "7750 SR-X",
+        "7210 SAS",
+        "7210 SAS-S",
+        "7210 SAS-E",
+        "7210 SAS-L",
+        "7210 SAS-X",
+        "1830 PSS",
+        "1830 PSS-S",
+        "1830 PSS-E",
+        "1830 PSS-L",
+        "1830 PSS-X",
+        "FP5",
+        "FP5-S",
+        "FP5-E",
+        "FP5-L",
+        "FP5-X"
+      ]
+    },
+    {
+      "name": "Ericsson",
+      "category": "网络设备",
+      "patterns": [
+        "ericsson"
+      ],
+      "series": [
+        "Router 6675",
+        "Router 6675-S",
+        "Router 6675-E",
+        "Router 6675-L",
+        "Router 6675-X",
+        "Router 6000",
+        "Router 6000-S",
+        "Router 6000-E",
+        "Router 6000-L",
+        "Router 6000-X",
+        "IPOS",
+        "IPOS-S",
+        "IPOS-E",
+        "IPOS-L",
+        "IPOS-X",
+        "SGSN-MME",
+        "SGSN-MME-S",
+        "SGSN-MME-E",
+        "SGSN-MME-L",
+        "SGSN-MME-X",
+        "Baseband",
+        "Baseband-S",
+        "Baseband-E",
+        "Baseband-L",
+        "Baseband-X"
+      ]
+    },
+    {
+      "name": "Adtran",
+      "category": "网络设备",
+      "patterns": [
+        "adtran"
+      ],
+      "series": [
+        "SDX 6300",
+        "SDX 6300-S",
+        "SDX 6300-E",
+        "SDX 6300-L",
+        "SDX 6300-X",
+        "TA 5000",
+        "TA 5000-S",
+        "TA 5000-E",
+        "TA 5000-L",
+        "TA 5000-X",
+        "834-v6",
+        "834-v6-S",
+        "834-v6-E",
+        "834-v6-L",
+        "834-v6-X",
+        "Oscilloquartz",
+        "Oscilloquartz-S",
+        "Oscilloquartz-E",
+        "Oscilloquartz-L",
+        "Oscilloquartz-X",
+        "NetVanta",
+        "NetVanta-S",
+        "NetVanta-E",
+        "NetVanta-L",
+        "NetVanta-X"
+      ]
+    },
+    {
+      "name": "Ciena",
+      "category": "网络设备",
+      "patterns": [
+        "ciena"
+      ],
+      "series": [
+        "6500",
+        "6500-S",
+        "6500-E",
+        "6500-L",
+        "6500-X",
+        "5170",
+        "5170-S",
+        "5170-E",
+        "5170-L",
+        "5170-X",
+        "8180",
+        "8180-S",
+        "8180-E",
+        "8180-L",
+        "8180-X",
+        "Waveserver",
+        "Waveserver-S",
+        "Waveserver-E",
+        "Waveserver-L",
+        "Waveserver-X",
+        "SAOS",
+        "SAOS-S",
+        "SAOS-E",
+        "SAOS-L",
+        "SAOS-X"
+      ]
+    },
+    {
+      "name": "Infinera",
+      "category": "网络设备",
+      "patterns": [
+        "infinera"
+      ],
+      "series": [
+        "GX G42",
+        "GX G42-S",
+        "GX G42-E",
+        "GX G42-L",
+        "GX G42-X",
+        "DTN-X",
+        "DTN-X-S",
+        "DTN-X-E",
+        "DTN-X-L",
+        "DTN-X-X",
+        "Groove",
+        "Groove-S",
+        "Groove-E",
+        "Groove-L",
+        "Groove-X",
+        "XTM",
+        "XTM-S",
+        "XTM-E",
+        "XTM-L",
+        "XTM-X",
+        "ICE6",
+        "ICE6-S",
+        "ICE6-E",
+        "ICE6-L",
+        "ICE6-X"
+      ]
+    },
+    {
+      "name": "Ubiquiti",
+      "category": "网络设备",
+      "patterns": [
+        "ubiquiti",
+        "unifi"
+      ],
+      "series": [
+        "UniFi Switch",
+        "UniFi Switch-S",
+        "UniFi Switch-E",
+        "UniFi Switch-L",
+        "UniFi Switch-X",
+        "EdgeSwitch",
+        "EdgeSwitch-S",
+        "EdgeSwitch-E",
+        "EdgeSwitch-L",
+        "EdgeSwitch-X",
+        "UniFi AP",
+        "UniFi AP-S",
+        "UniFi AP-E",
+        "UniFi AP-L",
+        "UniFi AP-X",
+        "Dream Machine",
+        "Dream Machine-S",
+        "Dream Machine-E",
+        "Dream Machine-L",
+        "Dream Machine-X",
+        "AirMax",
+        "AirMax-S",
+        "AirMax-E",
+        "AirMax-L",
+        "AirMax-X"
+      ]
+    },
+    {
+      "name": "Allied Telesis",
+      "category": "网络设备",
+      "patterns": [
+        "allied telesis",
+        "alliedtelesis"
+      ],
+      "series": [
+        "AT-x510",
+        "AT-x510-S",
+        "AT-x510-E",
+        "AT-x510-L",
+        "AT-x510-X",
+        "AT-x930",
+        "AT-x930-S",
+        "AT-x930-E",
+        "AT-x930-L",
+        "AT-x930-X",
+        "AT-SBx",
+        "AT-SBx-S",
+        "AT-SBx-E",
+        "AT-SBx-L",
+        "AT-SBx-X",
+        "CentreCOM",
+        "CentreCOM-S",
+        "CentreCOM-E",
+        "CentreCOM-L",
+        "CentreCOM-X",
+        "GS970",
+        "GS970-S",
+        "GS970-E",
+        "GS970-L",
+        "GS970-X"
+      ]
+    },
+    {
+      "name": "Avaya",
+      "category": "网络设备",
+      "patterns": [
+        "avaya"
+      ],
+      "series": [
+        "VSP 8404",
+        "VSP 8404-S",
+        "VSP 8404-E",
+        "VSP 8404-L",
+        "VSP 8404-X",
+        "ERS 4900",
+        "ERS 4900-S",
+        "ERS 4900-E",
+        "ERS 4900-L",
+        "ERS 4900-X",
+        "Fabric Connect",
+        "Fabric Connect-S",
+        "Fabric Connect-E",
+        "Fabric Connect-L",
+        "Fabric Connect-X",
+        "Aura",
+        "Aura-S",
+        "Aura-E",
+        "Aura-L",
+        "Aura-X",
+        "IP Office",
+        "IP Office-S",
+        "IP Office-E",
+        "IP Office-L",
+        "IP Office-X"
+      ]
+    },
+    {
+      "name": "Polycom",
+      "category": "网络设备",
+      "patterns": [
+        "polycom"
+      ],
+      "series": [
+        "SoundPoint",
+        "SoundPoint-S",
+        "SoundPoint-E",
+        "SoundPoint-L",
+        "SoundPoint-X",
+        "VVX",
+        "VVX-S",
+        "VVX-E",
+        "VVX-L",
+        "VVX-X",
+        "Trio",
+        "Trio-S",
+        "Trio-E",
+        "Trio-L",
+        "Trio-X",
+        "Studio",
+        "Studio-S",
+        "Studio-E",
+        "Studio-L",
+        "Studio-X",
+        "RealPresence",
+        "RealPresence-S",
+        "RealPresence-E",
+        "RealPresence-L",
+        "RealPresence-X"
+      ]
+    },
+    {
+      "name": "Yealink",
+      "category": "网络设备",
+      "patterns": [
+        "yealink",
+        "亿联"
+      ],
+      "series": [
+        "SIP-T4",
+        "SIP-T4-S",
+        "SIP-T4-E",
+        "SIP-T4-L",
+        "SIP-T4-X",
+        "SIP-T5",
+        "SIP-T5-S",
+        "SIP-T5-E",
+        "SIP-T5-L",
+        "SIP-T5-X",
+        "MeetingBar",
+        "MeetingBar-S",
+        "MeetingBar-E",
+        "MeetingBar-L",
+        "MeetingBar-X",
+        "W70B",
+        "W70B-S",
+        "W70B-E",
+        "W70B-L",
+        "W70B-X",
+        "MVC",
+        "MVC-S",
+        "MVC-E",
+        "MVC-L",
+        "MVC-X"
+      ]
+    },
+    {
+      "name": "Lenovo Networking",
+      "category": "网络设备",
+      "patterns": [
+        "lenovo networking",
+        "cnos"
+      ],
+      "series": [
+        "NE1032",
+        "NE1032-S",
+        "NE1032-E",
+        "NE1032-L",
+        "NE1032-X",
+        "NE1072",
+        "NE1072-S",
+        "NE1072-E",
+        "NE1072-L",
+        "NE1072-X",
+        "G8272",
+        "G8272-S",
+        "G8272-E",
+        "G8272-L",
+        "G8272-X",
+        "RackSwitch",
+        "RackSwitch-S",
+        "RackSwitch-E",
+        "RackSwitch-L",
+        "RackSwitch-X",
+        "CNOS",
+        "CNOS-S",
+        "CNOS-E",
+        "CNOS-L",
+        "CNOS-X"
+      ]
+    },
+    {
+      "name": "Dell Networking",
+      "category": "网络设备",
+      "patterns": [
+        "dell networking",
+        "os10"
+      ],
+      "series": [
+        "PowerSwitch S5248",
+        "PowerSwitch S5248-S",
+        "PowerSwitch S5248-E",
+        "PowerSwitch S5248-L",
+        "PowerSwitch S5248-X",
+        "PowerSwitch S6010",
+        "PowerSwitch S6010-S",
+        "PowerSwitch S6010-E",
+        "PowerSwitch S6010-L",
+        "PowerSwitch S6010-X",
+        "Z9264",
+        "Z9264-S",
+        "Z9264-E",
+        "Z9264-L",
+        "Z9264-X",
+        "OS10",
+        "OS10-S",
+        "OS10-E",
+        "OS10-L",
+        "OS10-X",
+        "N-series",
+        "N-series-S",
+        "N-series-E",
+        "N-series-L",
+        "N-series-X"
+      ]
+    },
+    {
+      "name": "Edgecore",
+      "category": "网络设备",
+      "patterns": [
+        "edgecore"
+      ],
+      "series": [
+        "AS4610",
+        "AS4610-S",
+        "AS4610-E",
+        "AS4610-L",
+        "AS4610-X",
+        "AS5812",
+        "AS5812-S",
+        "AS5812-E",
+        "AS5812-L",
+        "AS5812-X",
+        "AS7312",
+        "AS7312-S",
+        "AS7312-E",
+        "AS7312-L",
+        "AS7312-X",
+        "ECS",
+        "ECS-S",
+        "ECS-E",
+        "ECS-L",
+        "ECS-X",
+        "SONiC",
+        "SONiC-S",
+        "SONiC-E",
+        "SONiC-L",
+        "SONiC-X"
+      ]
+    },
+    {
+      "name": "Celestica",
+      "category": "网络设备",
+      "patterns": [
+        "celestica"
+      ],
+      "series": [
+        "DS3000",
+        "DS3000-S",
+        "DS3000-E",
+        "DS3000-L",
+        "DS3000-X",
+        "DS4000",
+        "DS4000-S",
+        "DS4000-E",
+        "DS4000-L",
+        "DS4000-X",
+        "Quest",
+        "Quest-S",
+        "Quest-E",
+        "Quest-L",
+        "Quest-X",
+        "ECS",
+        "ECS-S",
+        "ECS-E",
+        "ECS-L",
+        "ECS-X",
+        "SSE",
+        "SSE-S",
+        "SSE-E",
+        "SSE-L",
+        "SSE-X"
+      ]
+    },
+    {
+      "name": "Ruckus",
+      "category": "网络设备",
+      "patterns": [
+        "ruckus"
+      ],
+      "series": [
+        "ICX7150",
+        "ICX7150-S",
+        "ICX7150-E",
+        "ICX7150-L",
+        "ICX7150-X",
+        "ICX7650",
+        "ICX7650-S",
+        "ICX7650-E",
+        "ICX7650-L",
+        "ICX7650-X",
+        "R510",
+        "R510-S",
+        "R510-E",
+        "R510-L",
+        "R510-X",
+        "R610",
+        "R610-S",
+        "R610-E",
+        "R610-L",
+        "R610-X",
+        "ZoneDirector",
+        "ZoneDirector-S",
+        "ZoneDirector-E",
+        "ZoneDirector-L",
+        "ZoneDirector-X"
+      ]
+    },
+    {
+      "name": "Cambium",
+      "category": "网络设备",
+      "patterns": [
+        "cambium"
+      ],
+      "series": [
+        "cnPilot",
+        "cnPilot-S",
+        "cnPilot-E",
+        "cnPilot-L",
+        "cnPilot-X",
+        "ePMP",
+        "ePMP-S",
+        "ePMP-E",
+        "ePMP-L",
+        "ePMP-X",
+        "PTP 550",
+        "PTP 550-S",
+        "PTP 550-E",
+        "PTP 550-L",
+        "PTP 550-X",
+        "cnMatrix",
+        "cnMatrix-S",
+        "cnMatrix-E",
+        "cnMatrix-L",
+        "cnMatrix-X",
+        "cnMaestro",
+        "cnMaestro-S",
+        "cnMaestro-E",
+        "cnMaestro-L",
+        "cnMaestro-X"
+      ]
+    },
+    {
+      "name": "Moxa",
+      "category": "网络设备",
+      "patterns": [
+        "moxa",
+        "摩莎"
+      ],
+      "series": [
+        "EDS-4000",
+        "EDS-4000-S",
+        "EDS-4000-E",
+        "EDS-4000-L",
+        "EDS-4000-X",
+        "EDS-G5000",
+        "EDS-G5000-S",
+        "EDS-G5000-E",
+        "EDS-G5000-L",
+        "EDS-G5000-X",
+        "TN-5500",
+        "TN-5500-S",
+        "TN-5500-E",
+        "TN-5500-L",
+        "TN-5500-X",
+        "MGate",
+        "MGate-S",
+        "MGate-E",
+        "MGate-L",
+        "MGate-X",
+        "ICS",
+        "ICS-S",
+        "ICS-E",
+        "ICS-L",
+        "ICS-X"
+      ]
+    },
+    {
+      "name": "Hirschmann",
+      "category": "网络设备",
+      "patterns": [
+        "hirschmann",
+        "赫斯曼"
+      ],
+      "series": [
+        "RS30",
+        "RS30-S",
+        "RS30-E",
+        "RS30-L",
+        "RS30-X",
+        "RS40",
+        "RS40-S",
+        "RS40-E",
+        "RS40-L",
+        "RS40-X",
+        "MACH1000",
+        "MACH1000-S",
+        "MACH1000-E",
+        "MACH1000-L",
+        "MACH1000-X",
+        "BAT",
+        "BAT-S",
+        "BAT-E",
+        "BAT-L",
+        "BAT-X",
+        "HiOS",
+        "HiOS-S",
+        "HiOS-E",
+        "HiOS-L",
+        "HiOS-X"
+      ]
+    },
+    {
+      "name": "Siemens",
+      "category": "网络设备",
+      "patterns": [
+        "siemens"
+      ],
+      "series": [
+        "SCALANCE X",
+        "SCALANCE X-S",
+        "SCALANCE X-E",
+        "SCALANCE X-L",
+        "SCALANCE X-X",
+        "RUGGEDCOM",
+        "RUGGEDCOM-S",
+        "RUGGEDCOM-E",
+        "RUGGEDCOM-L",
+        "RUGGEDCOM-X",
+        "SIMATIC",
+        "SIMATIC-S",
+        "SIMATIC-E",
+        "SIMATIC-L",
+        "SIMATIC-X",
+        "SINEMA",
+        "SINEMA-S",
+        "SINEMA-E",
+        "SINEMA-L",
+        "SINEMA-X",
+        "SCALANCE W",
+        "SCALANCE W-S",
+        "SCALANCE W-E",
+        "SCALANCE W-L",
+        "SCALANCE W-X"
+      ]
+    },
+    {
+      "name": "Advantech",
+      "category": "网络设备",
+      "patterns": [
+        "advantech",
+        "研华"
+      ],
+      "series": [
+        "EKI-7700",
+        "EKI-7700-S",
+        "EKI-7700-E",
+        "EKI-7700-L",
+        "EKI-7700-X",
+        "EKI-9500",
+        "EKI-9500-S",
+        "EKI-9500-E",
+        "EKI-9500-L",
+        "EKI-9500-X",
+        "WISE",
+        "WISE-S",
+        "WISE-E",
+        "WISE-L",
+        "WISE-X",
+        "UNO",
+        "UNO-S",
+        "UNO-E",
+        "UNO-L",
+        "UNO-X",
+        "WebAccess",
+        "WebAccess-S",
+        "WebAccess-E",
+        "WebAccess-L",
+        "WebAccess-X"
+      ]
+    },
+    {
+      "name": "Korenix",
+      "category": "网络设备",
+      "patterns": [
+        "korenix",
+        "科洛理思"
+      ],
+      "series": [
+        "JetNet",
+        "JetNet-S",
+        "JetNet-E",
+        "JetNet-L",
+        "JetNet-X",
+        "JetRock",
+        "JetRock-S",
+        "JetRock-E",
+        "JetRock-L",
+        "JetRock-X",
+        "JetWave",
+        "JetWave-S",
+        "JetWave-E",
+        "JetWave-L",
+        "JetWave-X",
+        "JetBox",
+        "JetBox-S",
+        "JetBox-E",
+        "JetBox-L",
+        "JetBox-X",
+        "JetPort",
+        "JetPort-S",
+        "JetPort-E",
+        "JetPort-L",
+        "JetPort-X"
+      ]
+    },
+    {
+      "name": "Westermo",
+      "category": "网络设备",
+      "patterns": [
+        "westermo"
+      ],
+      "series": [
+        "Lynx",
+        "Lynx-S",
+        "Lynx-E",
+        "Lynx-L",
+        "Lynx-X",
+        "RedFox",
+        "RedFox-S",
+        "RedFox-E",
+        "RedFox-L",
+        "RedFox-X",
+        "Viper",
+        "Viper-S",
+        "Viper-E",
+        "Viper-L",
+        "Viper-X",
+        "Merlin",
+        "Merlin-S",
+        "Merlin-E",
+        "Merlin-L",
+        "Merlin-X",
+        "WeOS",
+        "WeOS-S",
+        "WeOS-E",
+        "WeOS-L",
+        "WeOS-X"
+      ]
+    },
+    {
+      "name": "DCN",
+      "category": "网络设备",
+      "patterns": [
+        "dcn",
+        "神州数码"
+      ],
+      "series": [
+        "S5750",
+        "S5750-S",
+        "S5750-E",
+        "S5750-L",
+        "S5750-X",
+        "CS6200",
+        "CS6200-S",
+        "CS6200-E",
+        "CS6200-L",
+        "CS6200-X",
+        "DCWS",
+        "DCWS-S",
+        "DCWS-E",
+        "DCWS-L",
+        "DCWS-X",
+        "DCFW",
+        "DCFW-S",
+        "DCFW-E",
+        "DCFW-L",
+        "DCFW-X",
+        "DCRS",
+        "DCRS-S",
+        "DCRS-E",
+        "DCRS-L",
+        "DCRS-X"
+      ]
+    },
+    {
+      "name": "Netcore",
+      "category": "网络设备",
+      "patterns": [
+        "netcore",
+        "磊科"
+      ],
+      "series": [
+        "NS-2800",
+        "NS-2800-S",
+        "NS-2800-E",
+        "NS-2800-L",
+        "NS-2800-X",
+        "NS-5000",
+        "NS-5000-S",
+        "NS-5000-E",
+        "NS-5000-L",
+        "NS-5000-X",
+        "PowerSwitch",
+        "PowerSwitch-S",
+        "PowerSwitch-E",
+        "PowerSwitch-L",
+        "PowerSwitch-X",
+        "NBR",
+        "NBR-S",
+        "NBR-E",
+        "NBR-L",
+        "NBR-X",
+        "NR",
+        "NR-S",
+        "NR-E",
+        "NR-L",
+        "NR-X"
+      ]
+    },
+    {
+      "name": "Mercury",
+      "category": "网络设备",
+      "patterns": [
+        "mercury",
+        "水星"
+      ],
+      "series": [
+        "SG1024",
+        "SG1024-S",
+        "SG1024-E",
+        "SG1024-L",
+        "SG1024-X",
+        "SG105",
+        "SG105-S",
+        "SG105-E",
+        "SG105-L",
+        "SG105-X",
+        "MW325R",
+        "MW325R-S",
+        "MW325R-E",
+        "MW325R-L",
+        "MW325R-X",
+        "MW150",
+        "MW150-S",
+        "MW150-E",
+        "MW150-L",
+        "MW150-X",
+        "MS",
+        "MS-S",
+        "MS-E",
+        "MS-L",
+        "MS-X"
+      ]
+    },
+    {
+      "name": "Chaitin",
+      "category": "安全设备",
+      "patterns": [
+        "chaitin",
+        "长亭"
+      ],
+      "series": [
+        "WAF",
+        "WAF-A",
+        "WAF-B",
+        "WAF-Pro",
+        "WAF-Plus",
+        "雷池",
+        "雷池-A",
+        "雷池-B",
+        "雷池-Pro",
+        "雷池-Plus",
+        "牧云",
+        "牧云-A",
+        "牧云-B",
+        "牧云-Pro",
+        "牧云-Plus",
+        "谛听",
+        "谛听-A",
+        "谛听-B",
+        "谛听-Pro",
+        "谛听-Plus",
+        "洞鉴",
+        "洞鉴-A",
+        "洞鉴-B",
+        "洞鉴-Pro",
+        "洞鉴-Plus"
+      ]
+    },
+    {
+      "name": "AsiaInfo",
+      "category": "安全设备",
+      "patterns": [
+        "asiainfo",
+        "亚信"
+      ],
+      "series": [
+        "信舱",
+        "信舱-A",
+        "信舱-B",
+        "信舱-Pro",
+        "信舱-Plus",
+        "深度防御",
+        "深度防御-A",
+        "深度防御-B",
+        "深度防御-Pro",
+        "深度防御-Plus",
+        "终端安全",
+        "终端安全-A",
+        "终端安全-B",
+        "终端安全-Pro",
+        "终端安全-Plus",
+        "安全网关",
+        "安全网关-A",
+        "安全网关-B",
+        "安全网关-Pro",
+        "安全网关-Plus",
+        "DSG",
+        "DSG-A",
+        "DSG-B",
+        "DSG-Pro",
+        "DSG-Plus"
+      ]
+    },
+    {
+      "name": "Antiy",
+      "category": "安全设备",
+      "patterns": [
+        "antiy",
+        "安天"
+      ],
+      "series": [
+        "赛风",
+        "赛风-A",
+        "赛风-B",
+        "赛风-Pro",
+        "赛风-Plus",
+        "智甲",
+        "智甲-A",
+        "智甲-B",
+        "智甲-Pro",
+        "智甲-Plus",
+        "监控预警",
+        "监控预警-A",
+        "监控预警-B",
+        "监控预警-Pro",
+        "监控预警-Plus",
+        "追影",
+        "追影-A",
+        "追影-B",
+        "追影-Pro",
+        "追影-Plus",
+        "AVL",
+        "AVL-A",
+        "AVL-B",
+        "AVL-Pro",
+        "AVL-Plus"
+      ]
+    },
+    {
+      "name": "Meiya",
+      "category": "安全设备",
+      "patterns": [
+        "meiya",
+        "美亚柏科"
+      ],
+      "series": [
+        "取证大师",
+        "取证大师-A",
+        "取证大师-B",
+        "取证大师-Pro",
+        "取证大师-Plus",
+        "舆情",
+        "舆情-A",
+        "舆情-B",
+        "舆情-Pro",
+        "舆情-Plus",
+        "审计",
+        "审计-A",
+        "审计-B",
+        "审计-Pro",
+        "审计-Plus",
+        "电子数据",
+        "电子数据-A",
+        "电子数据-B",
+        "电子数据-Pro",
+        "电子数据-Plus",
+        "DC",
+        "DC-A",
+        "DC-B",
+        "DC-Pro",
+        "DC-Plus"
+      ]
+    },
+    {
+      "name": "Zhongfu",
+      "category": "安全设备",
+      "patterns": [
+        "zhongfu",
+        "中孚"
+      ],
+      "series": [
+        "保密检查",
+        "保密检查-A",
+        "保密检查-B",
+        "保密检查-Pro",
+        "保密检查-Plus",
+        "三合一",
+        "三合一-A",
+        "三合一-B",
+        "三合一-Pro",
+        "三合一-Plus",
+        "主机监控",
+        "主机监控-A",
+        "主机监控-B",
+        "主机监控-Pro",
+        "主机监控-Plus",
+        "文档安全",
+        "文档安全-A",
+        "文档安全-B",
+        "文档安全-Pro",
+        "文档安全-Plus",
+        "BM",
+        "BM-A",
+        "BM-B",
+        "BM-Pro",
+        "BM-Plus"
+      ]
+    },
+    {
+      "name": "Westone",
+      "category": "安全设备",
+      "patterns": [
+        "westone",
+        "卫士通"
+      ],
+      "series": [
+        "加密机",
+        "加密机-A",
+        "加密机-B",
+        "加密机-Pro",
+        "加密机-Plus",
+        "身份认证",
+        "身份认证-A",
+        "身份认证-B",
+        "身份认证-Pro",
+        "身份认证-Plus",
+        "密码服务",
+        "密码服务-A",
+        "密码服务-B",
+        "密码服务-Pro",
+        "密码服务-Plus",
+        "安全网关",
+        "安全网关-A",
+        "安全网关-B",
+        "安全网关-Pro",
+        "安全网关-Plus",
+        "SSP",
+        "SSP-A",
+        "SSP-B",
+        "SSP-Pro",
+        "SSP-Plus"
+      ]
+    },
+    {
+      "name": "Koal",
+      "category": "安全设备",
+      "patterns": [
+        "koal",
+        "格尔"
+      ],
+      "series": [
+        "CA",
+        "CA-A",
+        "CA-B",
+        "CA-Pro",
+        "CA-Plus",
+        "签名",
+        "签名-A",
+        "签名-B",
+        "签名-Pro",
+        "签名-Plus",
+        "密钥",
+        "密钥-A",
+        "密钥-B",
+        "密钥-Pro",
+        "密钥-Plus",
+        "密码机",
+        "密码机-A",
+        "密码机-B",
+        "密码机-Pro",
+        "密码机-Plus",
+        "GS",
+        "GS-A",
+        "GS-B",
+        "GS-Pro",
+        "GS-Plus"
+      ]
+    },
+    {
+      "name": "BJCA",
+      "category": "安全设备",
+      "patterns": [
+        "bjca",
+        "数字认证"
+      ],
+      "series": [
+        "CA",
+        "CA-A",
+        "CA-B",
+        "CA-Pro",
+        "CA-Plus",
+        "电子签章",
+        "电子签章-A",
+        "电子签章-B",
+        "电子签章-Pro",
+        "电子签章-Plus",
+        "时间戳",
+        "时间戳-A",
+        "时间戳-B",
+        "时间戳-Pro",
+        "时间戳-Plus",
+        "签名验签",
+        "签名验签-A",
+        "签名验签-B",
+        "签名验签-Pro",
+        "签名验签-Plus",
+        "DCS",
+        "DCS-A",
+        "DCS-B",
+        "DCS-Pro",
+        "DCS-Plus"
+      ]
+    },
+    {
+      "name": "Huorong",
+      "category": "安全设备",
+      "patterns": [
+        "huorong",
+        "火绒"
+      ],
+      "series": [
+        "终端安全",
+        "终端安全-A",
+        "终端安全-B",
+        "终端安全-Pro",
+        "终端安全-Plus",
+        "剑网",
+        "剑网-A",
+        "剑网-B",
+        "剑网-Pro",
+        "剑网-Plus",
+        "EDR",
+        "EDR-A",
+        "EDR-B",
+        "EDR-Pro",
+        "EDR-Plus",
+        "病毒",
+        "病毒-A",
+        "病毒-B",
+        "病毒-Pro",
+        "病毒-Plus",
+        "HR",
+        "HR-A",
+        "HR-B",
+        "HR-Pro",
+        "HR-Plus"
+      ]
+    },
+    {
+      "name": "Jiangmin",
+      "category": "安全设备",
+      "patterns": [
+        "jiangmin",
+        "江民"
+      ],
+      "series": [
+        "KV",
+        "KV-A",
+        "KV-B",
+        "KV-Pro",
+        "KV-Plus",
+        "终端",
+        "终端-A",
+        "终端-B",
+        "终端-Pro",
+        "终端-Plus",
+        "防毒墙",
+        "防毒墙-A",
+        "防毒墙-B",
+        "防毒墙-Pro",
+        "防毒墙-Plus",
+        "JM",
+        "JM-A",
+        "JM-B",
+        "JM-Pro",
+        "JM-Plus",
+        "杀毒",
+        "杀毒-A",
+        "杀毒-B",
+        "杀毒-Pro",
+        "杀毒-Plus"
+      ]
+    },
+    {
+      "name": "Rising",
+      "category": "安全设备",
+      "patterns": [
+        "rising",
+        "瑞星"
+      ],
+      "series": [
+        "终端",
+        "终端-A",
+        "终端-B",
+        "终端-Pro",
+        "终端-Plus",
+        "防毒墙",
+        "防毒墙-A",
+        "防毒墙-B",
+        "防毒墙-Pro",
+        "防毒墙-Plus",
+        "ESM",
+        "ESM-A",
+        "ESM-B",
+        "ESM-Pro",
+        "ESM-Plus",
+        "RAV",
+        "RAV-A",
+        "RAV-B",
+        "RAV-Pro",
+        "RAV-Plus",
+        "安全云",
+        "安全云-A",
+        "安全云-B",
+        "安全云-Pro",
+        "安全云-Plus"
+      ]
+    },
+    {
+      "name": "Kingsoft",
+      "category": "安全设备",
+      "patterns": [
+        "kingsoft",
+        "金山"
+      ],
+      "series": [
+        "终端",
+        "终端-A",
+        "终端-B",
+        "终端-Pro",
+        "终端-Plus",
+        "安全云",
+        "安全云-A",
+        "安全云-B",
+        "安全云-Pro",
+        "安全云-Plus",
+        "V8",
+        "V8-A",
+        "V8-B",
+        "V8-Pro",
+        "V8-Plus",
+        "EDR",
+        "EDR-A",
+        "EDR-B",
+        "EDR-Pro",
+        "EDR-Plus",
+        "KS",
+        "KS-A",
+        "KS-B",
+        "KS-Pro",
+        "KS-Plus"
+      ]
+    },
+    {
+      "name": "Bangcle",
+      "category": "安全设备",
+      "patterns": [
+        "bangcle",
+        "梆梆"
+      ],
+      "series": [
+        "加固",
+        "加固-A",
+        "加固-B",
+        "加固-Pro",
+        "加固-Plus",
+        "检测",
+        "检测-A",
+        "检测-B",
+        "检测-Pro",
+        "检测-Plus",
+        "安全SDK",
+        "安全SDK-A",
+        "安全SDK-B",
+        "安全SDK-Pro",
+        "安全SDK-Plus",
+        "BC",
+        "BC-A",
+        "BC-B",
+        "BC-Pro",
+        "BC-Plus",
+        "应用加固",
+        "应用加固-A",
+        "应用加固-B",
+        "应用加固-Pro",
+        "应用加固-Plus"
+      ]
+    },
+    {
+      "name": "Wangsu",
+      "category": "安全设备",
+      "patterns": [
+        "wangsu",
+        "网宿"
+      ],
+      "series": [
+        "云WAF",
+        "云WAF-A",
+        "云WAF-B",
+        "云WAF-Pro",
+        "云WAF-Plus",
+        "CDN安全",
+        "CDN安全-A",
+        "CDN安全-B",
+        "CDN安全-Pro",
+        "CDN安全-Plus",
+        "DDoS",
+        "DDoS-A",
+        "DDoS-B",
+        "DDoS-Pro",
+        "DDoS-Plus",
+        "WS",
+        "WS-A",
+        "WS-B",
+        "WS-Pro",
+        "WS-Plus",
+        "边缘安全",
+        "边缘安全-A",
+        "边缘安全-B",
+        "边缘安全-Pro",
+        "边缘安全-Plus"
+      ]
+    },
+    {
+      "name": "Yundun",
+      "category": "安全设备",
+      "patterns": [
+        "yundun",
+        "云盾"
+      ],
+      "series": [
+        "云防火墙",
+        "云防火墙-A",
+        "云防火墙-B",
+        "云防火墙-Pro",
+        "云防火墙-Plus",
+        "态势感知",
+        "态势感知-A",
+        "态势感知-B",
+        "态势感知-Pro",
+        "态势感知-Plus",
+        "DDoS",
+        "DDoS-A",
+        "DDoS-B",
+        "DDoS-Pro",
+        "DDoS-Plus",
+        "WAF",
+        "WAF-A",
+        "WAF-B",
+        "WAF-Pro",
+        "WAF-Plus",
+        "YD",
+        "YD-A",
+        "YD-B",
+        "YD-Pro",
+        "YD-Plus"
+      ]
+    },
+    {
+      "name": "CrowdStrike",
+      "category": "安全设备",
+      "patterns": [
+        "crowdstrike"
+      ],
+      "series": [
+        "Falcon",
+        "Falcon-A",
+        "Falcon-B",
+        "Falcon-Pro",
+        "Falcon-Plus",
+        "EDR",
+        "EDR-A",
+        "EDR-B",
+        "EDR-Pro",
+        "EDR-Plus",
+        "XDR",
+        "XDR-A",
+        "XDR-B",
+        "XDR-Pro",
+        "XDR-Plus",
+        "Identity",
+        "Identity-A",
+        "Identity-B",
+        "Identity-Pro",
+        "Identity-Plus",
+        "Horizon",
+        "Horizon-A",
+        "Horizon-B",
+        "Horizon-Pro",
+        "Horizon-Plus"
+      ]
+    },
+    {
+      "name": "SentinelOne",
+      "category": "安全设备",
+      "patterns": [
+        "sentinelone"
+      ],
+      "series": [
+        "Singularity",
+        "Singularity-A",
+        "Singularity-B",
+        "Singularity-Pro",
+        "Singularity-Plus",
+        "EDR",
+        "EDR-A",
+        "EDR-B",
+        "EDR-Pro",
+        "EDR-Plus",
+        "XDR",
+        "XDR-A",
+        "XDR-B",
+        "XDR-Pro",
+        "XDR-Plus",
+        "Ranger",
+        "Ranger-A",
+        "Ranger-B",
+        "Ranger-Pro",
+        "Ranger-Plus",
+        "S1",
+        "S1-A",
+        "S1-B",
+        "S1-Pro",
+        "S1-Plus"
+      ]
+    },
+    {
+      "name": "Carbon Black",
+      "category": "安全设备",
+      "patterns": [
+        "carbon black"
+      ],
+      "series": [
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus",
+        "App Control",
+        "App Control-A",
+        "App Control-B",
+        "App Control-Pro",
+        "App Control-Plus",
+        "EDR",
+        "EDR-A",
+        "EDR-B",
+        "EDR-Pro",
+        "EDR-Plus",
+        "CB",
+        "CB-A",
+        "CB-B",
+        "CB-Pro",
+        "CB-Plus",
+        "Defense",
+        "Defense-A",
+        "Defense-B",
+        "Defense-Pro",
+        "Defense-Plus"
+      ]
+    },
+    {
+      "name": "Cylance",
+      "category": "安全设备",
+      "patterns": [
+        "cylance"
+      ],
+      "series": [
+        "PROTECT",
+        "PROTECT-A",
+        "PROTECT-B",
+        "PROTECT-Pro",
+        "PROTECT-Plus",
+        "OPTICS",
+        "OPTICS-A",
+        "OPTICS-B",
+        "OPTICS-Pro",
+        "OPTICS-Plus",
+        "BlackBerry",
+        "BlackBerry-A",
+        "BlackBerry-B",
+        "BlackBerry-Pro",
+        "BlackBerry-Plus",
+        "CY",
+        "CY-A",
+        "CY-B",
+        "CY-Pro",
+        "CY-Plus",
+        "Smart",
+        "Smart-A",
+        "Smart-B",
+        "Smart-Pro",
+        "Smart-Plus"
+      ]
+    },
+    {
+      "name": "Claroty",
+      "category": "安全设备",
+      "patterns": [
+        "claroty"
+      ],
+      "series": [
+        "CTD",
+        "CTD-A",
+        "CTD-B",
+        "CTD-Pro",
+        "CTD-Plus",
+        "SRA",
+        "SRA-A",
+        "SRA-B",
+        "SRA-Pro",
+        "SRA-Plus",
+        "Edge",
+        "Edge-A",
+        "Edge-B",
+        "Edge-Pro",
+        "Edge-Plus",
+        "CMC",
+        "CMC-A",
+        "CMC-B",
+        "CMC-Pro",
+        "CMC-Plus",
+        "Claroty",
+        "Claroty-A",
+        "Claroty-B",
+        "Claroty-Pro",
+        "Claroty-Plus"
+      ]
+    },
+    {
+      "name": "Nozomi",
+      "category": "安全设备",
+      "patterns": [
+        "nozomi"
+      ],
+      "series": [
+        "Guardian",
+        "Guardian-A",
+        "Guardian-B",
+        "Guardian-Pro",
+        "Guardian-Plus",
+        "CMC",
+        "CMC-A",
+        "CMC-B",
+        "CMC-Pro",
+        "CMC-Plus",
+        "Sensor",
+        "Sensor-A",
+        "Sensor-B",
+        "Sensor-Pro",
+        "Sensor-Plus",
+        "Nozomi",
+        "Nozomi-A",
+        "Nozomi-B",
+        "Nozomi-Pro",
+        "Nozomi-Plus",
+        "N2",
+        "N2-A",
+        "N2-B",
+        "N2-Pro",
+        "N2-Plus"
+      ]
+    },
+    {
+      "name": "Dragos",
+      "category": "安全设备",
+      "patterns": [
+        "dragos"
+      ],
+      "series": [
+        "Platform",
+        "Platform-A",
+        "Platform-B",
+        "Platform-Pro",
+        "Platform-Plus",
+        "Neighborhood Keeper",
+        "Neighborhood Keeper-A",
+        "Neighborhood Keeper-B",
+        "Neighborhood Keeper-Pro",
+        "Neighborhood Keeper-Plus",
+        "Sensor",
+        "Sensor-A",
+        "Sensor-B",
+        "Sensor-Pro",
+        "Sensor-Plus",
+        "DG",
+        "DG-A",
+        "DG-B",
+        "DG-Pro",
+        "DG-Plus",
+        "OT",
+        "OT-A",
+        "OT-B",
+        "OT-Pro",
+        "OT-Plus"
+      ]
+    },
+    {
+      "name": "Zscaler",
+      "category": "安全设备",
+      "patterns": [
+        "zscaler"
+      ],
+      "series": [
+        "ZIA",
+        "ZIA-A",
+        "ZIA-B",
+        "ZIA-Pro",
+        "ZIA-Plus",
+        "ZPA",
+        "ZPA-A",
+        "ZPA-B",
+        "ZPA-Pro",
+        "ZPA-Plus",
+        "Client Connector",
+        "Client Connector-A",
+        "Client Connector-B",
+        "Client Connector-Pro",
+        "Client Connector-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus",
+        "ZS",
+        "ZS-A",
+        "ZS-B",
+        "ZS-Pro",
+        "ZS-Plus"
+      ]
+    },
+    {
+      "name": "Netskope",
+      "category": "安全设备",
+      "patterns": [
+        "netskope"
+      ],
+      "series": [
+        "NG-SWG",
+        "NG-SWG-A",
+        "NG-SWG-B",
+        "NG-SWG-Pro",
+        "NG-SWG-Plus",
+        "CASB",
+        "CASB-A",
+        "CASB-B",
+        "CASB-Pro",
+        "CASB-Plus",
+        "NPA",
+        "NPA-A",
+        "NPA-B",
+        "NPA-Pro",
+        "NPA-Plus",
+        "NK",
+        "NK-A",
+        "NK-B",
+        "NK-Pro",
+        "NK-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Forcepoint",
+      "category": "安全设备",
+      "patterns": [
+        "forcepoint"
+      ],
+      "series": [
+        "NGFW",
+        "NGFW-A",
+        "NGFW-B",
+        "NGFW-Pro",
+        "NGFW-Plus",
+        "DLP",
+        "DLP-A",
+        "DLP-B",
+        "DLP-Pro",
+        "DLP-Plus",
+        "Web Security",
+        "Web Security-A",
+        "Web Security-B",
+        "Web Security-Pro",
+        "Web Security-Plus",
+        "FP",
+        "FP-A",
+        "FP-B",
+        "FP-Pro",
+        "FP-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Barracuda",
+      "category": "安全设备",
+      "patterns": [
+        "barracuda"
+      ],
+      "series": [
+        "Email Gateway",
+        "Email Gateway-A",
+        "Email Gateway-B",
+        "Email Gateway-Pro",
+        "Email Gateway-Plus",
+        "WAF",
+        "WAF-A",
+        "WAF-B",
+        "WAF-Pro",
+        "WAF-Plus",
+        "CloudGen",
+        "CloudGen-A",
+        "CloudGen-B",
+        "CloudGen-Pro",
+        "CloudGen-Plus",
+        "BC",
+        "BC-A",
+        "BC-B",
+        "BC-Pro",
+        "BC-Plus",
+        "Backup",
+        "Backup-A",
+        "Backup-B",
+        "Backup-Pro",
+        "Backup-Plus"
+      ]
+    },
+    {
+      "name": "WatchGuard",
+      "category": "安全设备",
+      "patterns": [
+        "watchguard"
+      ],
+      "series": [
+        "Firebox M",
+        "Firebox M-A",
+        "Firebox M-B",
+        "Firebox M-Pro",
+        "Firebox M-Plus",
+        "Firebox T",
+        "Firebox T-A",
+        "Firebox T-B",
+        "Firebox T-Pro",
+        "Firebox T-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus",
+        "WG",
+        "WG-A",
+        "WG-B",
+        "WG-Pro",
+        "WG-Plus",
+        "AuthPoint",
+        "AuthPoint-A",
+        "AuthPoint-B",
+        "AuthPoint-Pro",
+        "AuthPoint-Plus"
+      ]
+    },
+    {
+      "name": "Rapid7",
+      "category": "安全设备",
+      "patterns": [
+        "rapid7"
+      ],
+      "series": [
+        "InsightVM",
+        "InsightVM-A",
+        "InsightVM-B",
+        "InsightVM-Pro",
+        "InsightVM-Plus",
+        "Nexpose",
+        "Nexpose-A",
+        "Nexpose-B",
+        "Nexpose-Pro",
+        "Nexpose-Plus",
+        "Metasploit",
+        "Metasploit-A",
+        "Metasploit-B",
+        "Metasploit-Pro",
+        "Metasploit-Plus",
+        "R7",
+        "R7-A",
+        "R7-B",
+        "R7-Pro",
+        "R7-Plus",
+        "InsightAppSec",
+        "InsightAppSec-A",
+        "InsightAppSec-B",
+        "InsightAppSec-Pro",
+        "InsightAppSec-Plus"
+      ]
+    },
+    {
+      "name": "Tenable",
+      "category": "安全设备",
+      "patterns": [
+        "tenable"
+      ],
+      "series": [
+        "Nessus",
+        "Nessus-A",
+        "Nessus-B",
+        "Nessus-Pro",
+        "Nessus-Plus",
+        "SecurityCenter",
+        "SecurityCenter-A",
+        "SecurityCenter-B",
+        "SecurityCenter-Pro",
+        "SecurityCenter-Plus",
+        "One",
+        "One-A",
+        "One-B",
+        "One-Pro",
+        "One-Plus",
+        "TN",
+        "TN-A",
+        "TN-B",
+        "TN-Pro",
+        "TN-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Qualys",
+      "category": "安全设备",
+      "patterns": [
+        "qualys"
+      ],
+      "series": [
+        "VMDR",
+        "VMDR-A",
+        "VMDR-B",
+        "VMDR-Pro",
+        "VMDR-Plus",
+        "WAS",
+        "WAS-A",
+        "WAS-B",
+        "WAS-Pro",
+        "WAS-Plus",
+        "Policy Compliance",
+        "Policy Compliance-A",
+        "Policy Compliance-B",
+        "Policy Compliance-Pro",
+        "Policy Compliance-Plus",
+        "QS",
+        "QS-A",
+        "QS-B",
+        "QS-Pro",
+        "QS-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Tripwire",
+      "category": "安全设备",
+      "patterns": [
+        "tripwire"
+      ],
+      "series": [
+        "Enterprise",
+        "Enterprise-A",
+        "Enterprise-B",
+        "Enterprise-Pro",
+        "Enterprise-Plus",
+        "IP360",
+        "IP360-A",
+        "IP360-B",
+        "IP360-Pro",
+        "IP360-Plus",
+        "File Integrity",
+        "File Integrity-A",
+        "File Integrity-B",
+        "File Integrity-Pro",
+        "File Integrity-Plus",
+        "TW",
+        "TW-A",
+        "TW-B",
+        "TW-Pro",
+        "TW-Plus",
+        "Log Center",
+        "Log Center-A",
+        "Log Center-B",
+        "Log Center-Pro",
+        "Log Center-Plus"
+      ]
+    },
+    {
+      "name": "LogRhythm",
+      "category": "安全设备",
+      "patterns": [
+        "logrhythm"
+      ],
+      "series": [
+        "NextGen SIEM",
+        "NextGen SIEM-A",
+        "NextGen SIEM-B",
+        "NextGen SIEM-Pro",
+        "NextGen SIEM-Plus",
+        "LR",
+        "LR-A",
+        "LR-B",
+        "LR-Pro",
+        "LR-Plus",
+        "TD",
+        "TD-A",
+        "TD-B",
+        "TD-Pro",
+        "TD-Plus",
+        "Admin",
+        "Admin-A",
+        "Admin-B",
+        "Admin-Pro",
+        "Admin-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Splunk",
+      "category": "安全设备",
+      "patterns": [
+        "splunk"
+      ],
+      "series": [
+        "Enterprise",
+        "Enterprise-A",
+        "Enterprise-B",
+        "Enterprise-Pro",
+        "Enterprise-Plus",
+        "ES",
+        "ES-A",
+        "ES-B",
+        "ES-Pro",
+        "ES-Plus",
+        "UBA",
+        "UBA-A",
+        "UBA-B",
+        "UBA-Pro",
+        "UBA-Plus",
+        "SP",
+        "SP-A",
+        "SP-B",
+        "SP-Pro",
+        "SP-Plus",
+        "Phantom",
+        "Phantom-A",
+        "Phantom-B",
+        "Phantom-Pro",
+        "Phantom-Plus"
+      ]
+    },
+    {
+      "name": "ArcSight",
+      "category": "安全设备",
+      "patterns": [
+        "arcsight"
+      ],
+      "series": [
+        "ESM",
+        "ESM-A",
+        "ESM-B",
+        "ESM-Pro",
+        "ESM-Plus",
+        "Logger",
+        "Logger-A",
+        "Logger-B",
+        "Logger-Pro",
+        "Logger-Plus",
+        "Connector",
+        "Connector-A",
+        "Connector-B",
+        "Connector-Pro",
+        "Connector-Plus",
+        "AG",
+        "AG-A",
+        "AG-B",
+        "AG-Pro",
+        "AG-Plus",
+        "SOAR",
+        "SOAR-A",
+        "SOAR-B",
+        "SOAR-Pro",
+        "SOAR-Plus"
+      ]
+    },
+    {
+      "name": "QRadar",
+      "category": "安全设备",
+      "patterns": [
+        "qradar",
+        "ibm qradar"
+      ],
+      "series": [
+        "SIEM",
+        "SIEM-A",
+        "SIEM-B",
+        "SIEM-Pro",
+        "SIEM-Plus",
+        "SOAR",
+        "SOAR-A",
+        "SOAR-B",
+        "SOAR-Pro",
+        "SOAR-Plus",
+        "Vulnerability Manager",
+        "Vulnerability Manager-A",
+        "Vulnerability Manager-B",
+        "Vulnerability Manager-Pro",
+        "Vulnerability Manager-Plus",
+        "QR",
+        "QR-A",
+        "QR-B",
+        "QR-Pro",
+        "QR-Plus",
+        "Log Manager",
+        "Log Manager-A",
+        "Log Manager-B",
+        "Log Manager-Pro",
+        "Log Manager-Plus"
+      ]
+    },
+    {
+      "name": "Exabeam",
+      "category": "安全设备",
+      "patterns": [
+        "exabeam"
+      ],
+      "series": [
+        "Fusion",
+        "Fusion-A",
+        "Fusion-B",
+        "Fusion-Pro",
+        "Fusion-Plus",
+        "Advanced Analytics",
+        "Advanced Analytics-A",
+        "Advanced Analytics-B",
+        "Advanced Analytics-Pro",
+        "Advanced Analytics-Plus",
+        "EX",
+        "EX-A",
+        "EX-B",
+        "EX-Pro",
+        "EX-Plus",
+        "SOC",
+        "SOC-A",
+        "SOC-B",
+        "SOC-Pro",
+        "SOC-Plus",
+        "New-Scale",
+        "New-Scale-A",
+        "New-Scale-B",
+        "New-Scale-Pro",
+        "New-Scale-Plus"
+      ]
+    },
+    {
+      "name": "Sumo Logic",
+      "category": "安全设备",
+      "patterns": [
+        "sumo logic"
+      ],
+      "series": [
+        "Cloud SIEM",
+        "Cloud SIEM-A",
+        "Cloud SIEM-B",
+        "Cloud SIEM-Pro",
+        "Cloud SIEM-Plus",
+        "SL",
+        "SL-A",
+        "SL-B",
+        "SL-Pro",
+        "SL-Plus",
+        "Enterprise",
+        "Enterprise-A",
+        "Enterprise-B",
+        "Enterprise-Pro",
+        "Enterprise-Plus",
+        "Log",
+        "Log-A",
+        "Log-B",
+        "Log-Pro",
+        "Log-Plus",
+        "Monitor",
+        "Monitor-A",
+        "Monitor-B",
+        "Monitor-Pro",
+        "Monitor-Plus"
+      ]
+    },
+    {
+      "name": "Graylog",
+      "category": "安全设备",
+      "patterns": [
+        "graylog"
+      ],
+      "series": [
+        "Enterprise",
+        "Enterprise-A",
+        "Enterprise-B",
+        "Enterprise-Pro",
+        "Enterprise-Plus",
+        "Open",
+        "Open-A",
+        "Open-B",
+        "Open-Pro",
+        "Open-Plus",
+        "GL",
+        "GL-A",
+        "GL-B",
+        "GL-Pro",
+        "GL-Plus",
+        "Sidecar",
+        "Sidecar-A",
+        "Sidecar-B",
+        "Sidecar-Pro",
+        "Sidecar-Plus",
+        "Cloud",
+        "Cloud-A",
+        "Cloud-B",
+        "Cloud-Pro",
+        "Cloud-Plus"
+      ]
+    },
+    {
+      "name": "Wazuh",
+      "category": "安全设备",
+      "patterns": [
+        "wazuh"
+      ],
+      "series": [
+        "Manager",
+        "Manager-A",
+        "Manager-B",
+        "Manager-Pro",
+        "Manager-Plus",
+        "Agent",
+        "Agent-A",
+        "Agent-B",
+        "Agent-Pro",
+        "Agent-Plus",
+        "WZ",
+        "WZ-A",
+        "WZ-B",
+        "WZ-Pro",
+        "WZ-Plus",
+        "Indexer",
+        "Indexer-A",
+        "Indexer-B",
+        "Indexer-Pro",
+        "Indexer-Plus",
+        "Dashboard",
+        "Dashboard-A",
+        "Dashboard-B",
+        "Dashboard-Pro",
+        "Dashboard-Plus"
+      ]
+    },
+    {
+      "name": "Elastic Security",
+      "category": "安全设备",
+      "patterns": [
+        "elastic security"
+      ],
+      "series": [
+        "Endpoint",
+        "Endpoint-A",
+        "Endpoint-B",
+        "Endpoint-Pro",
+        "Endpoint-Plus",
+        "SIEM",
+        "SIEM-A",
+        "SIEM-B",
+        "SIEM-Pro",
+        "SIEM-Plus",
+        "Elastic",
+        "Elastic-A",
+        "Elastic-B",
+        "Elastic-Pro",
+        "Elastic-Plus",
+        "ES",
+        "ES-A",
+        "ES-B",
+        "ES-Pro",
+        "ES-Plus",
+        "Defend",
+        "Defend-A",
+        "Defend-B",
+        "Defend-Pro",
+        "Defend-Plus"
+      ]
+    },
+    {
+      "name": "Dptech",
+      "category": "安全设备",
+      "patterns": [
+        "dptech",
+        "迪普"
+      ],
+      "series": [
+        "FW1000",
+        "FW1000-A",
+        "FW1000-B",
+        "FW1000-Pro",
+        "FW1000-Plus",
+        "IPS",
+        "IPS-A",
+        "IPS-B",
+        "IPS-Pro",
+        "IPS-Plus",
+        "WAF",
+        "WAF-A",
+        "WAF-B",
+        "WAF-Pro",
+        "WAF-Plus",
+        "DP",
+        "DP-A",
+        "DP-B",
+        "DP-Pro",
+        "DP-Plus",
+        "自安全",
+        "自安全-A",
+        "自安全-B",
+        "自安全-Pro",
+        "自安全-Plus"
+      ]
+    },
+    {
+      "name": "Neusoft",
+      "category": "安全设备",
+      "patterns": [
+        "neusoft",
+        "东软"
+      ],
+      "series": [
+        "NetEye",
+        "NetEye-A",
+        "NetEye-B",
+        "NetEye-Pro",
+        "NetEye-Plus",
+        "SOC",
+        "SOC-A",
+        "SOC-B",
+        "SOC-Pro",
+        "SOC-Plus",
+        "IPS",
+        "IPS-A",
+        "IPS-B",
+        "IPS-Pro",
+        "IPS-Plus",
+        "NE",
+        "NE-A",
+        "NE-B",
+        "NE-Pro",
+        "NE-Plus",
+        "安全网关",
+        "安全网关-A",
+        "安全网关-B",
+        "安全网关-Pro",
+        "安全网关-Plus"
+      ]
+    },
+    {
+      "name": "Bluedon",
+      "category": "安全设备",
+      "patterns": [
+        "bluedon",
+        "蓝盾"
+      ],
+      "series": [
+        "防火墙",
+        "防火墙-A",
+        "防火墙-B",
+        "防火墙-Pro",
+        "防火墙-Plus",
+        "审计",
+        "审计-A",
+        "审计-B",
+        "审计-Pro",
+        "审计-Plus",
+        "BD",
+        "BD-A",
+        "BD-B",
+        "BD-Pro",
+        "BD-Plus",
+        "安全网关",
+        "安全网关-A",
+        "安全网关-B",
+        "安全网关-Pro",
+        "安全网关-Plus",
+        "态势感知",
+        "态势感知-A",
+        "态势感知-B",
+        "态势感知-Pro",
+        "态势感知-Plus"
+      ]
+    },
+    {
+      "name": "Renzixing",
+      "category": "安全设备",
+      "patterns": [
+        "renzixing",
+        "任子行"
+      ],
+      "series": [
+        "上网行为",
+        "上网行为-A",
+        "上网行为-B",
+        "上网行为-Pro",
+        "上网行为-Plus",
+        "审计",
+        "审计-A",
+        "审计-B",
+        "审计-Pro",
+        "审计-Plus",
+        "RZ",
+        "RZ-A",
+        "RZ-B",
+        "RZ-Pro",
+        "RZ-Plus",
+        "安全网关",
+        "安全网关-A",
+        "安全网关-B",
+        "安全网关-Pro",
+        "安全网关-Plus",
+        "日志",
+        "日志-A",
+        "日志-B",
+        "日志-Pro",
+        "日志-Plus"
+      ]
+    },
+    {
+      "name": "Beixinyuan",
+      "category": "安全设备",
+      "patterns": [
+        "beixinyuan",
+        "北信源"
+      ],
+      "series": [
+        "终端",
+        "终端-A",
+        "终端-B",
+        "终端-Pro",
+        "终端-Plus",
+        "内网安全",
+        "内网安全-A",
+        "内网安全-B",
+        "内网安全-Pro",
+        "内网安全-Plus",
+        "BX",
+        "BX-A",
+        "BX-B",
+        "BX-Pro",
+        "BX-Plus",
+        "VRV",
+        "VRV-A",
+        "VRV-B",
+        "VRV-Pro",
+        "VRV-Plus",
+        "审计",
+        "审计-A",
+        "审计-B",
+        "审计-Pro",
+        "审计-Plus"
+      ]
+    },
+    {
+      "name": "Zhongruan",
+      "category": "安全设备",
+      "patterns": [
+        "zhongruan",
+        "中软"
+      ],
+      "series": [
+        "安全审计",
+        "安全审计-A",
+        "安全审计-B",
+        "安全审计-Pro",
+        "安全审计-Plus",
+        "ZR",
+        "ZR-A",
+        "ZR-B",
+        "ZR-Pro",
+        "ZR-Plus",
+        "日志",
+        "日志-A",
+        "日志-B",
+        "日志-Pro",
+        "日志-Plus",
+        "网关",
+        "网关-A",
+        "网关-B",
+        "网关-Pro",
+        "网关-Plus",
+        "合规",
+        "合规-A",
+        "合规-B",
+        "合规-Pro",
+        "合规-Plus"
+      ]
+    },
+    {
+      "name": "Taiji",
+      "category": "安全设备",
+      "patterns": [
+        "taiji",
+        "太极"
+      ],
+      "series": [
+        "安全服务",
+        "安全服务-A",
+        "安全服务-B",
+        "安全服务-Pro",
+        "安全服务-Plus",
+        "TJ",
+        "TJ-A",
+        "TJ-B",
+        "TJ-Pro",
+        "TJ-Plus",
+        "政务",
+        "政务-A",
+        "政务-B",
+        "政务-Pro",
+        "政务-Plus",
+        "云平台",
+        "云平台-A",
+        "云平台-B",
+        "云平台-Pro",
+        "云平台-Plus",
+        "审计",
+        "审计-A",
+        "审计-B",
+        "审计-Pro",
+        "审计-Plus"
+      ]
+    },
+    {
+      "name": "Fujitsu",
+      "category": "主机",
+      "patterns": [
+        "fujitsu",
+        "富士通"
+      ],
+      "series": [
+        "PRIMERGY",
+        "PRIMERGY 2",
+        "PRIMERGY 3",
+        "PRIMERGY Gen2",
+        "PRIMERGY Gen3",
+        "PRIMEQUEST",
+        "PRIMEQUEST 2",
+        "PRIMEQUEST 3",
+        "PRIMEQUEST Gen2",
+        "PRIMEQUEST Gen3",
+        "ETERNUS",
+        "ETERNUS 2",
+        "ETERNUS 3",
+        "ETERNUS Gen2",
+        "ETERNUS Gen3",
+        "SPARC",
+        "SPARC 2",
+        "SPARC 3",
+        "SPARC Gen2",
+        "SPARC Gen3",
+        "FJ",
+        "FJ 2",
+        "FJ 3",
+        "FJ Gen2",
+        "FJ Gen3"
+      ]
+    },
+    {
+      "name": "Supermicro",
+      "category": "主机",
+      "patterns": [
+        "supermicro"
+      ],
+      "series": [
+        "SuperServer",
+        "SuperServer 2",
+        "SuperServer 3",
+        "SuperServer Gen2",
+        "SuperServer Gen3",
+        "SuperBlade",
+        "SuperBlade 2",
+        "SuperBlade 3",
+        "SuperBlade Gen2",
+        "SuperBlade Gen3",
+        "X11",
+        "X11 2",
+        "X11 3",
+        "X11 Gen2",
+        "X11 Gen3",
+        "X12",
+        "X12 2",
+        "X12 3",
+        "X12 Gen2",
+        "X12 Gen3",
+        "H12",
+        "H12 2",
+        "H12 3",
+        "H12 Gen2",
+        "H12 Gen3"
+      ]
+    },
+    {
+      "name": "Asus",
+      "category": "主机",
+      "patterns": [
+        "asus",
+        "华硕"
+      ],
+      "series": [
+        "RS720",
+        "RS720 2",
+        "RS720 3",
+        "RS720 Gen2",
+        "RS720 Gen3",
+        "RS500",
+        "RS500 2",
+        "RS500 3",
+        "RS500 Gen2",
+        "RS500 Gen3",
+        "TS100",
+        "TS100 2",
+        "TS100 3",
+        "TS100 Gen2",
+        "TS100 Gen3",
+        "ESC",
+        "ESC 2",
+        "ESC 3",
+        "ESC Gen2",
+        "ESC Gen3",
+        "AS",
+        "AS 2",
+        "AS 3",
+        "AS Gen2",
+        "AS Gen3"
+      ]
+    },
+    {
+      "name": "Acer",
+      "category": "主机",
+      "patterns": [
+        "acer",
+        "宏碁"
+      ],
+      "series": [
+        "Altos",
+        "Altos 2",
+        "Altos 3",
+        "Altos Gen2",
+        "Altos Gen3",
+        "AR",
+        "AR 2",
+        "AR 3",
+        "AR Gen2",
+        "AR Gen3",
+        "AT",
+        "AT 2",
+        "AT 3",
+        "AT Gen2",
+        "AT Gen3",
+        "AC",
+        "AC 2",
+        "AC 3",
+        "AC Gen2",
+        "AC Gen3",
+        "Server",
+        "Server 2",
+        "Server 3",
+        "Server Gen2",
+        "Server Gen3"
+      ]
+    },
+    {
+      "name": "Gigabyte",
+      "category": "主机",
+      "patterns": [
+        "gigabyte",
+        "技嘉"
+      ],
+      "series": [
+        "R282",
+        "R282 2",
+        "R282 3",
+        "R282 Gen2",
+        "R282 Gen3",
+        "G482",
+        "G482 2",
+        "G482 3",
+        "G482 Gen2",
+        "G482 Gen3",
+        "H262",
+        "H262 2",
+        "H262 3",
+        "H262 Gen2",
+        "H262 Gen3",
+        "E152",
+        "E152 2",
+        "E152 3",
+        "E152 Gen2",
+        "E152 Gen3",
+        "GB",
+        "GB 2",
+        "GB 3",
+        "GB Gen2",
+        "GB Gen3"
+      ]
+    },
+    {
+      "name": "Quanta",
+      "category": "主机",
+      "patterns": [
+        "quanta"
+      ],
+      "series": [
+        "QuantaGrid",
+        "QuantaGrid 2",
+        "QuantaGrid 3",
+        "QuantaGrid Gen2",
+        "QuantaGrid Gen3",
+        "QuantaPlex",
+        "QuantaPlex 2",
+        "QuantaPlex 3",
+        "QuantaPlex Gen2",
+        "QuantaPlex Gen3",
+        "T42",
+        "T42 2",
+        "T42 3",
+        "T42 Gen2",
+        "T42 Gen3",
+        "D51",
+        "D51 2",
+        "D51 3",
+        "D51 Gen2",
+        "D51 Gen3",
+        "QT",
+        "QT 2",
+        "QT 3",
+        "QT Gen2",
+        "QT Gen3"
+      ]
+    },
+    {
+      "name": "Nutanix",
+      "category": "主机",
+      "patterns": [
+        "nutanix"
+      ],
+      "series": [
+        "NX",
+        "NX 2",
+        "NX 3",
+        "NX Gen2",
+        "NX Gen3",
+        "AHV",
+        "AHV 2",
+        "AHV 3",
+        "AHV Gen2",
+        "AHV Gen3",
+        "Prism",
+        "Prism 2",
+        "Prism 3",
+        "Prism Gen2",
+        "Prism Gen3",
+        "Acropolis",
+        "Acropolis 2",
+        "Acropolis 3",
+        "Acropolis Gen2",
+        "Acropolis Gen3"
+      ]
+    },
+    {
+      "name": "VMware",
+      "category": "主机",
+      "patterns": [
+        "vmware"
+      ],
+      "series": [
+        "ESXi",
+        "ESXi 2",
+        "ESXi 3",
+        "ESXi Gen2",
+        "ESXi Gen3",
+        "vCenter",
+        "vCenter 2",
+        "vCenter 3",
+        "vCenter Gen2",
+        "vCenter Gen3",
+        "vSphere",
+        "vSphere 2",
+        "vSphere 3",
+        "vSphere Gen2",
+        "vSphere Gen3",
+        "NSX",
+        "NSX 2",
+        "NSX 3",
+        "NSX Gen2",
+        "NSX Gen3",
+        "vSAN",
+        "vSAN 2",
+        "vSAN 3",
+        "vSAN Gen2",
+        "vSAN Gen3"
+      ]
+    },
+    {
+      "name": "Red Hat",
+      "category": "主机",
+      "patterns": [
+        "red hat"
+      ],
+      "series": [
+        "RHEL",
+        "RHEL 2",
+        "RHEL 3",
+        "RHEL Gen2",
+        "RHEL Gen3",
+        "OpenShift",
+        "OpenShift 2",
+        "OpenShift 3",
+        "OpenShift Gen2",
+        "OpenShift Gen3",
+        "RHV",
+        "RHV 2",
+        "RHV 3",
+        "RHV Gen2",
+        "RHV Gen3",
+        "Satellite",
+        "Satellite 2",
+        "Satellite 3",
+        "Satellite Gen2",
+        "Satellite Gen3",
+        "RH",
+        "RH 2",
+        "RH 3",
+        "RH Gen2",
+        "RH Gen3"
+      ]
+    },
+    {
+      "name": "SUSE",
+      "category": "主机",
+      "patterns": [
+        "suse"
+      ],
+      "series": [
+        "SLES",
+        "SLES 2",
+        "SLES 3",
+        "SLES Gen2",
+        "SLES Gen3",
+        "Rancher",
+        "Rancher 2",
+        "Rancher 3",
+        "Rancher Gen2",
+        "Rancher Gen3",
+        "Harvester",
+        "Harvester 2",
+        "Harvester 3",
+        "Harvester Gen2",
+        "Harvester Gen3",
+        "SUSE Manager",
+        "SUSE Manager 2",
+        "SUSE Manager 3",
+        "SUSE Manager Gen2",
+        "SUSE Manager Gen3",
+        "SU",
+        "SU 2",
+        "SU 3",
+        "SU Gen2",
+        "SU Gen3"
+      ]
+    },
+    {
+      "name": "Canonical",
+      "category": "主机",
+      "patterns": [
+        "canonical"
+      ],
+      "series": [
+        "Ubuntu",
+        "Ubuntu 2",
+        "Ubuntu 3",
+        "Ubuntu Gen2",
+        "Ubuntu Gen3",
+        "MAAS",
+        "MAAS 2",
+        "MAAS 3",
+        "MAAS Gen2",
+        "MAAS Gen3",
+        "LXD",
+        "LXD 2",
+        "LXD 3",
+        "LXD Gen2",
+        "LXD Gen3",
+        "Landscape",
+        "Landscape 2",
+        "Landscape 3",
+        "Landscape Gen2",
+        "Landscape Gen3",
+        "CN",
+        "CN 2",
+        "CN 3",
+        "CN Gen2",
+        "CN Gen3"
+      ]
+    },
+    {
+      "name": "Microsoft",
+      "category": "主机",
+      "patterns": [
+        "microsoft"
+      ],
+      "series": [
+        "Windows Server",
+        "Windows Server 2",
+        "Windows Server 3",
+        "Windows Server Gen2",
+        "Windows Server Gen3",
+        "Hyper-V",
+        "Hyper-V 2",
+        "Hyper-V 3",
+        "Hyper-V Gen2",
+        "Hyper-V Gen3",
+        "Azure Stack",
+        "Azure Stack 2",
+        "Azure Stack 3",
+        "Azure Stack Gen2",
+        "Azure Stack Gen3",
+        "System Center",
+        "System Center 2",
+        "System Center 3",
+        "System Center Gen2",
+        "System Center Gen3",
+        "MS",
+        "MS 2",
+        "MS 3",
+        "MS Gen2",
+        "MS Gen3"
+      ]
+    },
+    {
+      "name": "Apple",
+      "category": "主机",
+      "patterns": [
+        "apple"
+      ],
+      "series": [
+        "macOS",
+        "macOS 2",
+        "macOS 3",
+        "macOS Gen2",
+        "macOS Gen3",
+        "Mac Pro",
+        "Mac Pro 2",
+        "Mac Pro 3",
+        "Mac Pro Gen2",
+        "Mac Pro Gen3",
+        "Mac mini",
+        "Mac mini 2",
+        "Mac mini 3",
+        "Mac mini Gen2",
+        "Mac mini Gen3",
+        "Xserve",
+        "Xserve 2",
+        "Xserve 3",
+        "Xserve Gen2",
+        "Xserve Gen3",
+        "AP",
+        "AP 2",
+        "AP 3",
+        "AP Gen2",
+        "AP Gen3"
+      ]
+    },
+    {
+      "name": "Amazon Linux",
+      "category": "主机",
+      "patterns": [
+        "amazon linux"
+      ],
+      "series": [
+        "Amazon Linux",
+        "Amazon Linux 2",
+        "Amazon Linux 3",
+        "Amazon Linux Gen2",
+        "Amazon Linux Gen3",
+        "EC2",
+        "EC2 2",
+        "EC2 3",
+        "EC2 Gen2",
+        "EC2 Gen3",
+        "Graviton",
+        "Graviton 2",
+        "Graviton 3",
+        "Graviton Gen2",
+        "Graviton Gen3",
+        "AL",
+        "AL 2",
+        "AL 3",
+        "AL Gen2",
+        "AL Gen3",
+        "AMZ",
+        "AMZ 2",
+        "AMZ 3",
+        "AMZ Gen2",
+        "AMZ Gen3"
+      ]
+    },
+    {
+      "name": "Alibaba Cloud Linux",
+      "category": "主机",
+      "patterns": [
+        "alibaba cloud linux"
+      ],
+      "series": [
+        "Alibaba Cloud Linux",
+        "Alibaba Cloud Linux 2",
+        "Alibaba Cloud Linux 3",
+        "Alibaba Cloud Linux Gen2",
+        "Alibaba Cloud Linux Gen3",
+        "Anolis",
+        "Anolis 2",
+        "Anolis 3",
+        "Anolis Gen2",
+        "Anolis Gen3",
+        "Dragonfly",
+        "Dragonfly 2",
+        "Dragonfly 3",
+        "Dragonfly Gen2",
+        "Dragonfly Gen3",
+        "AL",
+        "AL 2",
+        "AL 3",
+        "AL Gen2",
+        "AL Gen3",
+        "ACL",
+        "ACL 2",
+        "ACL 3",
+        "ACL Gen2",
+        "ACL Gen3"
+      ]
+    },
+    {
+      "name": "TencentOS",
+      "category": "主机",
+      "patterns": [
+        "tencentos"
+      ],
+      "series": [
+        "TencentOS Server",
+        "TencentOS Server 2",
+        "TencentOS Server 3",
+        "TencentOS Server Gen2",
+        "TencentOS Server Gen3",
+        "Tiny",
+        "Tiny 2",
+        "Tiny 3",
+        "Tiny Gen2",
+        "Tiny Gen3",
+        "TC",
+        "TC 2",
+        "TC 3",
+        "TC Gen2",
+        "TC Gen3",
+        "TS",
+        "TS 2",
+        "TS 3",
+        "TS Gen2",
+        "TS Gen3",
+        "OS",
+        "OS 2",
+        "OS 3",
+        "OS Gen2",
+        "OS Gen3"
+      ]
+    },
+    {
+      "name": "Kylin",
+      "category": "主机",
+      "patterns": [
+        "kylin",
+        "麒麟"
+      ],
+      "series": [
+        "银河麒麟",
+        "银河麒麟 2",
+        "银河麒麟 3",
+        "银河麒麟 Gen2",
+        "银河麒麟 Gen3",
+        "中标麒麟",
+        "中标麒麟 2",
+        "中标麒麟 3",
+        "中标麒麟 Gen2",
+        "中标麒麟 Gen3",
+        "Kylin V10",
+        "Kylin V10 2",
+        "Kylin V10 3",
+        "Kylin V10 Gen2",
+        "Kylin V10 Gen3",
+        "KY",
+        "KY 2",
+        "KY 3",
+        "KY Gen2",
+        "KY Gen3",
+        "麒麟",
+        "麒麟 2",
+        "麒麟 3",
+        "麒麟 Gen2",
+        "麒麟 Gen3"
+      ]
+    },
+    {
+      "name": "UOS",
+      "category": "主机",
+      "patterns": [
+        "uos",
+        "统信"
+      ],
+      "series": [
+        "统信UOS",
+        "统信UOS 2",
+        "统信UOS 3",
+        "统信UOS Gen2",
+        "统信UOS Gen3",
+        "深度Deepin",
+        "深度Deepin 2",
+        "深度Deepin 3",
+        "深度Deepin Gen2",
+        "深度Deepin Gen3",
+        "服务器版",
+        "服务器版 2",
+        "服务器版 3",
+        "服务器版 Gen2",
+        "服务器版 Gen3",
+        "UO",
+        "UO 2",
+        "UO 3",
+        "UO Gen2",
+        "UO Gen3",
+        "Deepin",
+        "Deepin 2",
+        "Deepin 3",
+        "Deepin Gen2",
+        "Deepin Gen3"
+      ]
+    },
+    {
+      "name": "EulerOS",
+      "category": "主机",
+      "patterns": [
+        "euleros",
+        "openeuler"
+      ],
+      "series": [
+        "openEuler",
+        "openEuler 2",
+        "openEuler 3",
+        "openEuler Gen2",
+        "openEuler Gen3",
+        "EulerOS",
+        "EulerOS 2",
+        "EulerOS 3",
+        "EulerOS Gen2",
+        "EulerOS Gen3",
+        "iSula",
+        "iSula 2",
+        "iSula 3",
+        "iSula Gen2",
+        "iSula Gen3",
+        "EU",
+        "EU 2",
+        "EU 3",
+        "EU Gen2",
+        "EU Gen3",
+        "OS",
+        "OS 2",
+        "OS 3",
+        "OS Gen2",
+        "OS Gen3"
+      ]
+    },
+    {
+      "name": "Anolis",
+      "category": "主机",
+      "patterns": [
+        "anolis"
+      ],
+      "series": [
+        "Anolis OS",
+        "Anolis OS 2",
+        "Anolis OS 3",
+        "Anolis OS Gen2",
+        "Anolis OS Gen3",
+        "OpenAnolis",
+        "OpenAnolis 2",
+        "OpenAnolis 3",
+        "OpenAnolis Gen2",
+        "OpenAnolis Gen3",
+        "Dragonfly",
+        "Dragonfly 2",
+        "Dragonfly 3",
+        "Dragonfly Gen2",
+        "Dragonfly Gen3",
+        "AN",
+        "AN 2",
+        "AN 3",
+        "AN Gen2",
+        "AN Gen3",
+        "OS",
+        "OS 2",
+        "OS 3",
+        "OS Gen2",
+        "OS Gen3"
+      ]
+    },
+    {
+      "name": "CentOS",
+      "category": "主机",
+      "patterns": [
+        "centos"
+      ],
+      "series": [
+        "CentOS 7",
+        "CentOS 7 2",
+        "CentOS 7 3",
+        "CentOS 7 Gen2",
+        "CentOS 7 Gen3",
+        "CentOS 8",
+        "CentOS 8 2",
+        "CentOS 8 3",
+        "CentOS 8 Gen2",
+        "CentOS 8 Gen3",
+        "Stream",
+        "Stream 2",
+        "Stream 3",
+        "Stream Gen2",
+        "Stream Gen3",
+        "CT",
+        "CT 2",
+        "CT 3",
+        "CT Gen2",
+        "CT Gen3",
+        "Linux",
+        "Linux 2",
+        "Linux 3",
+        "Linux Gen2",
+        "Linux Gen3"
+      ]
+    },
+    {
+      "name": "Debian",
+      "category": "主机",
+      "patterns": [
+        "debian"
+      ],
+      "series": [
+        "Debian 10",
+        "Debian 10 2",
+        "Debian 10 3",
+        "Debian 10 Gen2",
+        "Debian 10 Gen3",
+        "Debian 11",
+        "Debian 11 2",
+        "Debian 11 3",
+        "Debian 11 Gen2",
+        "Debian 11 Gen3",
+        "Debian 12",
+        "Debian 12 2",
+        "Debian 12 3",
+        "Debian 12 Gen2",
+        "Debian 12 Gen3",
+        "DB",
+        "DB 2",
+        "DB 3",
+        "DB Gen2",
+        "DB Gen3",
+        "Linux",
+        "Linux 2",
+        "Linux 3",
+        "Linux Gen2",
+        "Linux Gen3"
+      ]
+    },
+    {
+      "name": "Ubuntu",
+      "category": "主机",
+      "patterns": [
+        "ubuntu"
+      ],
+      "series": [
+        "Ubuntu 18",
+        "Ubuntu 18 2",
+        "Ubuntu 18 3",
+        "Ubuntu 18 Gen2",
+        "Ubuntu 18 Gen3",
+        "Ubuntu 20",
+        "Ubuntu 20 2",
+        "Ubuntu 20 3",
+        "Ubuntu 20 Gen2",
+        "Ubuntu 20 Gen3",
+        "Ubuntu 22",
+        "Ubuntu 22 2",
+        "Ubuntu 22 3",
+        "Ubuntu 22 Gen2",
+        "Ubuntu 22 Gen3",
+        "Ubuntu 24",
+        "Ubuntu 24 2",
+        "Ubuntu 24 3",
+        "Ubuntu 24 Gen2",
+        "Ubuntu 24 Gen3",
+        "UB",
+        "UB 2",
+        "UB 3",
+        "UB Gen2",
+        "UB Gen3"
+      ]
+    },
+    {
+      "name": "Rocky",
+      "category": "主机",
+      "patterns": [
+        "rocky linux"
+      ],
+      "series": [
+        "Rocky 8",
+        "Rocky 8 2",
+        "Rocky 8 3",
+        "Rocky 8 Gen2",
+        "Rocky 8 Gen3",
+        "Rocky 9",
+        "Rocky 9 2",
+        "Rocky 9 3",
+        "Rocky 9 Gen2",
+        "Rocky 9 Gen3",
+        "RK",
+        "RK 2",
+        "RK 3",
+        "RK Gen2",
+        "RK Gen3",
+        "Linux",
+        "Linux 2",
+        "Linux 3",
+        "Linux Gen2",
+        "Linux Gen3",
+        "RL",
+        "RL 2",
+        "RL 3",
+        "RL Gen2",
+        "RL Gen3"
+      ]
+    },
+    {
+      "name": "AlmaLinux",
+      "category": "主机",
+      "patterns": [
+        "almalinux"
+      ],
+      "series": [
+        "Alma 8",
+        "Alma 8 2",
+        "Alma 8 3",
+        "Alma 8 Gen2",
+        "Alma 8 Gen3",
+        "Alma 9",
+        "Alma 9 2",
+        "Alma 9 3",
+        "Alma 9 Gen2",
+        "Alma 9 Gen3",
+        "AL",
+        "AL 2",
+        "AL 3",
+        "AL Gen2",
+        "AL Gen3",
+        "Linux",
+        "Linux 2",
+        "Linux 3",
+        "Linux Gen2",
+        "Linux Gen3",
+        "AM",
+        "AM 2",
+        "AM 3",
+        "AM Gen2",
+        "AM Gen3"
+      ]
+    },
+    {
+      "name": "Oracle Linux",
+      "category": "主机",
+      "patterns": [
+        "oracle linux"
+      ],
+      "series": [
+        "OL7",
+        "OL7 2",
+        "OL7 3",
+        "OL7 Gen2",
+        "OL7 Gen3",
+        "OL8",
+        "OL8 2",
+        "OL8 3",
+        "OL8 Gen2",
+        "OL8 Gen3",
+        "OL9",
+        "OL9 2",
+        "OL9 3",
+        "OL9 Gen2",
+        "OL9 Gen3",
+        "UEK",
+        "UEK 2",
+        "UEK 3",
+        "UEK Gen2",
+        "UEK Gen3",
+        "OR",
+        "OR 2",
+        "OR 3",
+        "OR Gen2",
+        "OR Gen3"
+      ]
+    },
+    {
+      "name": "FreeBSD",
+      "category": "主机",
+      "patterns": [
+        "freebsd"
+      ],
+      "series": [
+        "FreeBSD 12",
+        "FreeBSD 12 2",
+        "FreeBSD 12 3",
+        "FreeBSD 12 Gen2",
+        "FreeBSD 12 Gen3",
+        "FreeBSD 13",
+        "FreeBSD 13 2",
+        "FreeBSD 13 3",
+        "FreeBSD 13 Gen2",
+        "FreeBSD 13 Gen3",
+        "FreeBSD 14",
+        "FreeBSD 14 2",
+        "FreeBSD 14 3",
+        "FreeBSD 14 Gen2",
+        "FreeBSD 14 Gen3",
+        "FB",
+        "FB 2",
+        "FB 3",
+        "FB Gen2",
+        "FB Gen3",
+        "BSD",
+        "BSD 2",
+        "BSD 3",
+        "BSD Gen2",
+        "BSD Gen3"
+      ]
+    },
+    {
+      "name": "Solaris",
+      "category": "主机",
+      "patterns": [
+        "solaris"
+      ],
+      "series": [
+        "Solaris 10",
+        "Solaris 10 2",
+        "Solaris 10 3",
+        "Solaris 10 Gen2",
+        "Solaris 10 Gen3",
+        "Solaris 11",
+        "Solaris 11 2",
+        "Solaris 11 3",
+        "Solaris 11 Gen2",
+        "Solaris 11 Gen3",
+        "SO",
+        "SO 2",
+        "SO 3",
+        "SO Gen2",
+        "SO Gen3",
+        "Unix",
+        "Unix 2",
+        "Unix 3",
+        "Unix Gen2",
+        "Unix Gen3",
+        "SUN",
+        "SUN 2",
+        "SUN 3",
+        "SUN Gen2",
+        "SUN Gen3"
+      ]
+    },
+    {
+      "name": "AIX",
+      "category": "主机",
+      "patterns": [
+        "aix"
+      ],
+      "series": [
+        "AIX 7.1",
+        "AIX 7.1 2",
+        "AIX 7.1 3",
+        "AIX 7.1 Gen2",
+        "AIX 7.1 Gen3",
+        "AIX 7.2",
+        "AIX 7.2 2",
+        "AIX 7.2 3",
+        "AIX 7.2 Gen2",
+        "AIX 7.2 Gen3",
+        "AIX 7.3",
+        "AIX 7.3 2",
+        "AIX 7.3 3",
+        "AIX 7.3 Gen2",
+        "AIX 7.3 Gen3",
+        "AX",
+        "AX 2",
+        "AX 3",
+        "AX Gen2",
+        "AX Gen3",
+        "IBM",
+        "IBM 2",
+        "IBM 3",
+        "IBM Gen2",
+        "IBM Gen3"
+      ]
+    },
+    {
+      "name": "HP-UX",
+      "category": "主机",
+      "patterns": [
+        "hp-ux"
+      ],
+      "series": [
+        "HP-UX 11i",
+        "HP-UX 11i 2",
+        "HP-UX 11i 3",
+        "HP-UX 11i Gen2",
+        "HP-UX 11i Gen3",
+        "HP",
+        "HP 2",
+        "HP 3",
+        "HP Gen2",
+        "HP Gen3",
+        "UX",
+        "UX 2",
+        "UX 3",
+        "UX Gen2",
+        "UX Gen3",
+        "Unix",
+        "Unix 2",
+        "Unix 3",
+        "Unix Gen2",
+        "Unix Gen3",
+        "HPUX",
+        "HPUX 2",
+        "HPUX 3",
+        "HPUX Gen2",
+        "HPUX Gen3"
+      ]
+    },
+    {
+      "name": "Red Flag",
+      "category": "主机",
+      "patterns": [
+        "red flag",
+        "红旗"
+      ],
+      "series": [
+        "RedFlag",
+        "RedFlag 2",
+        "RedFlag 3",
+        "RedFlag Gen2",
+        "RedFlag Gen3",
+        "Asianux",
+        "Asianux 2",
+        "Asianux 3",
+        "Asianux Gen2",
+        "Asianux Gen3",
+        "RF",
+        "RF 2",
+        "RF 3",
+        "RF Gen2",
+        "RF Gen3",
+        "Linux",
+        "Linux 2",
+        "Linux 3",
+        "Linux Gen2",
+        "Linux Gen3",
+        "红旗",
+        "红旗 2",
+        "红旗 3",
+        "红旗 Gen2",
+        "红旗 Gen3"
+      ]
+    },
+    {
+      "name": "InCloud",
+      "category": "主机",
+      "patterns": [
+        "incloud",
+        "浪潮云海"
+      ],
+      "series": [
+        "InCloud OS",
+        "InCloud OS 2",
+        "InCloud OS 3",
+        "InCloud OS Gen2",
+        "InCloud OS Gen3",
+        "InCloud Sphere",
+        "InCloud Sphere 2",
+        "InCloud Sphere 3",
+        "InCloud Sphere Gen2",
+        "InCloud Sphere Gen3",
+        "IC",
+        "IC 2",
+        "IC 3",
+        "IC Gen2",
+        "IC Gen3",
+        "Cloud",
+        "Cloud 2",
+        "Cloud 3",
+        "Cloud Gen2",
+        "Cloud Gen3",
+        "浪潮",
+        "浪潮 2",
+        "浪潮 3",
+        "浪潮 Gen2",
+        "浪潮 Gen3"
+      ]
+    },
+    {
+      "name": "Proxmox",
+      "category": "主机",
+      "patterns": [
+        "proxmox"
+      ],
+      "series": [
+        "Proxmox VE",
+        "Proxmox VE 2",
+        "Proxmox VE 3",
+        "Proxmox VE Gen2",
+        "Proxmox VE Gen3",
+        "Proxmox Backup",
+        "Proxmox Backup 2",
+        "Proxmox Backup 3",
+        "Proxmox Backup Gen2",
+        "Proxmox Backup Gen3",
+        "Ceph",
+        "Ceph 2",
+        "Ceph 3",
+        "Ceph Gen2",
+        "Ceph Gen3",
+        "PVE",
+        "PVE 2",
+        "PVE 3",
+        "PVE Gen2",
+        "PVE Gen3",
+        "PBS",
+        "PBS 2",
+        "PBS 3",
+        "PBS Gen2",
+        "PBS Gen3"
+      ]
+    },
+    {
+      "name": "XenServer",
+      "category": "主机",
+      "patterns": [
+        "citrix hypervisor",
+        "xenserver"
+      ],
+      "series": [
+        "XenServer 7",
+        "XenServer 7 2",
+        "XenServer 7 3",
+        "XenServer 7 Gen2",
+        "XenServer 7 Gen3",
+        "XenServer 8",
+        "XenServer 8 2",
+        "XenServer 8 3",
+        "XenServer 8 Gen2",
+        "XenServer 8 Gen3",
+        "Hypervisor",
+        "Hypervisor 2",
+        "Hypervisor 3",
+        "Hypervisor Gen2",
+        "Hypervisor Gen3",
+        "XCP-ng",
+        "XCP-ng 2",
+        "XCP-ng 3",
+        "XCP-ng Gen2",
+        "XCP-ng Gen3",
+        "XenCenter",
+        "XenCenter 2",
+        "XenCenter 3",
+        "XenCenter Gen2",
+        "XenCenter Gen3"
+      ]
+    },
+    {
+      "name": "MariaDB",
+      "category": "数据库",
+      "patterns": [
+        "mariadb"
+      ],
+      "series": [
+        "MariaDB 10.6",
+        "MariaDB 10.6 1",
+        "MariaDB 10.6 2",
+        "MariaDB 10.6 3",
+        "MariaDB 10.6 4",
+        "MariaDB 10.11",
+        "MariaDB 10.11 1",
+        "MariaDB 10.11 2",
+        "MariaDB 10.11 3",
+        "MariaDB 10.11 4",
+        "MariaDB 11.0",
+        "MariaDB 11.0 1",
+        "MariaDB 11.0 2",
+        "MariaDB 11.0 3",
+        "MariaDB 11.0 4",
+        "MB",
+        "MB 1",
+        "MB 2",
+        "MB 3",
+        "MB 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "SQL Server",
+      "category": "数据库",
+      "patterns": [
+        "sql server",
+        "mssql"
+      ],
+      "series": [
+        "SQL Server 2016",
+        "SQL Server 2016 1",
+        "SQL Server 2016 2",
+        "SQL Server 2016 3",
+        "SQL Server 2016 4",
+        "SQL Server 2019",
+        "SQL Server 2019 1",
+        "SQL Server 2019 2",
+        "SQL Server 2019 3",
+        "SQL Server 2019 4",
+        "SQL Server 2022",
+        "SQL Server 2022 1",
+        "SQL Server 2022 2",
+        "SQL Server 2022 3",
+        "SQL Server 2022 4",
+        "SS",
+        "SS 1",
+        "SS 2",
+        "SS 3",
+        "SS 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "DB2",
+      "category": "数据库",
+      "patterns": [
+        "db2"
+      ],
+      "series": [
+        "DB2 10.5",
+        "DB2 10.5 1",
+        "DB2 10.5 2",
+        "DB2 10.5 3",
+        "DB2 10.5 4",
+        "DB2 11.1",
+        "DB2 11.1 1",
+        "DB2 11.1 2",
+        "DB2 11.1 3",
+        "DB2 11.1 4",
+        "DB2 11.5",
+        "DB2 11.5 1",
+        "DB2 11.5 2",
+        "DB2 11.5 3",
+        "DB2 11.5 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "IBM",
+        "IBM 1",
+        "IBM 2",
+        "IBM 3",
+        "IBM 4"
+      ]
+    },
+    {
+      "name": "Sybase",
+      "category": "数据库",
+      "patterns": [
+        "sybase"
+      ],
+      "series": [
+        "ASE 15",
+        "ASE 15 1",
+        "ASE 15 2",
+        "ASE 15 3",
+        "ASE 15 4",
+        "ASE 16",
+        "ASE 16 1",
+        "ASE 16 2",
+        "ASE 16 3",
+        "ASE 16 4",
+        "SY",
+        "SY 1",
+        "SY 2",
+        "SY 3",
+        "SY 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "SAP HANA",
+      "category": "数据库",
+      "patterns": [
+        "sap hana"
+      ],
+      "series": [
+        "HANA 1.0",
+        "HANA 1.0 1",
+        "HANA 1.0 2",
+        "HANA 1.0 3",
+        "HANA 1.0 4",
+        "HANA 2.0",
+        "HANA 2.0 1",
+        "HANA 2.0 2",
+        "HANA 2.0 3",
+        "HANA 2.0 4",
+        "SPS",
+        "SPS 1",
+        "SPS 2",
+        "SPS 3",
+        "SPS 4",
+        "SH",
+        "SH 1",
+        "SH 2",
+        "SH 3",
+        "SH 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Cassandra",
+      "category": "数据库",
+      "patterns": [
+        "apache cassandra"
+      ],
+      "series": [
+        "Cassandra 3.11",
+        "Cassandra 3.11 1",
+        "Cassandra 3.11 2",
+        "Cassandra 3.11 3",
+        "Cassandra 3.11 4",
+        "Cassandra 4.0",
+        "Cassandra 4.0 1",
+        "Cassandra 4.0 2",
+        "Cassandra 4.0 3",
+        "Cassandra 4.0 4",
+        "Cassandra 4.1",
+        "Cassandra 4.1 1",
+        "Cassandra 4.1 2",
+        "Cassandra 4.1 3",
+        "Cassandra 4.1 4",
+        "CS",
+        "CS 1",
+        "CS 2",
+        "CS 3",
+        "CS 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "HBase",
+      "category": "数据库",
+      "patterns": [
+        "hbase"
+      ],
+      "series": [
+        "HBase 1.4",
+        "HBase 1.4 1",
+        "HBase 1.4 2",
+        "HBase 1.4 3",
+        "HBase 1.4 4",
+        "HBase 2.4",
+        "HBase 2.4 1",
+        "HBase 2.4 2",
+        "HBase 2.4 3",
+        "HBase 2.4 4",
+        "HBase 2.6",
+        "HBase 2.6 1",
+        "HBase 2.6 2",
+        "HBase 2.6 3",
+        "HBase 2.6 4",
+        "HB",
+        "HB 1",
+        "HB 2",
+        "HB 3",
+        "HB 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "PolarDB",
+      "category": "数据库",
+      "patterns": [
+        "polardb"
+      ],
+      "series": [
+        "PolarDB MySQL",
+        "PolarDB MySQL 1",
+        "PolarDB MySQL 2",
+        "PolarDB MySQL 3",
+        "PolarDB MySQL 4",
+        "PolarDB PostgreSQL",
+        "PolarDB PostgreSQL 1",
+        "PolarDB PostgreSQL 2",
+        "PolarDB PostgreSQL 3",
+        "PolarDB PostgreSQL 4",
+        "PolarDB Oracle",
+        "PolarDB Oracle 1",
+        "PolarDB Oracle 2",
+        "PolarDB Oracle 3",
+        "PolarDB Oracle 4",
+        "PD",
+        "PD 1",
+        "PD 2",
+        "PD 3",
+        "PD 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "GaussDB",
+      "category": "数据库",
+      "patterns": [
+        "gaussdb"
+      ],
+      "series": [
+        "GaussDB 100",
+        "GaussDB 100 1",
+        "GaussDB 100 2",
+        "GaussDB 100 3",
+        "GaussDB 100 4",
+        "GaussDB 200",
+        "GaussDB 200 1",
+        "GaussDB 200 2",
+        "GaussDB 200 3",
+        "GaussDB 200 4",
+        "GaussDB 300",
+        "GaussDB 300 1",
+        "GaussDB 300 2",
+        "GaussDB 300 3",
+        "GaussDB 300 4",
+        "GaussDB DWS",
+        "GaussDB DWS 1",
+        "GaussDB DWS 2",
+        "GaussDB DWS 3",
+        "GaussDB DWS 4",
+        "GD",
+        "GD 1",
+        "GD 2",
+        "GD 3",
+        "GD 4"
+      ]
+    },
+    {
+      "name": "Shentong",
+      "category": "数据库",
+      "patterns": [
+        "shentong",
+        "神通"
+      ],
+      "series": [
+        "OSCAR",
+        "OSCAR 1",
+        "OSCAR 2",
+        "OSCAR 3",
+        "OSCAR 4",
+        "KES",
+        "KES 1",
+        "KES 2",
+        "KES 3",
+        "KES 4",
+        "ST",
+        "ST 1",
+        "ST 2",
+        "ST 3",
+        "ST 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "神通",
+        "神通 1",
+        "神通 2",
+        "神通 3",
+        "神通 4"
+      ]
+    },
+    {
+      "name": "HighGo",
+      "category": "数据库",
+      "patterns": [
+        "highgo",
+        "瀚高"
+      ],
+      "series": [
+        "HighGo DB",
+        "HighGo DB 1",
+        "HighGo DB 2",
+        "HighGo DB 3",
+        "HighGo DB 4",
+        "HG",
+        "HG 1",
+        "HG 2",
+        "HG 3",
+        "HG 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "PG",
+        "PG 1",
+        "PG 2",
+        "PG 3",
+        "PG 4",
+        "瀚高",
+        "瀚高 1",
+        "瀚高 2",
+        "瀚高 3",
+        "瀚高 4"
+      ]
+    },
+    {
+      "name": "openGauss",
+      "category": "数据库",
+      "patterns": [
+        "opengauss"
+      ],
+      "series": [
+        "openGauss 2.0",
+        "openGauss 2.0 1",
+        "openGauss 2.0 2",
+        "openGauss 2.0 3",
+        "openGauss 2.0 4",
+        "openGauss 3.0",
+        "openGauss 3.0 1",
+        "openGauss 3.0 2",
+        "openGauss 3.0 3",
+        "openGauss 3.0 4",
+        "openGauss 5.0",
+        "openGauss 5.0 1",
+        "openGauss 5.0 2",
+        "openGauss 5.0 3",
+        "openGauss 5.0 4",
+        "OG",
+        "OG 1",
+        "OG 2",
+        "OG 3",
+        "OG 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Greenplum",
+      "category": "数据库",
+      "patterns": [
+        "greenplum"
+      ],
+      "series": [
+        "Greenplum 6",
+        "Greenplum 6 1",
+        "Greenplum 6 2",
+        "Greenplum 6 3",
+        "Greenplum 6 4",
+        "Greenplum 7",
+        "Greenplum 7 1",
+        "Greenplum 7 2",
+        "Greenplum 7 3",
+        "Greenplum 7 4",
+        "GP",
+        "GP 1",
+        "GP 2",
+        "GP 3",
+        "GP 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "MPP",
+        "MPP 1",
+        "MPP 2",
+        "MPP 3",
+        "MPP 4"
+      ]
+    },
+    {
+      "name": "Vertica",
+      "category": "数据库",
+      "patterns": [
+        "vertica"
+      ],
+      "series": [
+        "Vertica 10",
+        "Vertica 10 1",
+        "Vertica 10 2",
+        "Vertica 10 3",
+        "Vertica 10 4",
+        "Vertica 11",
+        "Vertica 11 1",
+        "Vertica 11 2",
+        "Vertica 11 3",
+        "Vertica 11 4",
+        "Vertica 12",
+        "Vertica 12 1",
+        "Vertica 12 2",
+        "Vertica 12 3",
+        "Vertica 12 4",
+        "VT",
+        "VT 1",
+        "VT 2",
+        "VT 3",
+        "VT 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Teradata",
+      "category": "数据库",
+      "patterns": [
+        "teradata"
+      ],
+      "series": [
+        "Vantage",
+        "Vantage 1",
+        "Vantage 2",
+        "Vantage 3",
+        "Vantage 4",
+        "Teradata 16",
+        "Teradata 16 1",
+        "Teradata 16 2",
+        "Teradata 16 3",
+        "Teradata 16 4",
+        "Teradata 17",
+        "Teradata 17 1",
+        "Teradata 17 2",
+        "Teradata 17 3",
+        "Teradata 17 4",
+        "TD",
+        "TD 1",
+        "TD 2",
+        "TD 3",
+        "TD 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Netezza",
+      "category": "数据库",
+      "patterns": [
+        "netezza"
+      ],
+      "series": [
+        "N3000",
+        "N3000 1",
+        "N3000 2",
+        "N3000 3",
+        "N3000 4",
+        "Performance Server",
+        "Performance Server 1",
+        "Performance Server 2",
+        "Performance Server 3",
+        "Performance Server 4",
+        "NZ",
+        "NZ 1",
+        "NZ 2",
+        "NZ 3",
+        "NZ 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "IBM",
+        "IBM 1",
+        "IBM 2",
+        "IBM 3",
+        "IBM 4"
+      ]
+    },
+    {
+      "name": "Snowflake",
+      "category": "数据库",
+      "patterns": [
+        "snowflake"
+      ],
+      "series": [
+        "Enterprise",
+        "Enterprise 1",
+        "Enterprise 2",
+        "Enterprise 3",
+        "Enterprise 4",
+        "Standard",
+        "Standard 1",
+        "Standard 2",
+        "Standard 3",
+        "Standard 4",
+        "SF",
+        "SF 1",
+        "SF 2",
+        "SF 3",
+        "SF 4",
+        "Cloud",
+        "Cloud 1",
+        "Cloud 2",
+        "Cloud 3",
+        "Cloud 4",
+        "DW",
+        "DW 1",
+        "DW 2",
+        "DW 3",
+        "DW 4"
+      ]
+    },
+    {
+      "name": "Redshift",
+      "category": "数据库",
+      "patterns": [
+        "redshift"
+      ],
+      "series": [
+        "RA3",
+        "RA3 1",
+        "RA3 2",
+        "RA3 3",
+        "RA3 4",
+        "DC2",
+        "DC2 1",
+        "DC2 2",
+        "DC2 3",
+        "DC2 4",
+        "RS",
+        "RS 1",
+        "RS 2",
+        "RS 3",
+        "RS 4",
+        "Cloud",
+        "Cloud 1",
+        "Cloud 2",
+        "Cloud 3",
+        "Cloud 4",
+        "DW",
+        "DW 1",
+        "DW 2",
+        "DW 3",
+        "DW 4"
+      ]
+    },
+    {
+      "name": "Doris",
+      "category": "数据库",
+      "patterns": [
+        "apache doris"
+      ],
+      "series": [
+        "Doris 1.2",
+        "Doris 1.2 1",
+        "Doris 1.2 2",
+        "Doris 1.2 3",
+        "Doris 1.2 4",
+        "Doris 2.0",
+        "Doris 2.0 1",
+        "Doris 2.0 2",
+        "Doris 2.0 3",
+        "Doris 2.0 4",
+        "Doris 2.1",
+        "Doris 2.1 1",
+        "Doris 2.1 2",
+        "Doris 2.1 3",
+        "Doris 2.1 4",
+        "DO",
+        "DO 1",
+        "DO 2",
+        "DO 3",
+        "DO 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "StarRocks",
+      "category": "数据库",
+      "patterns": [
+        "starrocks"
+      ],
+      "series": [
+        "StarRocks 2.5",
+        "StarRocks 2.5 1",
+        "StarRocks 2.5 2",
+        "StarRocks 2.5 3",
+        "StarRocks 2.5 4",
+        "StarRocks 3.0",
+        "StarRocks 3.0 1",
+        "StarRocks 3.0 2",
+        "StarRocks 3.0 3",
+        "StarRocks 3.0 4",
+        "StarRocks 3.1",
+        "StarRocks 3.1 1",
+        "StarRocks 3.1 2",
+        "StarRocks 3.1 3",
+        "StarRocks 3.1 4",
+        "SR",
+        "SR 1",
+        "SR 2",
+        "SR 3",
+        "SR 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Neo4j",
+      "category": "数据库",
+      "patterns": [
+        "neo4j"
+      ],
+      "series": [
+        "Neo4j 4.4",
+        "Neo4j 4.4 1",
+        "Neo4j 4.4 2",
+        "Neo4j 4.4 3",
+        "Neo4j 4.4 4",
+        "Neo4j 5.0",
+        "Neo4j 5.0 1",
+        "Neo4j 5.0 2",
+        "Neo4j 5.0 3",
+        "Neo4j 5.0 4",
+        "Neo4j 5.1",
+        "Neo4j 5.1 1",
+        "Neo4j 5.1 2",
+        "Neo4j 5.1 3",
+        "Neo4j 5.1 4",
+        "NE",
+        "NE 1",
+        "NE 2",
+        "NE 3",
+        "NE 4",
+        "Graph",
+        "Graph 1",
+        "Graph 2",
+        "Graph 3",
+        "Graph 4"
+      ]
+    },
+    {
+      "name": "InfluxDB",
+      "category": "数据库",
+      "patterns": [
+        "influxdb"
+      ],
+      "series": [
+        "InfluxDB 1.8",
+        "InfluxDB 1.8 1",
+        "InfluxDB 1.8 2",
+        "InfluxDB 1.8 3",
+        "InfluxDB 1.8 4",
+        "InfluxDB 2.7",
+        "InfluxDB 2.7 1",
+        "InfluxDB 2.7 2",
+        "InfluxDB 2.7 3",
+        "InfluxDB 2.7 4",
+        "InfluxDB 3.0",
+        "InfluxDB 3.0 1",
+        "InfluxDB 3.0 2",
+        "InfluxDB 3.0 3",
+        "InfluxDB 3.0 4",
+        "IF",
+        "IF 1",
+        "IF 2",
+        "IF 3",
+        "IF 4",
+        "TSDB",
+        "TSDB 1",
+        "TSDB 2",
+        "TSDB 3",
+        "TSDB 4"
+      ]
+    },
+    {
+      "name": "TimescaleDB",
+      "category": "数据库",
+      "patterns": [
+        "timescaledb"
+      ],
+      "series": [
+        "TimescaleDB 2.0",
+        "TimescaleDB 2.0 1",
+        "TimescaleDB 2.0 2",
+        "TimescaleDB 2.0 3",
+        "TimescaleDB 2.0 4",
+        "TimescaleDB 2.10",
+        "TimescaleDB 2.10 1",
+        "TimescaleDB 2.10 2",
+        "TimescaleDB 2.10 3",
+        "TimescaleDB 2.10 4",
+        "TS",
+        "TS 1",
+        "TS 2",
+        "TS 3",
+        "TS 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "PG",
+        "PG 1",
+        "PG 2",
+        "PG 3",
+        "PG 4"
+      ]
+    },
+    {
+      "name": "TDengine",
+      "category": "数据库",
+      "patterns": [
+        "tdengine"
+      ],
+      "series": [
+        "TDengine 2.6",
+        "TDengine 2.6 1",
+        "TDengine 2.6 2",
+        "TDengine 2.6 3",
+        "TDengine 2.6 4",
+        "TDengine 3.0",
+        "TDengine 3.0 1",
+        "TDengine 3.0 2",
+        "TDengine 3.0 3",
+        "TDengine 3.0 4",
+        "TD",
+        "TD 1",
+        "TD 2",
+        "TD 3",
+        "TD 4",
+        "TSDB",
+        "TSDB 1",
+        "TSDB 2",
+        "TSDB 3",
+        "TSDB 4",
+        "涛思",
+        "涛思 1",
+        "涛思 2",
+        "涛思 3",
+        "涛思 4"
+      ]
+    },
+    {
+      "name": "IoTDB",
+      "category": "数据库",
+      "patterns": [
+        "iotdb"
+      ],
+      "series": [
+        "IoTDB 0.13",
+        "IoTDB 0.13 1",
+        "IoTDB 0.13 2",
+        "IoTDB 0.13 3",
+        "IoTDB 0.13 4",
+        "IoTDB 1.0",
+        "IoTDB 1.0 1",
+        "IoTDB 1.0 2",
+        "IoTDB 1.0 3",
+        "IoTDB 1.0 4",
+        "IO",
+        "IO 1",
+        "IO 2",
+        "IO 3",
+        "IO 4",
+        "TSDB",
+        "TSDB 1",
+        "TSDB 2",
+        "TSDB 3",
+        "TSDB 4",
+        "Apache",
+        "Apache 1",
+        "Apache 2",
+        "Apache 3",
+        "Apache 4"
+      ]
+    },
+    {
+      "name": "Hive",
+      "category": "数据库",
+      "patterns": [
+        "apache hive"
+      ],
+      "series": [
+        "Hive 2.3",
+        "Hive 2.3 1",
+        "Hive 2.3 2",
+        "Hive 2.3 3",
+        "Hive 2.3 4",
+        "Hive 3.1",
+        "Hive 3.1 1",
+        "Hive 3.1 2",
+        "Hive 3.1 3",
+        "Hive 3.1 4",
+        "Hive 4.0",
+        "Hive 4.0 1",
+        "Hive 4.0 2",
+        "Hive 4.0 3",
+        "Hive 4.0 4",
+        "HV",
+        "HV 1",
+        "HV 2",
+        "HV 3",
+        "HV 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4"
+      ]
+    },
+    {
+      "name": "Impala",
+      "category": "数据库",
+      "patterns": [
+        "impala"
+      ],
+      "series": [
+        "Impala 3.4",
+        "Impala 3.4 1",
+        "Impala 3.4 2",
+        "Impala 3.4 3",
+        "Impala 3.4 4",
+        "Impala 4.0",
+        "Impala 4.0 1",
+        "Impala 4.0 2",
+        "Impala 4.0 3",
+        "Impala 4.0 4",
+        "IM",
+        "IM 1",
+        "IM 2",
+        "IM 3",
+        "IM 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "MPP",
+        "MPP 1",
+        "MPP 2",
+        "MPP 3",
+        "MPP 4"
+      ]
+    },
+    {
+      "name": "Presto",
+      "category": "数据库",
+      "patterns": [
+        "presto"
+      ],
+      "series": [
+        "Presto 0.280",
+        "Presto 0.280 1",
+        "Presto 0.280 2",
+        "Presto 0.280 3",
+        "Presto 0.280 4",
+        "Presto 0.285",
+        "Presto 0.285 1",
+        "Presto 0.285 2",
+        "Presto 0.285 3",
+        "Presto 0.285 4",
+        "PR",
+        "PR 1",
+        "PR 2",
+        "PR 3",
+        "PR 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "Trino",
+      "category": "数据库",
+      "patterns": [
+        "trino"
+      ],
+      "series": [
+        "Trino 400",
+        "Trino 400 1",
+        "Trino 400 2",
+        "Trino 400 3",
+        "Trino 400 4",
+        "Trino 420",
+        "Trino 420 1",
+        "Trino 420 2",
+        "Trino 420 3",
+        "Trino 420 4",
+        "TR",
+        "TR 1",
+        "TR 2",
+        "TR 3",
+        "TR 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "Firebird",
+      "category": "数据库",
+      "patterns": [
+        "firebird"
+      ],
+      "series": [
+        "Firebird 4",
+        "Firebird 4 1",
+        "Firebird 4 2",
+        "Firebird 4 3",
+        "Firebird 4 4",
+        "Firebird 5",
+        "Firebird 5 1",
+        "Firebird 5 2",
+        "Firebird 5 3",
+        "Firebird 5 4",
+        "FB",
+        "FB 1",
+        "FB 2",
+        "FB 3",
+        "FB 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "Informix",
+      "category": "数据库",
+      "patterns": [
+        "informix"
+      ],
+      "series": [
+        "Informix 12",
+        "Informix 12 1",
+        "Informix 12 2",
+        "Informix 12 3",
+        "Informix 12 4",
+        "Informix 14",
+        "Informix 14 1",
+        "Informix 14 2",
+        "Informix 14 3",
+        "Informix 14 4",
+        "IN",
+        "IN 1",
+        "IN 2",
+        "IN 3",
+        "IN 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "IBM",
+        "IBM 1",
+        "IBM 2",
+        "IBM 3",
+        "IBM 4"
+      ]
+    },
+    {
+      "name": "H2",
+      "category": "数据库",
+      "patterns": [
+        "h2 database"
+      ],
+      "series": [
+        "H2 2.0",
+        "H2 2.0 1",
+        "H2 2.0 2",
+        "H2 2.0 3",
+        "H2 2.0 4",
+        "H2 2.1",
+        "H2 2.1 1",
+        "H2 2.1 2",
+        "H2 2.1 3",
+        "H2 2.1 4",
+        "H2",
+        "H2 1",
+        "H2 2",
+        "H2 3",
+        "H2 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "Derby",
+      "category": "数据库",
+      "patterns": [
+        "apache derby"
+      ],
+      "series": [
+        "Derby 10.15",
+        "Derby 10.15 1",
+        "Derby 10.15 2",
+        "Derby 10.15 3",
+        "Derby 10.15 4",
+        "Derby 10.16",
+        "Derby 10.16 1",
+        "Derby 10.16 2",
+        "Derby 10.16 3",
+        "Derby 10.16 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "Java",
+        "Java 1",
+        "Java 2",
+        "Java 3",
+        "Java 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "ScyllaDB",
+      "category": "数据库",
+      "patterns": [
+        "scylladb"
+      ],
+      "series": [
+        "ScyllaDB 5.0",
+        "ScyllaDB 5.0 1",
+        "ScyllaDB 5.0 2",
+        "ScyllaDB 5.0 3",
+        "ScyllaDB 5.0 4",
+        "ScyllaDB 5.2",
+        "ScyllaDB 5.2 1",
+        "ScyllaDB 5.2 2",
+        "ScyllaDB 5.2 3",
+        "ScyllaDB 5.2 4",
+        "SC",
+        "SC 1",
+        "SC 2",
+        "SC 3",
+        "SC 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "NoSQL",
+        "NoSQL 1",
+        "NoSQL 2",
+        "NoSQL 3",
+        "NoSQL 4"
+      ]
+    },
+    {
+      "name": "CockroachDB",
+      "category": "数据库",
+      "patterns": [
+        "cockroachdb"
+      ],
+      "series": [
+        "CockroachDB 22",
+        "CockroachDB 22 1",
+        "CockroachDB 22 2",
+        "CockroachDB 22 3",
+        "CockroachDB 22 4",
+        "CockroachDB 23",
+        "CockroachDB 23 1",
+        "CockroachDB 23 2",
+        "CockroachDB 23 3",
+        "CockroachDB 23 4",
+        "CR",
+        "CR 1",
+        "CR 2",
+        "CR 3",
+        "CR 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "YugabyteDB",
+      "category": "数据库",
+      "patterns": [
+        "yugabyte"
+      ],
+      "series": [
+        "YugabyteDB 2.0",
+        "YugabyteDB 2.0 1",
+        "YugabyteDB 2.0 2",
+        "YugabyteDB 2.0 3",
+        "YugabyteDB 2.0 4",
+        "YugabyteDB 2.18",
+        "YugabyteDB 2.18 1",
+        "YugabyteDB 2.18 2",
+        "YugabyteDB 2.18 3",
+        "YugabyteDB 2.18 4",
+        "YB",
+        "YB 1",
+        "YB 2",
+        "YB 3",
+        "YB 4",
+        "DB",
+        "DB 1",
+        "DB 2",
+        "DB 3",
+        "DB 4",
+        "SQL",
+        "SQL 1",
+        "SQL 2",
+        "SQL 3",
+        "SQL 4"
+      ]
+    },
+    {
+      "name": "OpenSearch",
+      "category": "数据库",
+      "patterns": [
+        "opensearch"
+      ],
+      "series": [
+        "OpenSearch 1.3",
+        "OpenSearch 1.3 1",
+        "OpenSearch 1.3 2",
+        "OpenSearch 1.3 3",
+        "OpenSearch 1.3 4",
+        "OpenSearch 2.0",
+        "OpenSearch 2.0 1",
+        "OpenSearch 2.0 2",
+        "OpenSearch 2.0 3",
+        "OpenSearch 2.0 4",
+        "OpenSearch 2.11",
+        "OpenSearch 2.11 1",
+        "OpenSearch 2.11 2",
+        "OpenSearch 2.11 3",
+        "OpenSearch 2.11 4",
+        "OS",
+        "OS 1",
+        "OS 2",
+        "OS 3",
+        "OS 4",
+        "Search",
+        "Search 1",
+        "Search 2",
+        "Search 3",
+        "Search 4"
+      ]
+    },
+    {
+      "name": "Solr",
+      "category": "数据库",
+      "patterns": [
+        "apache solr"
+      ],
+      "series": [
+        "Solr 8",
+        "Solr 8 1",
+        "Solr 8 2",
+        "Solr 8 3",
+        "Solr 8 4",
+        "Solr 9",
+        "Solr 9 1",
+        "Solr 9 2",
+        "Solr 9 3",
+        "Solr 9 4",
+        "SL",
+        "SL 1",
+        "SL 2",
+        "SL 3",
+        "SL 4",
+        "Search",
+        "Search 1",
+        "Search 2",
+        "Search 3",
+        "Search 4",
+        "Lucene",
+        "Lucene 1",
+        "Lucene 2",
+        "Lucene 3",
+        "Lucene 4"
+      ]
+    },
+    {
+      "name": "WildFly",
+      "category": "中间件",
+      "patterns": [
+        "wildfly"
+      ],
+      "series": [
+        "WildFly 26",
+        "WildFly 26 1",
+        "WildFly 26 2",
+        "WildFly 26 3",
+        "WildFly 26 4",
+        "WildFly 27",
+        "WildFly 27 1",
+        "WildFly 27 2",
+        "WildFly 27 3",
+        "WildFly 27 4",
+        "WildFly 30",
+        "WildFly 30 1",
+        "WildFly 30 2",
+        "WildFly 30 3",
+        "WildFly 30 4",
+        "WF",
+        "WF 1",
+        "WF 2",
+        "WF 3",
+        "WF 4",
+        "JBoss",
+        "JBoss 1",
+        "JBoss 2",
+        "JBoss 3",
+        "JBoss 4"
+      ]
+    },
+    {
+      "name": "Jetty",
+      "category": "中间件",
+      "patterns": [
+        "jetty"
+      ],
+      "series": [
+        "Jetty 9",
+        "Jetty 9 1",
+        "Jetty 9 2",
+        "Jetty 9 3",
+        "Jetty 9 4",
+        "Jetty 10",
+        "Jetty 10 1",
+        "Jetty 10 2",
+        "Jetty 10 3",
+        "Jetty 10 4",
+        "Jetty 11",
+        "Jetty 11 1",
+        "Jetty 11 2",
+        "Jetty 11 3",
+        "Jetty 11 4",
+        "Jetty 12",
+        "Jetty 12 1",
+        "Jetty 12 2",
+        "Jetty 12 3",
+        "Jetty 12 4",
+        "JT",
+        "JT 1",
+        "JT 2",
+        "JT 3",
+        "JT 4"
+      ]
+    },
+    {
+      "name": "Undertow",
+      "category": "中间件",
+      "patterns": [
+        "undertow"
+      ],
+      "series": [
+        "Undertow 2.2",
+        "Undertow 2.2 1",
+        "Undertow 2.2 2",
+        "Undertow 2.2 3",
+        "Undertow 2.2 4",
+        "Undertow 2.3",
+        "Undertow 2.3 1",
+        "Undertow 2.3 2",
+        "Undertow 2.3 3",
+        "Undertow 2.3 4",
+        "UT",
+        "UT 1",
+        "UT 2",
+        "UT 3",
+        "UT 4",
+        "Java",
+        "Java 1",
+        "Java 2",
+        "Java 3",
+        "Java 4",
+        "Server",
+        "Server 1",
+        "Server 2",
+        "Server 3",
+        "Server 4"
+      ]
+    },
+    {
+      "name": "IIS",
+      "category": "中间件",
+      "patterns": [
+        "iis"
+      ],
+      "series": [
+        "IIS 8.5",
+        "IIS 8.5 1",
+        "IIS 8.5 2",
+        "IIS 8.5 3",
+        "IIS 8.5 4",
+        "IIS 10",
+        "IIS 10 1",
+        "IIS 10 2",
+        "IIS 10 3",
+        "IIS 10 4",
+        "II",
+        "II 1",
+        "II 2",
+        "II 3",
+        "II 4",
+        "Microsoft",
+        "Microsoft 1",
+        "Microsoft 2",
+        "Microsoft 3",
+        "Microsoft 4",
+        "Web",
+        "Web 1",
+        "Web 2",
+        "Web 3",
+        "Web 4"
+      ]
+    },
+    {
+      "name": "Caddy",
+      "category": "中间件",
+      "patterns": [
+        "caddy"
+      ],
+      "series": [
+        "Caddy 2.0",
+        "Caddy 2.0 1",
+        "Caddy 2.0 2",
+        "Caddy 2.0 3",
+        "Caddy 2.0 4",
+        "Caddy 2.6",
+        "Caddy 2.6 1",
+        "Caddy 2.6 2",
+        "Caddy 2.6 3",
+        "Caddy 2.6 4",
+        "Caddy 2.7",
+        "Caddy 2.7 1",
+        "Caddy 2.7 2",
+        "Caddy 2.7 3",
+        "Caddy 2.7 4",
+        "CD",
+        "CD 1",
+        "CD 2",
+        "CD 3",
+        "CD 4",
+        "Web",
+        "Web 1",
+        "Web 2",
+        "Web 3",
+        "Web 4"
+      ]
+    },
+    {
+      "name": "HAProxy",
+      "category": "中间件",
+      "patterns": [
+        "haproxy"
+      ],
+      "series": [
+        "HAProxy 2.4",
+        "HAProxy 2.4 1",
+        "HAProxy 2.4 2",
+        "HAProxy 2.4 3",
+        "HAProxy 2.4 4",
+        "HAProxy 2.6",
+        "HAProxy 2.6 1",
+        "HAProxy 2.6 2",
+        "HAProxy 2.6 3",
+        "HAProxy 2.6 4",
+        "HAProxy 2.8",
+        "HAProxy 2.8 1",
+        "HAProxy 2.8 2",
+        "HAProxy 2.8 3",
+        "HAProxy 2.8 4",
+        "HA",
+        "HA 1",
+        "HA 2",
+        "HA 3",
+        "HA 4",
+        "Proxy",
+        "Proxy 1",
+        "Proxy 2",
+        "Proxy 3",
+        "Proxy 4"
+      ]
+    },
+    {
+      "name": "Envoy",
+      "category": "中间件",
+      "patterns": [
+        "envoy"
+      ],
+      "series": [
+        "Envoy 1.25",
+        "Envoy 1.25 1",
+        "Envoy 1.25 2",
+        "Envoy 1.25 3",
+        "Envoy 1.25 4",
+        "Envoy 1.28",
+        "Envoy 1.28 1",
+        "Envoy 1.28 2",
+        "Envoy 1.28 3",
+        "Envoy 1.28 4",
+        "EN",
+        "EN 1",
+        "EN 2",
+        "EN 3",
+        "EN 4",
+        "Proxy",
+        "Proxy 1",
+        "Proxy 2",
+        "Proxy 3",
+        "Proxy 4",
+        "Service Mesh",
+        "Service Mesh 1",
+        "Service Mesh 2",
+        "Service Mesh 3",
+        "Service Mesh 4"
+      ]
+    },
+    {
+      "name": "Kong",
+      "category": "中间件",
+      "patterns": [
+        "kong"
+      ],
+      "series": [
+        "Kong 2.8",
+        "Kong 2.8 1",
+        "Kong 2.8 2",
+        "Kong 2.8 3",
+        "Kong 2.8 4",
+        "Kong 3.0",
+        "Kong 3.0 1",
+        "Kong 3.0 2",
+        "Kong 3.0 3",
+        "Kong 3.0 4",
+        "Kong 3.4",
+        "Kong 3.4 1",
+        "Kong 3.4 2",
+        "Kong 3.4 3",
+        "Kong 3.4 4",
+        "KO",
+        "KO 1",
+        "KO 2",
+        "KO 3",
+        "KO 4",
+        "Gateway",
+        "Gateway 1",
+        "Gateway 2",
+        "Gateway 3",
+        "Gateway 4"
+      ]
+    },
+    {
+      "name": "APISIX",
+      "category": "中间件",
+      "patterns": [
+        "apisix"
+      ],
+      "series": [
+        "APISIX 2.15",
+        "APISIX 2.15 1",
+        "APISIX 2.15 2",
+        "APISIX 2.15 3",
+        "APISIX 2.15 4",
+        "APISIX 3.0",
+        "APISIX 3.0 1",
+        "APISIX 3.0 2",
+        "APISIX 3.0 3",
+        "APISIX 3.0 4",
+        "APISIX 3.7",
+        "APISIX 3.7 1",
+        "APISIX 3.7 2",
+        "APISIX 3.7 3",
+        "APISIX 3.7 4",
+        "AP",
+        "AP 1",
+        "AP 2",
+        "AP 3",
+        "AP 4",
+        "Gateway",
+        "Gateway 1",
+        "Gateway 2",
+        "Gateway 3",
+        "Gateway 4"
+      ]
+    },
+    {
+      "name": "Tengine",
+      "category": "中间件",
+      "patterns": [
+        "tengine"
+      ],
+      "series": [
+        "Tengine 2.3",
+        "Tengine 2.3 1",
+        "Tengine 2.3 2",
+        "Tengine 2.3 3",
+        "Tengine 2.3 4",
+        "Tengine 3.0",
+        "Tengine 3.0 1",
+        "Tengine 3.0 2",
+        "Tengine 3.0 3",
+        "Tengine 3.0 4",
+        "TE",
+        "TE 1",
+        "TE 2",
+        "TE 3",
+        "TE 4",
+        "Web",
+        "Web 1",
+        "Web 2",
+        "Web 3",
+        "Web 4",
+        "Alibaba",
+        "Alibaba 1",
+        "Alibaba 2",
+        "Alibaba 3",
+        "Alibaba 4"
+      ]
+    },
+    {
+      "name": "OpenResty",
+      "category": "中间件",
+      "patterns": [
+        "openresty"
+      ],
+      "series": [
+        "OpenResty 1.21",
+        "OpenResty 1.21 1",
+        "OpenResty 1.21 2",
+        "OpenResty 1.21 3",
+        "OpenResty 1.21 4",
+        "OpenResty 1.25",
+        "OpenResty 1.25 1",
+        "OpenResty 1.25 2",
+        "OpenResty 1.25 3",
+        "OpenResty 1.25 4",
+        "OR",
+        "OR 1",
+        "OR 2",
+        "OR 3",
+        "OR 4",
+        "Web",
+        "Web 1",
+        "Web 2",
+        "Web 3",
+        "Web 4",
+        "Lua",
+        "Lua 1",
+        "Lua 2",
+        "Lua 3",
+        "Lua 4"
+      ]
+    },
+    {
+      "name": "ActiveMQ",
+      "category": "中间件",
+      "patterns": [
+        "activemq"
+      ],
+      "series": [
+        "ActiveMQ 5.16",
+        "ActiveMQ 5.16 1",
+        "ActiveMQ 5.16 2",
+        "ActiveMQ 5.16 3",
+        "ActiveMQ 5.16 4",
+        "ActiveMQ 5.18",
+        "ActiveMQ 5.18 1",
+        "ActiveMQ 5.18 2",
+        "ActiveMQ 5.18 3",
+        "ActiveMQ 5.18 4",
+        "Artemis",
+        "Artemis 1",
+        "Artemis 2",
+        "Artemis 3",
+        "Artemis 4",
+        "AM",
+        "AM 1",
+        "AM 2",
+        "AM 3",
+        "AM 4",
+        "MQ",
+        "MQ 1",
+        "MQ 2",
+        "MQ 3",
+        "MQ 4"
+      ]
+    },
+    {
+      "name": "Pulsar",
+      "category": "中间件",
+      "patterns": [
+        "apache pulsar"
+      ],
+      "series": [
+        "Pulsar 2.10",
+        "Pulsar 2.10 1",
+        "Pulsar 2.10 2",
+        "Pulsar 2.10 3",
+        "Pulsar 2.10 4",
+        "Pulsar 3.0",
+        "Pulsar 3.0 1",
+        "Pulsar 3.0 2",
+        "Pulsar 3.0 3",
+        "Pulsar 3.0 4",
+        "PU",
+        "PU 1",
+        "PU 2",
+        "PU 3",
+        "PU 4",
+        "MQ",
+        "MQ 1",
+        "MQ 2",
+        "MQ 3",
+        "MQ 4",
+        "Stream",
+        "Stream 1",
+        "Stream 2",
+        "Stream 3",
+        "Stream 4"
+      ]
+    },
+    {
+      "name": "Memcached",
+      "category": "中间件",
+      "patterns": [
+        "memcached"
+      ],
+      "series": [
+        "Memcached 1.6",
+        "Memcached 1.6 1",
+        "Memcached 1.6 2",
+        "Memcached 1.6 3",
+        "Memcached 1.6 4",
+        "MC",
+        "MC 1",
+        "MC 2",
+        "MC 3",
+        "MC 4",
+        "Cache",
+        "Cache 1",
+        "Cache 2",
+        "Cache 3",
+        "Cache 4",
+        "Memory",
+        "Memory 1",
+        "Memory 2",
+        "Memory 3",
+        "Memory 4"
+      ]
+    },
+    {
+      "name": "etcd",
+      "category": "中间件",
+      "patterns": [
+        "etcd"
+      ],
+      "series": [
+        "etcd 3.4",
+        "etcd 3.4 1",
+        "etcd 3.4 2",
+        "etcd 3.4 3",
+        "etcd 3.4 4",
+        "etcd 3.5",
+        "etcd 3.5 1",
+        "etcd 3.5 2",
+        "etcd 3.5 3",
+        "etcd 3.5 4",
+        "ET",
+        "ET 1",
+        "ET 2",
+        "ET 3",
+        "ET 4",
+        "KV",
+        "KV 1",
+        "KV 2",
+        "KV 3",
+        "KV 4",
+        "Cluster",
+        "Cluster 1",
+        "Cluster 2",
+        "Cluster 3",
+        "Cluster 4"
+      ]
+    },
+    {
+      "name": "Consul",
+      "category": "中间件",
+      "patterns": [
+        "hashicorp consul"
+      ],
+      "series": [
+        "Consul 1.14",
+        "Consul 1.14 1",
+        "Consul 1.14 2",
+        "Consul 1.14 3",
+        "Consul 1.14 4",
+        "Consul 1.16",
+        "Consul 1.16 1",
+        "Consul 1.16 2",
+        "Consul 1.16 3",
+        "Consul 1.16 4",
+        "CO",
+        "CO 1",
+        "CO 2",
+        "CO 3",
+        "CO 4",
+        "Discovery",
+        "Discovery 1",
+        "Discovery 2",
+        "Discovery 3",
+        "Discovery 4"
+      ]
+    },
+    {
+      "name": "Eureka",
+      "category": "中间件",
+      "patterns": [
+        "eureka"
+      ],
+      "series": [
+        "Eureka 1.0",
+        "Eureka 1.0 1",
+        "Eureka 1.0 2",
+        "Eureka 1.0 3",
+        "Eureka 1.0 4",
+        "Eureka 2.0",
+        "Eureka 2.0 1",
+        "Eureka 2.0 2",
+        "Eureka 2.0 3",
+        "Eureka 2.0 4",
+        "EU",
+        "EU 1",
+        "EU 2",
+        "EU 3",
+        "EU 4",
+        "Registry",
+        "Registry 1",
+        "Registry 2",
+        "Registry 3",
+        "Registry 4"
+      ]
+    },
+    {
+      "name": "Nacos",
+      "category": "中间件",
+      "patterns": [
+        "nacos"
+      ],
+      "series": [
+        "Nacos 1.4",
+        "Nacos 1.4 1",
+        "Nacos 1.4 2",
+        "Nacos 1.4 3",
+        "Nacos 1.4 4",
+        "Nacos 2.2",
+        "Nacos 2.2 1",
+        "Nacos 2.2 2",
+        "Nacos 2.2 3",
+        "Nacos 2.2 4",
+        "Nacos 2.3",
+        "Nacos 2.3 1",
+        "Nacos 2.3 2",
+        "Nacos 2.3 3",
+        "Nacos 2.3 4",
+        "NA",
+        "NA 1",
+        "NA 2",
+        "NA 3",
+        "NA 4",
+        "Alibaba",
+        "Alibaba 1",
+        "Alibaba 2",
+        "Alibaba 3",
+        "Alibaba 4"
+      ]
+    },
+    {
+      "name": "Dubbo",
+      "category": "中间件",
+      "patterns": [
+        "apache dubbo"
+      ],
+      "series": [
+        "Dubbo 2.7",
+        "Dubbo 2.7 1",
+        "Dubbo 2.7 2",
+        "Dubbo 2.7 3",
+        "Dubbo 2.7 4",
+        "Dubbo 3.0",
+        "Dubbo 3.0 1",
+        "Dubbo 3.0 2",
+        "Dubbo 3.0 3",
+        "Dubbo 3.0 4",
+        "Dubbo 3.2",
+        "Dubbo 3.2 1",
+        "Dubbo 3.2 2",
+        "Dubbo 3.2 3",
+        "Dubbo 3.2 4",
+        "DU",
+        "DU 1",
+        "DU 2",
+        "DU 3",
+        "DU 4",
+        "RPC",
+        "RPC 1",
+        "RPC 2",
+        "RPC 3",
+        "RPC 4"
+      ]
+    },
+    {
+      "name": "Zuul",
+      "category": "中间件",
+      "patterns": [
+        "zuul"
+      ],
+      "series": [
+        "Zuul 1.0",
+        "Zuul 1.0 1",
+        "Zuul 1.0 2",
+        "Zuul 1.0 3",
+        "Zuul 1.0 4",
+        "Zuul 2.0",
+        "Zuul 2.0 1",
+        "Zuul 2.0 2",
+        "Zuul 2.0 3",
+        "Zuul 2.0 4",
+        "ZU",
+        "ZU 1",
+        "ZU 2",
+        "ZU 3",
+        "ZU 4",
+        "Gateway",
+        "Gateway 1",
+        "Gateway 2",
+        "Gateway 3",
+        "Gateway 4",
+        "Netflix",
+        "Netflix 1",
+        "Netflix 2",
+        "Netflix 3",
+        "Netflix 4"
+      ]
+    },
+    {
+      "name": "Logstash",
+      "category": "中间件",
+      "patterns": [
+        "logstash"
+      ],
+      "series": [
+        "Logstash 7.17",
+        "Logstash 7.17 1",
+        "Logstash 7.17 2",
+        "Logstash 7.17 3",
+        "Logstash 7.17 4",
+        "Logstash 8.0",
+        "Logstash 8.0 1",
+        "Logstash 8.0 2",
+        "Logstash 8.0 3",
+        "Logstash 8.0 4",
+        "Logstash 8.11",
+        "Logstash 8.11 1",
+        "Logstash 8.11 2",
+        "Logstash 8.11 3",
+        "Logstash 8.11 4",
+        "LS",
+        "LS 1",
+        "LS 2",
+        "LS 3",
+        "LS 4",
+        "Pipeline",
+        "Pipeline 1",
+        "Pipeline 2",
+        "Pipeline 3",
+        "Pipeline 4"
+      ]
+    },
+    {
+      "name": "Kibana",
+      "category": "中间件",
+      "patterns": [
+        "kibana"
+      ],
+      "series": [
+        "Kibana 7.17",
+        "Kibana 7.17 1",
+        "Kibana 7.17 2",
+        "Kibana 7.17 3",
+        "Kibana 7.17 4",
+        "Kibana 8.0",
+        "Kibana 8.0 1",
+        "Kibana 8.0 2",
+        "Kibana 8.0 3",
+        "Kibana 8.0 4",
+        "Kibana 8.11",
+        "Kibana 8.11 1",
+        "Kibana 8.11 2",
+        "Kibana 8.11 3",
+        "Kibana 8.11 4",
+        "KB",
+        "KB 1",
+        "KB 2",
+        "KB 3",
+        "KB 4",
+        "Visual",
+        "Visual 1",
+        "Visual 2",
+        "Visual 3",
+        "Visual 4"
+      ]
+    },
+    {
+      "name": "Fluentd",
+      "category": "中间件",
+      "patterns": [
+        "fluentd"
+      ],
+      "series": [
+        "Fluentd 1.15",
+        "Fluentd 1.15 1",
+        "Fluentd 1.15 2",
+        "Fluentd 1.15 3",
+        "Fluentd 1.15 4",
+        "Fluentd 1.16",
+        "Fluentd 1.16 1",
+        "Fluentd 1.16 2",
+        "Fluentd 1.16 3",
+        "Fluentd 1.16 4",
+        "FD",
+        "FD 1",
+        "FD 2",
+        "FD 3",
+        "FD 4",
+        "Log",
+        "Log 1",
+        "Log 2",
+        "Log 3",
+        "Log 4"
+      ]
+    },
+    {
+      "name": "Filebeat",
+      "category": "中间件",
+      "patterns": [
+        "filebeat"
+      ],
+      "series": [
+        "Filebeat 7.17",
+        "Filebeat 7.17 1",
+        "Filebeat 7.17 2",
+        "Filebeat 7.17 3",
+        "Filebeat 7.17 4",
+        "Filebeat 8.0",
+        "Filebeat 8.0 1",
+        "Filebeat 8.0 2",
+        "Filebeat 8.0 3",
+        "Filebeat 8.0 4",
+        "Filebeat 8.11",
+        "Filebeat 8.11 1",
+        "Filebeat 8.11 2",
+        "Filebeat 8.11 3",
+        "Filebeat 8.11 4",
+        "FB",
+        "FB 1",
+        "FB 2",
+        "FB 3",
+        "FB 4",
+        "Shipper",
+        "Shipper 1",
+        "Shipper 2",
+        "Shipper 3",
+        "Shipper 4"
+      ]
+    },
+    {
+      "name": "Flume",
+      "category": "中间件",
+      "patterns": [
+        "apache flume"
+      ],
+      "series": [
+        "Flume 1.9",
+        "Flume 1.9 1",
+        "Flume 1.9 2",
+        "Flume 1.9 3",
+        "Flume 1.9 4",
+        "Flume 1.11",
+        "Flume 1.11 1",
+        "Flume 1.11 2",
+        "Flume 1.11 3",
+        "Flume 1.11 4",
+        "FL",
+        "FL 1",
+        "FL 2",
+        "FL 3",
+        "FL 4",
+        "Log",
+        "Log 1",
+        "Log 2",
+        "Log 3",
+        "Log 4"
+      ]
+    },
+    {
+      "name": "Squid",
+      "category": "中间件",
+      "patterns": [
+        "squid"
+      ],
+      "series": [
+        "Squid 4.15",
+        "Squid 4.15 1",
+        "Squid 4.15 2",
+        "Squid 4.15 3",
+        "Squid 4.15 4",
+        "Squid 5.9",
+        "Squid 5.9 1",
+        "Squid 5.9 2",
+        "Squid 5.9 3",
+        "Squid 5.9 4",
+        "Squid 6.0",
+        "Squid 6.0 1",
+        "Squid 6.0 2",
+        "Squid 6.0 3",
+        "Squid 6.0 4",
+        "SQ",
+        "SQ 1",
+        "SQ 2",
+        "SQ 3",
+        "SQ 4",
+        "Proxy",
+        "Proxy 1",
+        "Proxy 2",
+        "Proxy 3",
+        "Proxy 4"
+      ]
+    },
+    {
+      "name": "Varnish",
+      "category": "中间件",
+      "patterns": [
+        "varnish"
+      ],
+      "series": [
+        "Varnish 6.0",
+        "Varnish 6.0 1",
+        "Varnish 6.0 2",
+        "Varnish 6.0 3",
+        "Varnish 6.0 4",
+        "Varnish 7.0",
+        "Varnish 7.0 1",
+        "Varnish 7.0 2",
+        "Varnish 7.0 3",
+        "Varnish 7.0 4",
+        "VA",
+        "VA 1",
+        "VA 2",
+        "VA 3",
+        "VA 4",
+        "Cache",
+        "Cache 1",
+        "Cache 2",
+        "Cache 3",
+        "Cache 4"
+      ]
+    },
+    {
+      "name": "TIBCO",
+      "category": "中间件",
+      "patterns": [
+        "tibco"
+      ],
+      "series": [
+        "EMS",
+        "EMS 1",
+        "EMS 2",
+        "EMS 3",
+        "EMS 4",
+        "Rendezvous",
+        "Rendezvous 1",
+        "Rendezvous 2",
+        "Rendezvous 3",
+        "Rendezvous 4",
+        "BusinessWorks",
+        "BusinessWorks 1",
+        "BusinessWorks 2",
+        "BusinessWorks 3",
+        "BusinessWorks 4",
+        "TI",
+        "TI 1",
+        "TI 2",
+        "TI 3",
+        "TI 4",
+        "MQ",
+        "MQ 1",
+        "MQ 2",
+        "MQ 3",
+        "MQ 4"
+      ]
+    },
+    {
+      "name": "MuleSoft",
+      "category": "中间件",
+      "patterns": [
+        "mulesoft"
+      ],
+      "series": [
+        "Anypoint 4.0",
+        "Anypoint 4.0 1",
+        "Anypoint 4.0 2",
+        "Anypoint 4.0 3",
+        "Anypoint 4.0 4",
+        "Anypoint 4.4",
+        "Anypoint 4.4 1",
+        "Anypoint 4.4 2",
+        "Anypoint 4.4 3",
+        "Anypoint 4.4 4",
+        "Anypoint 4.6",
+        "Anypoint 4.6 1",
+        "Anypoint 4.6 2",
+        "Anypoint 4.6 3",
+        "Anypoint 4.6 4",
+        "MU",
+        "MU 1",
+        "MU 2",
+        "MU 3",
+        "MU 4",
+        "API",
+        "API 1",
+        "API 2",
+        "API 3",
+        "API 4"
+      ]
+    },
+    {
+      "name": "WSO2",
+      "category": "中间件",
+      "patterns": [
+        "wso2"
+      ],
+      "series": [
+        "API Manager",
+        "API Manager 1",
+        "API Manager 2",
+        "API Manager 3",
+        "API Manager 4",
+        "ESB",
+        "ESB 1",
+        "ESB 2",
+        "ESB 3",
+        "ESB 4",
+        "Identity Server",
+        "Identity Server 1",
+        "Identity Server 2",
+        "Identity Server 3",
+        "Identity Server 4",
+        "WS",
+        "WS 1",
+        "WS 2",
+        "WS 3",
+        "WS 4"
+      ]
+    },
+    {
+      "name": "Tuxedo",
+      "category": "中间件",
+      "patterns": [
+        "tuxedo"
+      ],
+      "series": [
+        "Tuxedo 12.2",
+        "Tuxedo 12.2 1",
+        "Tuxedo 12.2 2",
+        "Tuxedo 12.2 3",
+        "Tuxedo 12.2 4",
+        "Tuxedo 22.1",
+        "Tuxedo 22.1 1",
+        "Tuxedo 22.1 2",
+        "Tuxedo 22.1 3",
+        "Tuxedo 22.1 4",
+        "TX",
+        "TX 1",
+        "TX 2",
+        "TX 3",
+        "TX 4",
+        "Oracle",
+        "Oracle 1",
+        "Oracle 2",
+        "Oracle 3",
+        "Oracle 4"
+      ]
+    },
+    {
+      "name": "Spring Cloud Gateway",
+      "category": "中间件",
+      "patterns": [
+        "spring cloud gateway"
+      ],
+      "series": [
+        "SCG 3.1",
+        "SCG 3.1 1",
+        "SCG 3.1 2",
+        "SCG 3.1 3",
+        "SCG 3.1 4",
+        "SCG 4.0",
+        "SCG 4.0 1",
+        "SCG 4.0 2",
+        "SCG 4.0 3",
+        "SCG 4.0 4",
+        "SCG 4.1",
+        "SCG 4.1 1",
+        "SCG 4.1 2",
+        "SCG 4.1 3",
+        "SCG 4.1 4",
+        "SC",
+        "SC 1",
+        "SC 2",
+        "SC 3",
+        "SC 4",
+        "Gateway",
+        "Gateway 1",
+        "Gateway 2",
+        "Gateway 3",
+        "Gateway 4"
+      ]
+    },
+    {
+      "name": "Traefik",
+      "category": "中间件",
+      "patterns": [
+        "traefik"
+      ],
+      "series": [
+        "Traefik 2.9",
+        "Traefik 2.9 1",
+        "Traefik 2.9 2",
+        "Traefik 2.9 3",
+        "Traefik 2.9 4",
+        "Traefik 2.10",
+        "Traefik 2.10 1",
+        "Traefik 2.10 2",
+        "Traefik 2.10 3",
+        "Traefik 2.10 4",
+        "Traefik 3.0",
+        "Traefik 3.0 1",
+        "Traefik 3.0 2",
+        "Traefik 3.0 3",
+        "Traefik 3.0 4",
+        "TF",
+        "TF 1",
+        "TF 2",
+        "TF 3",
+        "TF 4",
+        "Proxy",
+        "Proxy 1",
+        "Proxy 2",
+        "Proxy 3",
+        "Proxy 4"
+      ]
+    },
+    {
+      "name": "SAP",
+      "category": "业务系统",
+      "patterns": [
+        "sap"
+      ],
+      "series": [
+        "S/4HANA",
+        "S/4HANA 2020",
+        "S/4HANA 2021",
+        "S/4HANA 2022",
+        "S/4HANA 2023",
+        "ECC",
+        "ECC 2020",
+        "ECC 2021",
+        "ECC 2022",
+        "ECC 2023",
+        "NetWeaver",
+        "NetWeaver 2020",
+        "NetWeaver 2021",
+        "NetWeaver 2022",
+        "NetWeaver 2023",
+        "SAP HANA",
+        "SAP HANA 2020",
+        "SAP HANA 2021",
+        "SAP HANA 2022",
+        "SAP HANA 2023",
+        "SA",
+        "SA 2020",
+        "SA 2021",
+        "SA 2022",
+        "SA 2023"
+      ]
+    },
+    {
+      "name": "Oracle EBS",
+      "category": "业务系统",
+      "patterns": [
+        "oracle ebs"
+      ],
+      "series": [
+        "EBS 12.1",
+        "EBS 12.1 2020",
+        "EBS 12.1 2021",
+        "EBS 12.1 2022",
+        "EBS 12.1 2023",
+        "EBS 12.2",
+        "EBS 12.2 2020",
+        "EBS 12.2 2021",
+        "EBS 12.2 2022",
+        "EBS 12.2 2023",
+        "OE",
+        "OE 2020",
+        "OE 2021",
+        "OE 2022",
+        "OE 2023",
+        "ERP",
+        "ERP 2020",
+        "ERP 2021",
+        "ERP 2022",
+        "ERP 2023",
+        "Oracle",
+        "Oracle 2020",
+        "Oracle 2021",
+        "Oracle 2022",
+        "Oracle 2023"
+      ]
+    },
+    {
+      "name": "Yonyou",
+      "category": "业务系统",
+      "patterns": [
+        "yonyou",
+        "用友"
+      ],
+      "series": [
+        "NC",
+        "NC 2020",
+        "NC 2021",
+        "NC 2022",
+        "NC 2023",
+        "U8",
+        "U8 2020",
+        "U8 2021",
+        "U8 2022",
+        "U8 2023",
+        "U9",
+        "U9 2020",
+        "U9 2021",
+        "U9 2022",
+        "U9 2023",
+        "YonBIP",
+        "YonBIP 2020",
+        "YonBIP 2021",
+        "YonBIP 2022",
+        "YonBIP 2023",
+        "YY",
+        "YY 2020",
+        "YY 2021",
+        "YY 2022",
+        "YY 2023"
+      ]
+    },
+    {
+      "name": "Kingdee",
+      "category": "业务系统",
+      "patterns": [
+        "kingdee",
+        "金蝶"
+      ],
+      "series": [
+        "EAS",
+        "EAS 2020",
+        "EAS 2021",
+        "EAS 2022",
+        "EAS 2023",
+        "K3",
+        "K3 2020",
+        "K3 2021",
+        "K3 2022",
+        "K3 2023",
+        "Cloud",
+        "Cloud 2020",
+        "Cloud 2021",
+        "Cloud 2022",
+        "Cloud 2023",
+        "KD",
+        "KD 2020",
+        "KD 2021",
+        "KD 2022",
+        "KD 2023",
+        "ERP",
+        "ERP 2020",
+        "ERP 2021",
+        "ERP 2022",
+        "ERP 2023"
+      ]
+    },
+    {
+      "name": "Inspur GS",
+      "category": "业务系统",
+      "patterns": [
+        "inspur gs",
+        "浪潮gs"
+      ],
+      "series": [
+        "GS",
+        "GS 2020",
+        "GS 2021",
+        "GS 2022",
+        "GS 2023",
+        "PS",
+        "PS 2020",
+        "PS 2021",
+        "PS 2022",
+        "PS 2023",
+        "Cloud",
+        "Cloud 2020",
+        "Cloud 2021",
+        "Cloud 2022",
+        "Cloud 2023",
+        "IG",
+        "IG 2020",
+        "IG 2021",
+        "IG 2022",
+        "IG 2023",
+        "ERP",
+        "ERP 2020",
+        "ERP 2021",
+        "ERP 2022",
+        "ERP 2023"
+      ]
+    },
+    {
+      "name": "Digiwin",
+      "category": "业务系统",
+      "patterns": [
+        "digiwin",
+        "鼎捷"
+      ],
+      "series": [
+        "T100",
+        "T100 2020",
+        "T100 2021",
+        "T100 2022",
+        "T100 2023",
+        "E10",
+        "E10 2020",
+        "E10 2021",
+        "E10 2022",
+        "E10 2023",
+        "ERP",
+        "ERP 2020",
+        "ERP 2021",
+        "ERP 2022",
+        "ERP 2023",
+        "DG",
+        "DG 2020",
+        "DG 2021",
+        "DG 2022",
+        "DG 2023",
+        "制造",
+        "制造 2020",
+        "制造 2021",
+        "制造 2022",
+        "制造 2023"
+      ]
+    },
+    {
+      "name": "Seeyon",
+      "category": "业务系统",
+      "patterns": [
+        "seeyon",
+        "致远"
+      ],
+      "series": [
+        "A8",
+        "A8 2020",
+        "A8 2021",
+        "A8 2022",
+        "A8 2023",
+        "A6",
+        "A6 2020",
+        "A6 2021",
+        "A6 2022",
+        "A6 2023",
+        "G6",
+        "G6 2020",
+        "G6 2021",
+        "G6 2022",
+        "G6 2023",
+        "SY",
+        "SY 2020",
+        "SY 2021",
+        "SY 2022",
+        "SY 2023",
+        "OA",
+        "OA 2020",
+        "OA 2021",
+        "OA 2022",
+        "OA 2023"
+      ]
+    },
+    {
+      "name": "Weaver",
+      "category": "业务系统",
+      "patterns": [
+        "weaver",
+        "泛微"
+      ],
+      "series": [
+        "e-cology",
+        "e-cology 2020",
+        "e-cology 2021",
+        "e-cology 2022",
+        "e-cology 2023",
+        "e-office",
+        "e-office 2020",
+        "e-office 2021",
+        "e-office 2022",
+        "e-office 2023",
+        "OA",
+        "OA 2020",
+        "OA 2021",
+        "OA 2022",
+        "OA 2023",
+        "WV",
+        "WV 2020",
+        "WV 2021",
+        "WV 2022",
+        "WV 2023",
+        "协同",
+        "协同 2020",
+        "协同 2021",
+        "协同 2022",
+        "协同 2023"
+      ]
+    },
+    {
+      "name": "Landray",
+      "category": "业务系统",
+      "patterns": [
+        "landray",
+        "蓝凌"
+      ],
+      "series": [
+        "EKP",
+        "EKP 2020",
+        "EKP 2021",
+        "EKP 2022",
+        "EKP 2023",
+        "MKPAAS",
+        "MKPAAS 2020",
+        "MKPAAS 2021",
+        "MKPAAS 2022",
+        "MKPAAS 2023",
+        "LA",
+        "LA 2020",
+        "LA 2021",
+        "LA 2022",
+        "LA 2023",
+        "OA",
+        "OA 2020",
+        "OA 2021",
+        "OA 2022",
+        "OA 2023",
+        "协同",
+        "协同 2020",
+        "协同 2021",
+        "协同 2022",
+        "协同 2023"
+      ]
+    },
+    {
+      "name": "Tongda",
+      "category": "业务系统",
+      "patterns": [
+        "tongda",
+        "通达"
+      ],
+      "series": [
+        "OA 2017",
+        "OA 2017 2020",
+        "OA 2017 2021",
+        "OA 2017 2022",
+        "OA 2017 2023",
+        "OA 2019",
+        "OA 2019 2020",
+        "OA 2019 2021",
+        "OA 2019 2022",
+        "OA 2019 2023",
+        "OA 2021",
+        "OA 2021 2020",
+        "OA 2021 2021",
+        "OA 2021 2022",
+        "OA 2021 2023",
+        "TD",
+        "TD 2020",
+        "TD 2021",
+        "TD 2022",
+        "TD 2023",
+        "OA",
+        "OA 2020",
+        "OA 2022",
+        "OA 2023"
+      ]
+    },
+    {
+      "name": "Salesforce",
+      "category": "业务系统",
+      "patterns": [
+        "salesforce"
+      ],
+      "series": [
+        "Sales Cloud",
+        "Sales Cloud 2020",
+        "Sales Cloud 2021",
+        "Sales Cloud 2022",
+        "Sales Cloud 2023",
+        "Service Cloud",
+        "Service Cloud 2020",
+        "Service Cloud 2021",
+        "Service Cloud 2022",
+        "Service Cloud 2023",
+        "Platform",
+        "Platform 2020",
+        "Platform 2021",
+        "Platform 2022",
+        "Platform 2023",
+        "SF",
+        "SF 2020",
+        "SF 2021",
+        "SF 2022",
+        "SF 2023",
+        "CRM",
+        "CRM 2020",
+        "CRM 2021",
+        "CRM 2022",
+        "CRM 2023"
+      ]
+    },
+    {
+      "name": "ServiceNow",
+      "category": "业务系统",
+      "patterns": [
+        "servicenow"
+      ],
+      "series": [
+        "ITSM",
+        "ITSM 2020",
+        "ITSM 2021",
+        "ITSM 2022",
+        "ITSM 2023",
+        "ITOM",
+        "ITOM 2020",
+        "ITOM 2021",
+        "ITOM 2022",
+        "ITOM 2023",
+        "HRSD",
+        "HRSD 2020",
+        "HRSD 2021",
+        "HRSD 2022",
+        "HRSD 2023",
+        "SN",
+        "SN 2020",
+        "SN 2021",
+        "SN 2022",
+        "SN 2023",
+        "IT",
+        "IT 2020",
+        "IT 2021",
+        "IT 2022",
+        "IT 2023"
+      ]
+    },
+    {
+      "name": "Jira",
+      "category": "业务系统",
+      "patterns": [
+        "jira"
+      ],
+      "series": [
+        "Jira Software",
+        "Jira Software 2020",
+        "Jira Software 2021",
+        "Jira Software 2022",
+        "Jira Software 2023",
+        "Jira Service Management",
+        "Jira Service Management 2020",
+        "Jira Service Management 2021",
+        "Jira Service Management 2022",
+        "Jira Service Management 2023",
+        "Jira Core",
+        "Jira Core 2020",
+        "Jira Core 2021",
+        "Jira Core 2022",
+        "Jira Core 2023",
+        "JR",
+        "JR 2020",
+        "JR 2021",
+        "JR 2022",
+        "JR 2023",
+        "Atlassian",
+        "Atlassian 2020",
+        "Atlassian 2021",
+        "Atlassian 2022",
+        "Atlassian 2023"
+      ]
+    },
+    {
+      "name": "Confluence",
+      "category": "业务系统",
+      "patterns": [
+        "confluence"
+      ],
+      "series": [
+        "Confluence Server",
+        "Confluence Server 2020",
+        "Confluence Server 2021",
+        "Confluence Server 2022",
+        "Confluence Server 2023",
+        "Confluence Data Center",
+        "Confluence Data Center 2020",
+        "Confluence Data Center 2021",
+        "Confluence Data Center 2022",
+        "Confluence Data Center 2023",
+        "Confluence Cloud",
+        "Confluence Cloud 2020",
+        "Confluence Cloud 2021",
+        "Confluence Cloud 2022",
+        "Confluence Cloud 2023",
+        "CF",
+        "CF 2020",
+        "CF 2021",
+        "CF 2022",
+        "CF 2023",
+        "Atlassian",
+        "Atlassian 2020",
+        "Atlassian 2021",
+        "Atlassian 2022",
+        "Atlassian 2023"
+      ]
+    },
+    {
+      "name": "GitLab",
+      "category": "业务系统",
+      "patterns": [
+        "gitlab"
+      ],
+      "series": [
+        "GitLab CE",
+        "GitLab CE 2020",
+        "GitLab CE 2021",
+        "GitLab CE 2022",
+        "GitLab CE 2023",
+        "GitLab EE",
+        "GitLab EE 2020",
+        "GitLab EE 2021",
+        "GitLab EE 2022",
+        "GitLab EE 2023",
+        "GitLab Runner",
+        "GitLab Runner 2020",
+        "GitLab Runner 2021",
+        "GitLab Runner 2022",
+        "GitLab Runner 2023",
+        "GL",
+        "GL 2020",
+        "GL 2021",
+        "GL 2022",
+        "GL 2023",
+        "DevOps",
+        "DevOps 2020",
+        "DevOps 2021",
+        "DevOps 2022",
+        "DevOps 2023"
+      ]
+    },
+    {
+      "name": "GitHub",
+      "category": "业务系统",
+      "patterns": [
+        "github"
+      ],
+      "series": [
+        "GitHub Enterprise",
+        "GitHub Enterprise 2020",
+        "GitHub Enterprise 2021",
+        "GitHub Enterprise 2022",
+        "GitHub Enterprise 2023",
+        "GitHub Actions",
+        "GitHub Actions 2020",
+        "GitHub Actions 2021",
+        "GitHub Actions 2022",
+        "GitHub Actions 2023",
+        "GitHub Packages",
+        "GitHub Packages 2020",
+        "GitHub Packages 2021",
+        "GitHub Packages 2022",
+        "GitHub Packages 2023",
+        "GH",
+        "GH 2020",
+        "GH 2021",
+        "GH 2022",
+        "GH 2023",
+        "DevOps",
+        "DevOps 2020",
+        "DevOps 2021",
+        "DevOps 2022",
+        "DevOps 2023"
+      ]
+    },
+    {
+      "name": "Jenkins",
+      "category": "业务系统",
+      "patterns": [
+        "jenkins"
+      ],
+      "series": [
+        "Jenkins LTS",
+        "Jenkins LTS 2020",
+        "Jenkins LTS 2021",
+        "Jenkins LTS 2022",
+        "Jenkins LTS 2023",
+        "Jenkins 2.0",
+        "Jenkins 2.0 2020",
+        "Jenkins 2.0 2021",
+        "Jenkins 2.0 2022",
+        "Jenkins 2.0 2023",
+        "JK",
+        "JK 2020",
+        "JK 2021",
+        "JK 2022",
+        "JK 2023",
+        "CI",
+        "CI 2020",
+        "CI 2021",
+        "CI 2022",
+        "CI 2023",
+        "DevOps",
+        "DevOps 2020",
+        "DevOps 2021",
+        "DevOps 2022",
+        "DevOps 2023"
+      ]
+    },
+    {
+      "name": "Nexus",
+      "category": "业务系统",
+      "patterns": [
+        "sonatype nexus"
+      ],
+      "series": [
+        "Nexus Repository 3.0",
+        "Nexus Repository 3.0 2020",
+        "Nexus Repository 3.0 2021",
+        "Nexus Repository 3.0 2022",
+        "Nexus Repository 3.0 2023",
+        "Nexus Repository 3.50",
+        "Nexus Repository 3.50 2020",
+        "Nexus Repository 3.50 2021",
+        "Nexus Repository 3.50 2022",
+        "Nexus Repository 3.50 2023",
+        "NX",
+        "NX 2020",
+        "NX 2021",
+        "NX 2022",
+        "NX 2023",
+        "Artifact",
+        "Artifact 2020",
+        "Artifact 2021",
+        "Artifact 2022",
+        "Artifact 2023"
+      ]
+    },
+    {
+      "name": "SonarQube",
+      "category": "业务系统",
+      "patterns": [
+        "sonarqube"
+      ],
+      "series": [
+        "SonarQube 9.9",
+        "SonarQube 9.9 2020",
+        "SonarQube 9.9 2021",
+        "SonarQube 9.9 2022",
+        "SonarQube 9.9 2023",
+        "SonarQube 10.0",
+        "SonarQube 10.0 2020",
+        "SonarQube 10.0 2021",
+        "SonarQube 10.0 2022",
+        "SonarQube 10.0 2023",
+        "SonarQube 10.4",
+        "SonarQube 10.4 2020",
+        "SonarQube 10.4 2021",
+        "SonarQube 10.4 2022",
+        "SonarQube 10.4 2023",
+        "SQ",
+        "SQ 2020",
+        "SQ 2021",
+        "SQ 2022",
+        "SQ 2023",
+        "Code",
+        "Code 2020",
+        "Code 2021",
+        "Code 2022",
+        "Code 2023"
+      ]
+    },
+    {
+      "name": "Zabbix",
+      "category": "业务系统",
+      "patterns": [
+        "zabbix"
+      ],
+      "series": [
+        "Zabbix 5.0",
+        "Zabbix 5.0 2020",
+        "Zabbix 5.0 2021",
+        "Zabbix 5.0 2022",
+        "Zabbix 5.0 2023",
+        "Zabbix 6.0",
+        "Zabbix 6.0 2020",
+        "Zabbix 6.0 2021",
+        "Zabbix 6.0 2022",
+        "Zabbix 6.0 2023",
+        "Zabbix 6.4",
+        "Zabbix 6.4 2020",
+        "Zabbix 6.4 2021",
+        "Zabbix 6.4 2022",
+        "Zabbix 6.4 2023",
+        "ZB",
+        "ZB 2020",
+        "ZB 2021",
+        "ZB 2022",
+        "ZB 2023",
+        "Monitor",
+        "Monitor 2020",
+        "Monitor 2021",
+        "Monitor 2022",
+        "Monitor 2023"
+      ]
+    },
+    {
+      "name": "Nagios",
+      "category": "业务系统",
+      "patterns": [
+        "nagios"
+      ],
+      "series": [
+        "Nagios XI",
+        "Nagios XI 2020",
+        "Nagios XI 2021",
+        "Nagios XI 2022",
+        "Nagios XI 2023",
+        "Nagios Core 4.4",
+        "Nagios Core 4.4 2020",
+        "Nagios Core 4.4 2021",
+        "Nagios Core 4.4 2022",
+        "Nagios Core 4.4 2023",
+        "NG",
+        "NG 2020",
+        "NG 2021",
+        "NG 2022",
+        "NG 2023",
+        "Monitor",
+        "Monitor 2020",
+        "Monitor 2021",
+        "Monitor 2022",
+        "Monitor 2023"
+      ]
+    },
+    {
+      "name": "Cacti",
+      "category": "业务系统",
+      "patterns": [
+        "cacti"
+      ],
+      "series": [
+        "Cacti 1.2",
+        "Cacti 1.2 2020",
+        "Cacti 1.2 2021",
+        "Cacti 1.2 2022",
+        "Cacti 1.2 2023",
+        "CA",
+        "CA 2020",
+        "CA 2021",
+        "CA 2022",
+        "CA 2023",
+        "Monitor",
+        "Monitor 2020",
+        "Monitor 2021",
+        "Monitor 2022",
+        "Monitor 2023",
+        "SNMP",
+        "SNMP 2020",
+        "SNMP 2021",
+        "SNMP 2022",
+        "SNMP 2023"
+      ]
+    },
+    {
+      "name": "Open-Falcon",
+      "category": "业务系统",
+      "patterns": [
+        "open-falcon"
+      ],
+      "series": [
+        "Open-Falcon 0.3",
+        "Open-Falcon 0.3 2020",
+        "Open-Falcon 0.3 2021",
+        "Open-Falcon 0.3 2022",
+        "Open-Falcon 0.3 2023",
+        "OF",
+        "OF 2020",
+        "OF 2021",
+        "OF 2022",
+        "OF 2023",
+        "Monitor",
+        "Monitor 2020",
+        "Monitor 2021",
+        "Monitor 2022",
+        "Monitor 2023"
+      ]
+    },
+    {
+      "name": "SkyWalking",
+      "category": "业务系统",
+      "patterns": [
+        "skywalking"
+      ],
+      "series": [
+        "SkyWalking 8.0",
+        "SkyWalking 8.0 2020",
+        "SkyWalking 8.0 2021",
+        "SkyWalking 8.0 2022",
+        "SkyWalking 8.0 2023",
+        "SkyWalking 9.0",
+        "SkyWalking 9.0 2020",
+        "SkyWalking 9.0 2021",
+        "SkyWalking 9.0 2022",
+        "SkyWalking 9.0 2023",
+        "SW",
+        "SW 2020",
+        "SW 2021",
+        "SW 2022",
+        "SW 2023",
+        "APM",
+        "APM 2020",
+        "APM 2021",
+        "APM 2022",
+        "APM 2023"
+      ]
+    },
+    {
+      "name": "Pinpoint",
+      "category": "业务系统",
+      "patterns": [
+        "pinpoint"
+      ],
+      "series": [
+        "Pinpoint 2.5",
+        "Pinpoint 2.5 2020",
+        "Pinpoint 2.5 2021",
+        "Pinpoint 2.5 2022",
+        "Pinpoint 2.5 2023",
+        "Pinpoint 3.0",
+        "Pinpoint 3.0 2020",
+        "Pinpoint 3.0 2021",
+        "Pinpoint 3.0 2022",
+        "Pinpoint 3.0 2023",
+        "PP",
+        "PP 2020",
+        "PP 2021",
+        "PP 2022",
+        "PP 2023",
+        "APM",
+        "APM 2020",
+        "APM 2021",
+        "APM 2022",
+        "APM 2023"
+      ]
+    },
+    {
+      "name": "FineReport",
+      "category": "业务系统",
+      "patterns": [
+        "finereport",
+        "帆软"
+      ],
+      "series": [
+        "FineReport",
+        "FineReport 2020",
+        "FineReport 2021",
+        "FineReport 2022",
+        "FineReport 2023",
+        "FineBI",
+        "FineBI 2020",
+        "FineBI 2021",
+        "FineBI 2022",
+        "FineBI 2023",
+        "FR",
+        "FR 2020",
+        "FR 2021",
+        "FR 2022",
+        "FR 2023",
+        "Report",
+        "Report 2020",
+        "Report 2021",
+        "Report 2022",
+        "Report 2023",
+        "BI",
+        "BI 2020",
+        "BI 2021",
+        "BI 2022",
+        "BI 2023"
+      ]
+    },
+    {
+      "name": "Tableau",
+      "category": "业务系统",
+      "patterns": [
+        "tableau"
+      ],
+      "series": [
+        "Tableau Server",
+        "Tableau Server 2020",
+        "Tableau Server 2021",
+        "Tableau Server 2022",
+        "Tableau Server 2023",
+        "Tableau Online",
+        "Tableau Online 2020",
+        "Tableau Online 2021",
+        "Tableau Online 2022",
+        "Tableau Online 2023",
+        "Tableau Desktop",
+        "Tableau Desktop 2020",
+        "Tableau Desktop 2021",
+        "Tableau Desktop 2022",
+        "Tableau Desktop 2023",
+        "TB",
+        "TB 2020",
+        "TB 2021",
+        "TB 2022",
+        "TB 2023",
+        "BI",
+        "BI 2020",
+        "BI 2021",
+        "BI 2022",
+        "BI 2023"
+      ]
+    },
+    {
+      "name": "Power BI",
+      "category": "业务系统",
+      "patterns": [
+        "power bi"
+      ],
+      "series": [
+        "Power BI Report Server",
+        "Power BI Report Server 2020",
+        "Power BI Report Server 2021",
+        "Power BI Report Server 2022",
+        "Power BI Report Server 2023",
+        "PB",
+        "PB 2020",
+        "PB 2021",
+        "PB 2022",
+        "PB 2023",
+        "BI",
+        "BI 2020",
+        "BI 2021",
+        "BI 2022",
+        "BI 2023",
+        "Microsoft",
+        "Microsoft 2020",
+        "Microsoft 2021",
+        "Microsoft 2022",
+        "Microsoft 2023"
+      ]
+    },
+    {
+      "name": "Superset",
+      "category": "业务系统",
+      "patterns": [
+        "superset"
+      ],
+      "series": [
+        "Superset 2.0",
+        "Superset 2.0 2020",
+        "Superset 2.0 2021",
+        "Superset 2.0 2022",
+        "Superset 2.0 2023",
+        "Superset 3.0",
+        "Superset 3.0 2020",
+        "Superset 3.0 2021",
+        "Superset 3.0 2022",
+        "Superset 3.0 2023",
+        "SS",
+        "SS 2020",
+        "SS 2021",
+        "SS 2022",
+        "SS 2023",
+        "BI",
+        "BI 2020",
+        "BI 2021",
+        "BI 2022",
+        "BI 2023",
+        "Apache",
+        "Apache 2020",
+        "Apache 2021",
+        "Apache 2022",
+        "Apache 2023"
+      ]
+    },
+    {
+      "name": "Metabase",
+      "category": "业务系统",
+      "patterns": [
+        "metabase"
+      ],
+      "series": [
+        "Metabase 0.47",
+        "Metabase 0.47 2020",
+        "Metabase 0.47 2021",
+        "Metabase 0.47 2022",
+        "Metabase 0.47 2023",
+        "Metabase 0.48",
+        "Metabase 0.48 2020",
+        "Metabase 0.48 2021",
+        "Metabase 0.48 2022",
+        "Metabase 0.48 2023",
+        "MB",
+        "MB 2020",
+        "MB 2021",
+        "MB 2022",
+        "MB 2023",
+        "BI",
+        "BI 2020",
+        "BI 2021",
+        "BI 2022",
+        "BI 2023"
+      ]
+    },
+    {
+      "name": "DingTalk",
+      "category": "业务系统",
+      "patterns": [
+        "dingtalk",
+        "钉钉"
+      ],
+      "series": [
+        "专业版",
+        "专业版 2020",
+        "专业版 2021",
+        "专业版 2022",
+        "专业版 2023",
+        "专属版",
+        "专属版 2020",
+        "专属版 2021",
+        "专属版 2022",
+        "专属版 2023",
+        "DT",
+        "DT 2020",
+        "DT 2021",
+        "DT 2022",
+        "DT 2023",
+        "OA",
+        "OA 2020",
+        "OA 2021",
+        "OA 2022",
+        "OA 2023",
+        "协同",
+        "协同 2020",
+        "协同 2021",
+        "协同 2022",
+        "协同 2023"
+      ]
+    },
+    {
+      "name": "WeCom",
+      "category": "业务系统",
+      "patterns": [
+        "wecom",
+        "企业微信"
+      ],
+      "series": [
+        "企业版",
+        "企业版 2020",
+        "企业版 2021",
+        "企业版 2022",
+        "企业版 2023",
+        "政务版",
+        "政务版 2020",
+        "政务版 2021",
+        "政务版 2022",
+        "政务版 2023",
+        "WC",
+        "WC 2020",
+        "WC 2021",
+        "WC 2022",
+        "WC 2023",
+        "OA",
+        "OA 2020",
+        "OA 2021",
+        "OA 2022",
+        "OA 2023",
+        "协同",
+        "协同 2020",
+        "协同 2021",
+        "协同 2022",
+        "协同 2023"
+      ]
+    },
+    {
+      "name": "Feishu",
+      "category": "业务系统",
+      "patterns": [
+        "feishu",
+        "飞书"
+      ],
+      "series": [
+        "Lark",
+        "Lark 2020",
+        "Lark 2021",
+        "Lark 2022",
+        "Lark 2023",
+        "企业版",
+        "企业版 2020",
+        "企业版 2021",
+        "企业版 2022",
+        "企业版 2023",
+        "私有化",
+        "私有化 2020",
+        "私有化 2021",
+        "私有化 2022",
+        "私有化 2023",
+        "FS",
+        "FS 2020",
+        "FS 2021",
+        "FS 2022",
+        "FS 2023",
+        "协同",
+        "协同 2020",
+        "协同 2021",
+        "协同 2022",
+        "协同 2023"
+      ]
+    },
+    {
+      "name": "UniEAP",
+      "category": "业务系统",
+      "patterns": [
+        "unieap"
+      ],
+      "series": [
+        "UniEAP",
+        "UniEAP 2020",
+        "UniEAP 2021",
+        "UniEAP 2022",
+        "UniEAP 2023",
+        "SaCa",
+        "SaCa 2020",
+        "SaCa 2021",
+        "SaCa 2022",
+        "SaCa 2023",
+        "UC",
+        "UC 2020",
+        "UC 2021",
+        "UC 2022",
+        "UC 2023",
+        "平台",
+        "平台 2020",
+        "平台 2021",
+        "平台 2022",
+        "平台 2023",
+        "东软",
+        "东软 2020",
+        "东软 2021",
+        "东软 2022",
+        "东软 2023"
+      ]
+    },
+    {
+      "name": "Taiji Gov",
+      "category": "业务系统",
+      "patterns": [
+        "taiji gov"
+      ],
+      "series": [
+        "政务云",
+        "政务云 2020",
+        "政务云 2021",
+        "政务云 2022",
+        "政务云 2023",
+        "政务",
+        "政务 2020",
+        "政务 2021",
+        "政务 2022",
+        "政务 2023",
+        "大数据",
+        "大数据 2020",
+        "大数据 2021",
+        "大数据 2022",
+        "大数据 2023",
+        "TG",
+        "TG 2020",
+        "TG 2021",
+        "TG 2022",
+        "TG 2023",
+        "太极",
+        "太极 2020",
+        "太极 2021",
+        "太极 2022",
+        "太极 2023"
+      ]
+    },
+    {
+      "name": "Sm@rt",
+      "category": "业务系统",
+      "patterns": [
+        "smart gov"
+      ],
+      "series": [
+        "Sm@rt",
+        "Sm@rt 2020",
+        "Sm@rt 2021",
+        "Sm@rt 2022",
+        "Sm@rt 2023",
+        "政务",
+        "政务 2020",
+        "政务 2021",
+        "政务 2022",
+        "政务 2023",
+        "金融",
+        "金融 2020",
+        "金融 2021",
+        "金融 2022",
+        "金融 2023",
+        "SM",
+        "SM 2020",
+        "SM 2021",
+        "SM 2022",
+        "SM 2023",
+        "神州信息",
+        "神州信息 2020",
+        "神州信息 2021",
+        "神州信息 2022",
+        "神州信息 2023"
+      ]
+    }
+  ]
+}

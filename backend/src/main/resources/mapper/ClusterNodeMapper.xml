@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ClusterNodeMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ClusterNode">
+    <id column="id" property="id"/>
+    <result column="node_code" property="nodeCode"/>
+    <result column="node_name" property="nodeName"/>
+    <result column="node_type" property="nodeType"/>
+    <result column="host_ip" property="hostIp"/>
+    <result column="zone" property="zone"/>
+    <result column="endpoint" property="endpoint"/>
+    <result column="status" property="status"/>
+    <result column="heartbeat_time" property="heartbeatTime"/>
+    <result column="log_count" property="logCount"/>
+    <result column="cpu_usage" property="cpuUsage"/>
+    <result column="memory_usage" property="memoryUsage"/>
+    <result column="version" property="version"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, node_code, node_name, node_type, host_ip, zone, endpoint, status, heartbeat_time, log_count, cpu_usage, memory_usage, version, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ClusterNode">
+    INSERT INTO cluster_node
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="nodeCode != null">node_code,</if>
+      <if test="nodeName != null">node_name,</if>
+      <if test="nodeType != null">node_type,</if>
+      <if test="hostIp != null">host_ip,</if>
+      <if test="zone != null">zone,</if>
+      <if test="endpoint != null">endpoint,</if>
+      <if test="status != null">status,</if>
+      <if test="heartbeatTime != null">heartbeat_time,</if>
+      <if test="logCount != null">log_count,</if>
+      <if test="cpuUsage != null">cpu_usage,</if>
+      <if test="memoryUsage != null">memory_usage,</if>
+      <if test="version != null">version,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="nodeCode != null">#{nodeCode},</if>
+      <if test="nodeName != null">#{nodeName},</if>
+      <if test="nodeType != null">#{nodeType},</if>
+      <if test="hostIp != null">#{hostIp},</if>
+      <if test="zone != null">#{zone},</if>
+      <if test="endpoint != null">#{endpoint},</if>
+      <if test="status != null">#{status},</if>
+      <if test="heartbeatTime != null">#{heartbeatTime},</if>
+      <if test="logCount != null">#{logCount},</if>
+      <if test="cpuUsage != null">#{cpuUsage},</if>
+      <if test="memoryUsage != null">#{memoryUsage},</if>
+      <if test="version != null">#{version},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ClusterNode">
+    UPDATE cluster_node
+    <set>
+      <if test="nodeCode != null">node_code = #{nodeCode},</if>
+      <if test="nodeName != null">node_name = #{nodeName},</if>
+      <if test="nodeType != null">node_type = #{nodeType},</if>
+      <if test="hostIp != null">host_ip = #{hostIp},</if>
+      <if test="zone != null">zone = #{zone},</if>
+      <if test="endpoint != null">endpoint = #{endpoint},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="heartbeatTime != null">heartbeat_time = #{heartbeatTime},</if>
+      <if test="logCount != null">log_count = #{logCount},</if>
+      <if test="cpuUsage != null">cpu_usage = #{cpuUsage},</if>
+      <if test="memoryUsage != null">memory_usage = #{memoryUsage},</if>
+      <if test="version != null">version = #{version},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_node WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE cluster_node SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_node
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectAllOrderedByType" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_node
+    WHERE deleted = 0
+    <!-- node_type 非唯一，补 id 兜底保证顺序稳定 -->
+    ORDER BY node_type ASC, id ASC
+  </select>
+
+  <select id="selectByNodeCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_node
+    WHERE node_code = #{nodeCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="selectOnline" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_node
+    WHERE deleted = 0 AND status = 1
+  </select>
+
+</mapper>

@@ -1,0 +1,61 @@
+###############################################################################
+# Filebeat: 服务器文件日志采集，输出到 Kafka
+###############################################################################
+filebeat.inputs:
+  # 系统日志
+  - type: filestream
+    id: system-logs
+    enabled: true
+    paths:
+      - /var/log/host/messages
+      - /var/log/host/syslog
+      - /var/log/host/secure
+    fields:
+      log_type: system
+      log_source: filebeat
+      vendor: linux
+    fields_under_root: true
+
+  # 应用日志 (Spring Boot / Nginx / Tomcat 等)
+  - type: filestream
+    id: app-logs
+    enabled: true
+    paths:
+      - /var/log/host/app/*.log
+    fields:
+      log_type: application
+      log_source: filebeat
+    fields_under_root: true
+    parsers:
+      - multiline:
+          type: pattern
+          pattern: '^\d{4}-\d{2}-\d{2}'
+          negate: true
+          match: after
+
+# 忽略 7 天前 rotated 文件
+filebeat.registry.flush: 5s
+
+processors:
+  - add_host_metadata: ~
+  - add_cloud_metadata: ~
+  - add_docker_metadata: ~
+
+# 输出到 Kafka（按日志类型分 topic）
+# 默认 PLAINTEXT；生产在容器环境设置 KAFKA_SECURITY_PROTOCOL=SASL_SSL 等变量启用 TLS
+output.kafka:
+  hosts: ["${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}"]
+  topic: "audit-raw-filebeat"
+  partition.round_robin:
+    reachable_only: false
+  required_acks: 1
+  compression: gzip
+  max_message_bytes: 1000000
+  security_protocol: "${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}"
+  sasl.mechanism: "${KAFKA_SASL_MECHANISM:PLAIN}"
+  sasl.username: "${KAFKA_SASL_USERNAME:}"
+  sasl.password: "${KAFKA_SASL_PASSWORD:}"
+  # 使用私有 CA 时按需追加：
+  # ssl.certificate_authorities: ["/usr/share/filebeat/certs/ca.crt"]
+
+logging.level: info

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.CustomReportMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.CustomReport">
+    <id column="id" property="id"/>
+    <result column="report_name" property="reportName"/>
+    <result column="datasource" property="datasource"/>
+    <result column="dimensions_json" property="dimensionsJson"/>
+    <result column="metrics_json" property="metricsJson"/>
+    <result column="filters_json" property="filtersJson"/>
+    <result column="chart_type" property="chartType"/>
+    <result column="description" property="description"/>
+    <result column="enabled" property="enabled"/>
+    <result column="created_by" property="createdBy"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, report_name, datasource, dimensions_json, metrics_json, filters_json, chart_type, description, enabled, created_by, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.CustomReport">
+    INSERT INTO custom_report
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="reportName != null">report_name,</if>
+      <if test="datasource != null">datasource,</if>
+      <if test="dimensionsJson != null">dimensions_json,</if>
+      <if test="metricsJson != null">metrics_json,</if>
+      <if test="filtersJson != null">filters_json,</if>
+      <if test="chartType != null">chart_type,</if>
+      <if test="description != null">description,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="createdBy != null">created_by,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="reportName != null">#{reportName},</if>
+      <if test="datasource != null">#{datasource},</if>
+      <if test="dimensionsJson != null">#{dimensionsJson},</if>
+      <if test="metricsJson != null">#{metricsJson},</if>
+      <if test="filtersJson != null">#{filtersJson},</if>
+      <if test="chartType != null">#{chartType},</if>
+      <if test="description != null">#{description},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="createdBy != null">#{createdBy},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.CustomReport">
+    UPDATE custom_report
+    <set>
+      <if test="reportName != null">report_name = #{reportName},</if>
+      <if test="datasource != null">datasource = #{datasource},</if>
+      <if test="dimensionsJson != null">dimensions_json = #{dimensionsJson},</if>
+      <if test="metricsJson != null">metrics_json = #{metricsJson},</if>
+      <if test="filtersJson != null">filters_json = #{filtersJson},</if>
+      <if test="chartType != null">chart_type = #{chartType},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="createdBy != null">created_by = #{createdBy},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    <!-- 主键点查（PRIMARY），软删条件随行过滤 -->
+    SELECT <include refid="Base_Column_List"/> FROM custom_report WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE custom_report SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM custom_report
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 自定义报表列表 ===== -->
+  <!-- (deleted, create_time) 反向扫描即得时间倒序；前导通配模糊无法走索引，保持原语义 -->
+  <select id="selectListFiltered" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM custom_report
+    <where>
+      deleted = 0
+      <if test="keyword != null and keyword != ''">
+        AND report_name LIKE CONCAT('%', #{keyword}, '%')
+      </if>
+    </where>
+    ORDER BY create_time DESC, id DESC
+  </select>
+
+</mapper>

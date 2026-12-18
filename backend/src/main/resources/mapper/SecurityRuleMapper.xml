@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SecurityRuleMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SecurityRule">
+    <id column="id" property="id"/>
+    <result column="rule_code" property="ruleCode"/>
+    <result column="rule_name" property="ruleName"/>
+    <result column="rule_category" property="ruleCategory"/>
+    <result column="rule_type" property="ruleType"/>
+    <result column="threat_level" property="threatLevel"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="condition_expr" property="conditionExpr"/>
+    <result column="time_window" property="timeWindow"/>
+    <result column="threshold" property="threshold"/>
+    <result column="description" property="description"/>
+    <result column="builtin" property="builtin"/>
+    <result column="enabled" property="enabled"/>
+    <result column="hit_count" property="hitCount"/>
+    <result column="last_hit_time" property="lastHitTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, rule_code, rule_name, rule_category, rule_type, threat_level, risk_score, condition_expr, time_window, threshold, description, builtin, enabled, hit_count, last_hit_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SecurityRule">
+    INSERT INTO security_rule
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="ruleCode != null">rule_code,</if>
+      <if test="ruleName != null">rule_name,</if>
+      <if test="ruleCategory != null">rule_category,</if>
+      <if test="ruleType != null">rule_type,</if>
+      <if test="threatLevel != null">threat_level,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="conditionExpr != null">condition_expr,</if>
+      <if test="timeWindow != null">time_window,</if>
+      <if test="threshold != null">threshold,</if>
+      <if test="description != null">description,</if>
+      <if test="builtin != null">builtin,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="hitCount != null">hit_count,</if>
+      <if test="lastHitTime != null">last_hit_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="ruleCode != null">#{ruleCode},</if>
+      <if test="ruleName != null">#{ruleName},</if>
+      <if test="ruleCategory != null">#{ruleCategory},</if>
+      <if test="ruleType != null">#{ruleType},</if>
+      <if test="threatLevel != null">#{threatLevel},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="conditionExpr != null">#{conditionExpr},</if>
+      <if test="timeWindow != null">#{timeWindow},</if>
+      <if test="threshold != null">#{threshold},</if>
+      <if test="description != null">#{description},</if>
+      <if test="builtin != null">#{builtin},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="hitCount != null">#{hitCount},</if>
+      <if test="lastHitTime != null">#{lastHitTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SecurityRule">
+    UPDATE security_rule
+    <set>
+      <if test="ruleCode != null">rule_code = #{ruleCode},</if>
+      <if test="ruleName != null">rule_name = #{ruleName},</if>
+      <if test="ruleCategory != null">rule_category = #{ruleCategory},</if>
+      <if test="ruleType != null">rule_type = #{ruleType},</if>
+      <if test="threatLevel != null">threat_level = #{threatLevel},</if>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="conditionExpr != null">condition_expr = #{conditionExpr},</if>
+      <if test="timeWindow != null">time_window = #{timeWindow},</if>
+      <if test="threshold != null">threshold = #{threshold},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="builtin != null">builtin = #{builtin},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="hitCount != null">hit_count = #{hitCount},</if>
+      <if test="lastHitTime != null">last_hit_time = #{lastHitTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_rule WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE security_rule SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_rule
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 规则命中计数（原注解 SQL） ===== -->
+  <update id="incrementHitCount">
+    UPDATE security_rule SET hit_count = hit_count + 1, last_hit_time = NOW() WHERE id = #{id}
+  </update>
+
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM security_rule WHERE deleted = 0
+  </select>
+
+
+  <!-- ===== 规则统计与引擎装载 ===== -->
+  <select id="countEnabled" resultType="long">
+    SELECT COUNT(*) FROM security_rule WHERE deleted = 0 AND enabled = 1
+  </select>
+
+  <select id="countBuiltin" resultType="long">
+    SELECT COUNT(*) FROM security_rule WHERE deleted = 0 AND builtin = 1
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_rule
+    WHERE deleted = 0 AND enabled = 1
+  </select>
+
+  <!-- ===== 规则组合分页 ===== -->
+  <sql id="searchWhere">
+    <where>
+      deleted = 0
+      <if test="category != null and category != ''">AND rule_category = #{category}</if>
+      <if test="ruleType != null and ruleType != ''">AND rule_type = #{ruleType}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (rule_name LIKE CONCAT('%', #{keyword}, '%')
+          OR rule_code LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_rule
+    <include refid="searchWhere"/>
+    <!-- create_time 非唯一，补 id 兜底避免翻页重复/遗漏；整体倒序可反向扫描 (deleted, create_time) 索引 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM security_rule
+    <include refid="searchWhere"/>
+  </select>
+
+</mapper>

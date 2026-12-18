@@ -1,0 +1,1 @@
+sudo docker exec $(sudo docker ps -qf name=mysql) mysql -uaudit -p$(sudo grep MYSQL_PASSWORD /opt/log-audit/backend/audit.env | cut -d= -f2) audit_sys -N -e "SELECT alert_title, threat_level, status, event_time, raw_message FROM alert_event WHERE alert_type=\"系统资源\" ORDER BY id DESC LIMIT 5" 2>/dev/null || sudo grep MYSQL_PASSWORD /opt/log-audit/backend/audit.env | head -1

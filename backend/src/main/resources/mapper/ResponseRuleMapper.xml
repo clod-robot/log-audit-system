@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ResponseRuleMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ResponseRule">
+    <id column="id" property="id"/>
+    <result column="rule_name" property="ruleName"/>
+    <result column="min_level" property="minLevel"/>
+    <result column="alert_type" property="alertType"/>
+    <result column="action_ids" property="actionIds"/>
+    <result column="auto_execute" property="autoExecute"/>
+    <result column="delay_seconds" property="delaySeconds"/>
+    <result column="enabled" property="enabled"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, rule_name, min_level, alert_type, action_ids, auto_execute, delay_seconds, enabled, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ResponseRule">
+    INSERT INTO response_rule
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="ruleName != null">rule_name,</if>
+      <if test="minLevel != null">min_level,</if>
+      <if test="alertType != null">alert_type,</if>
+      <if test="actionIds != null">action_ids,</if>
+      <if test="autoExecute != null">auto_execute,</if>
+      <if test="delaySeconds != null">delay_seconds,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="ruleName != null">#{ruleName},</if>
+      <if test="minLevel != null">#{minLevel},</if>
+      <if test="alertType != null">#{alertType},</if>
+      <if test="actionIds != null">#{actionIds},</if>
+      <if test="autoExecute != null">#{autoExecute},</if>
+      <if test="delaySeconds != null">#{delaySeconds},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ResponseRule">
+    UPDATE response_rule
+    <set>
+      <if test="ruleName != null">rule_name = #{ruleName},</if>
+      <if test="minLevel != null">min_level = #{minLevel},</if>
+      <if test="alertType != null">alert_type = #{alertType},</if>
+      <if test="actionIds != null">action_ids = #{actionIds},</if>
+      <if test="autoExecute != null">auto_execute = #{autoExecute},</if>
+      <if test="delaySeconds != null">delay_seconds = #{delaySeconds},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_rule WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE response_rule SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_rule
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectAllOrderedByCreateDesc" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_rule
+    WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC
+  </select>
+
+  <select id="selectAutoEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_rule
+    WHERE deleted = 0 AND enabled = 1 AND auto_execute = 1
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM response_rule WHERE deleted = 0
+  </select>
+
+  <select id="countEnabledAuto" resultType="long">
+    SELECT COUNT(*) FROM response_rule WHERE deleted = 0 AND enabled = 1 AND auto_execute = 1
+  </select>
+
+</mapper>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SysRoleMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SysRole">
+    <id column="id" property="id"/>
+    <result column="role_code" property="roleCode"/>
+    <result column="role_name" property="roleName"/>
+    <result column="description" property="description"/>
+    <result column="permissions" property="permissions"/>
+    <result column="data_scope" property="dataScope"/>
+    <result column="builtin" property="builtin"/>
+    <result column="enabled" property="enabled"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, role_code, role_name, description, permissions, data_scope, builtin, enabled, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SysRole">
+    INSERT INTO sys_role
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="roleCode != null">role_code,</if>
+      <if test="roleName != null">role_name,</if>
+      <if test="description != null">description,</if>
+      <if test="permissions != null">permissions,</if>
+      <if test="dataScope != null">data_scope,</if>
+      <if test="builtin != null">builtin,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="roleCode != null">#{roleCode},</if>
+      <if test="roleName != null">#{roleName},</if>
+      <if test="description != null">#{description},</if>
+      <if test="permissions != null">#{permissions},</if>
+      <if test="dataScope != null">#{dataScope},</if>
+      <if test="builtin != null">#{builtin},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SysRole">
+    UPDATE sys_role
+    <set>
+      <if test="roleCode != null">role_code = #{roleCode},</if>
+      <if test="roleName != null">role_name = #{roleName},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="permissions != null">permissions = #{permissions},</if>
+      <if test="dataScope != null">data_scope = #{dataScope},</if>
+      <if test="builtin != null">builtin = #{builtin},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_role WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE sys_role SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_role
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectByRoleCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_role
+    WHERE role_code = #{roleCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="selectAllOrderedByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_role
+    WHERE deleted = 0
+    ORDER BY role_code ASC
+  </select>
+
+</mapper>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.BehaviorBaselineMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.BehaviorBaseline">
+    <id column="id" property="id"/>
+    <result column="subject_type" property="subjectType"/>
+    <result column="subject_key" property="subjectKey"/>
+    <result column="dimension" property="dimension"/>
+    <result column="baseline_json" property="baselineJson"/>
+    <result column="sample_count" property="sampleCount"/>
+    <result column="mean_value" property="meanValue"/>
+    <result column="std_value" property="stdValue"/>
+    <result column="last_train_time" property="lastTrainTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, subject_type, subject_key, dimension, baseline_json, sample_count, mean_value, std_value, last_train_time, create_time, update_time
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.BehaviorBaseline">
+    INSERT INTO behavior_baseline
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="subjectType != null">subject_type,</if>
+      <if test="subjectKey != null">subject_key,</if>
+      <if test="dimension != null">dimension,</if>
+      <if test="baselineJson != null">baseline_json,</if>
+      <if test="sampleCount != null">sample_count,</if>
+      <if test="meanValue != null">mean_value,</if>
+      <if test="stdValue != null">std_value,</if>
+      <if test="lastTrainTime != null">last_train_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="subjectType != null">#{subjectType},</if>
+      <if test="subjectKey != null">#{subjectKey},</if>
+      <if test="dimension != null">#{dimension},</if>
+      <if test="baselineJson != null">#{baselineJson},</if>
+      <if test="sampleCount != null">#{sampleCount},</if>
+      <if test="meanValue != null">#{meanValue},</if>
+      <if test="stdValue != null">#{stdValue},</if>
+      <if test="lastTrainTime != null">#{lastTrainTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.BehaviorBaseline">
+    UPDATE behavior_baseline
+    <set>
+      <if test="subjectType != null">subject_type = #{subjectType},</if>
+      <if test="subjectKey != null">subject_key = #{subjectKey},</if>
+      <if test="dimension != null">dimension = #{dimension},</if>
+      <if test="baselineJson != null">baseline_json = #{baselineJson},</if>
+      <if test="sampleCount != null">sample_count = #{sampleCount},</if>
+      <if test="meanValue != null">mean_value = #{meanValue},</if>
+      <if test="stdValue != null">std_value = #{stdValue},</if>
+      <if test="lastTrainTime != null">last_train_time = #{lastTrainTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_baseline WHERE id = #{id}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM behavior_baseline WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_baseline
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis，表无 deleted 列） ===== -->
+  <select id="selectBySubjectDimension" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_baseline
+    WHERE subject_type = #{subjectType}
+      AND subject_key = #{subjectKey}
+      AND dimension = #{dimension}
+    LIMIT 1
+  </select>
+
+  <select id="selectPageBaselines" resultType="com.audit.entity.BehaviorBaseline">
+    SELECT id, subject_type, subject_key, dimension, sample_count, mean_value, std_value, last_train_time, create_time, update_time
+    FROM behavior_baseline
+    <where>
+      <if test="subjectType != null">AND subject_type = #{subjectType}</if>
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="keyword != null">AND subject_key LIKE CONCAT('%', #{keyword}, '%')</if>
+    </where>
+    <!-- sample_count 重复率高，补 id 兜底避免翻页抖动 -->
+    ORDER BY sample_count DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countBaselines" resultType="long">
+    SELECT COUNT(*) FROM behavior_baseline
+    <where>
+      <if test="subjectType != null">AND subject_type = #{subjectType}</if>
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="keyword != null">AND subject_key LIKE CONCAT('%', #{keyword}, '%')</if>
+    </where>
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM behavior_baseline
+  </select>
+
+  <select id="countBySubjectType" resultType="long">
+    SELECT COUNT(*) FROM behavior_baseline WHERE subject_type = #{subjectType}
+  </select>
+
+  <select id="selectLatestTrained" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_baseline
+    <!-- 同一训练时刻可能多行，补 id 保证取到确定的一行 -->
+    ORDER BY last_train_time DESC, id DESC
+    LIMIT 1
+  </select>
+
+</mapper>

@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ResponseActionMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ResponseAction">
+    <id column="id" property="id"/>
+    <result column="action_name" property="actionName"/>
+    <result column="target_type" property="targetType"/>
+    <result column="url" property="url"/>
+    <result column="method" property="method"/>
+    <result column="headers_json" property="headersJson"/>
+    <result column="body_template" property="bodyTemplate"/>
+    <result column="auth_token" property="authToken"/>
+    <result column="timeout_ms" property="timeoutMs"/>
+    <result column="enabled" property="enabled"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, action_name, target_type, url, method, headers_json, body_template, auth_token, timeout_ms, enabled, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ResponseAction">
+    INSERT INTO response_action
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="actionName != null">action_name,</if>
+      <if test="targetType != null">target_type,</if>
+      <if test="url != null">url,</if>
+      <if test="method != null">method,</if>
+      <if test="headersJson != null">headers_json,</if>
+      <if test="bodyTemplate != null">body_template,</if>
+      <if test="authToken != null">auth_token,</if>
+      <if test="timeoutMs != null">timeout_ms,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="actionName != null">#{actionName},</if>
+      <if test="targetType != null">#{targetType},</if>
+      <if test="url != null">#{url},</if>
+      <if test="method != null">#{method},</if>
+      <if test="headersJson != null">#{headersJson},</if>
+      <if test="bodyTemplate != null">#{bodyTemplate},</if>
+      <if test="authToken != null">#{authToken},</if>
+      <if test="timeoutMs != null">#{timeoutMs},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ResponseAction">
+    UPDATE response_action
+    <set>
+      <if test="actionName != null">action_name = #{actionName},</if>
+      <if test="targetType != null">target_type = #{targetType},</if>
+      <if test="url != null">url = #{url},</if>
+      <if test="method != null">method = #{method},</if>
+      <if test="headersJson != null">headers_json = #{headersJson},</if>
+      <if test="bodyTemplate != null">body_template = #{bodyTemplate},</if>
+      <if test="authToken != null">auth_token = #{authToken},</if>
+      <if test="timeoutMs != null">timeout_ms = #{timeoutMs},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_action WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE response_action SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_action
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectAllOrderedByCreateDesc" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_action
+    WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM response_action WHERE deleted = 0
+  </select>
+
+  <select id="countEnabled" resultType="long">
+    SELECT COUNT(*) FROM response_action WHERE deleted = 0 AND enabled = #{enabled}
+  </select>
+
+</mapper>

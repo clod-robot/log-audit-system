@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ClusterHeartbeatMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ClusterHeartbeat">
+    <id column="id" property="id"/>
+    <result column="node_code" property="nodeCode"/>
+    <result column="cpu_usage" property="cpuUsage"/>
+    <result column="memory_usage" property="memoryUsage"/>
+    <result column="log_count" property="logCount"/>
+    <result column="status" property="status"/>
+    <result column="detail" property="detail"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, node_code, cpu_usage, memory_usage, log_count, status, detail, create_time
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ClusterHeartbeat">
+    INSERT INTO cluster_heartbeat
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="nodeCode != null">node_code,</if>
+      <if test="cpuUsage != null">cpu_usage,</if>
+      <if test="memoryUsage != null">memory_usage,</if>
+      <if test="logCount != null">log_count,</if>
+      <if test="status != null">status,</if>
+      <if test="detail != null">detail,</if>
+      <if test="createTime != null">create_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="nodeCode != null">#{nodeCode},</if>
+      <if test="cpuUsage != null">#{cpuUsage},</if>
+      <if test="memoryUsage != null">#{memoryUsage},</if>
+      <if test="logCount != null">#{logCount},</if>
+      <if test="status != null">#{status},</if>
+      <if test="detail != null">#{detail},</if>
+      <if test="createTime != null">#{createTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ClusterHeartbeat">
+    UPDATE cluster_heartbeat
+    <set>
+      <if test="nodeCode != null">node_code = #{nodeCode},</if>
+      <if test="cpuUsage != null">cpu_usage = #{cpuUsage},</if>
+      <if test="memoryUsage != null">memory_usage = #{memoryUsage},</if>
+      <if test="logCount != null">log_count = #{logCount},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="detail != null">detail = #{detail},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_heartbeat WHERE id = #{id}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM cluster_heartbeat WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_heartbeat
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis，表无 deleted 列） ===== -->
+  <delete id="deleteOlderThan">
+    DELETE FROM cluster_heartbeat WHERE create_time &lt; #{before}
+  </delete>
+
+  <select id="selectRecent" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cluster_heartbeat
+    <where>
+      <if test="nodeCode != null">node_code = #{nodeCode}</if>
+    </where>
+    <!-- create_time 精度为秒，同秒多条时补 id 兜底；(node_code, create_time) 反向扫描即可命中 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

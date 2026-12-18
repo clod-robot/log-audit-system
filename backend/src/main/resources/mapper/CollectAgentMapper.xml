@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.collector.mapper.CollectAgentMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.collector.entity.CollectAgent">
+    <id column="id" property="id"/>
+    <result column="agent_id" property="agentId"/>
+    <result column="agent_name" property="agentName"/>
+    <result column="host_ip" property="hostIp"/>
+    <result column="host_name" property="hostName"/>
+    <result column="os" property="os"/>
+    <result column="version" property="version"/>
+    <result column="token_hash" property="tokenHash"/>
+    <result column="status" property="status"/>
+    <result column="last_heartbeat" property="lastHeartbeat"/>
+    <result column="log_count" property="logCount"/>
+    <result column="config_json" property="configJson"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, agent_id, agent_name, host_ip, host_name, os, version, token_hash, status, last_heartbeat, log_count, config_json, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.collector.entity.CollectAgent">
+    INSERT INTO collect_agent
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="agentId != null">agent_id,</if>
+      <if test="agentName != null">agent_name,</if>
+      <if test="hostIp != null">host_ip,</if>
+      <if test="hostName != null">host_name,</if>
+      <if test="os != null">os,</if>
+      <if test="version != null">version,</if>
+      <if test="tokenHash != null">token_hash,</if>
+      <if test="status != null">status,</if>
+      <if test="lastHeartbeat != null">last_heartbeat,</if>
+      <if test="logCount != null">log_count,</if>
+      <if test="configJson != null">config_json,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="agentId != null">#{agentId},</if>
+      <if test="agentName != null">#{agentName},</if>
+      <if test="hostIp != null">#{hostIp},</if>
+      <if test="hostName != null">#{hostName},</if>
+      <if test="os != null">#{os},</if>
+      <if test="version != null">#{version},</if>
+      <if test="tokenHash != null">#{tokenHash},</if>
+      <if test="status != null">#{status},</if>
+      <if test="lastHeartbeat != null">#{lastHeartbeat},</if>
+      <if test="logCount != null">#{logCount},</if>
+      <if test="configJson != null">#{configJson},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.collector.entity.CollectAgent">
+    UPDATE collect_agent
+    <set>
+      <if test="agentId != null">agent_id = #{agentId},</if>
+      <if test="agentName != null">agent_name = #{agentName},</if>
+      <if test="hostIp != null">host_ip = #{hostIp},</if>
+      <if test="hostName != null">host_name = #{hostName},</if>
+      <if test="os != null">os = #{os},</if>
+      <if test="version != null">version = #{version},</if>
+      <if test="tokenHash != null">token_hash = #{tokenHash},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="lastHeartbeat != null">last_heartbeat = #{lastHeartbeat},</if>
+      <if test="logCount != null">log_count = #{logCount},</if>
+      <if test="configJson != null">config_json = #{configJson},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_agent WHERE id = #{id}
+    AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE collect_agent SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_agent
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectByAgentId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_agent
+    WHERE agent_id = #{agentId} AND deleted = 0
+    <!-- 等值命中 uk_agent_id，索引隐含主键升序，LIMIT 1 即停 -->
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <update id="incrementLogCount">
+    UPDATE collect_agent
+    SET log_count = log_count + #{delta}, update_time = NOW()
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <sql id="Search_Where">
+    <where>
+      deleted = 0
+      <if test="keyword != null and keyword != ''">
+        AND (agent_name LIKE CONCAT('%', #{keyword}, '%')
+          OR host_ip LIKE CONCAT('%', #{keyword}, '%')
+          OR host_name LIKE CONCAT('%', #{keyword}, '%')
+          OR agent_id LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="status != null">AND status = #{status}</if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_agent
+    <include refid="Search_Where"/>
+    <!-- 与 idx_deleted_heartbeat(deleted, last_heartbeat) 对齐，id 兜底稳定分页 -->
+    ORDER BY last_heartbeat DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM collect_agent
+    <include refid="Search_Where"/>
+  </select>
+
+</mapper>

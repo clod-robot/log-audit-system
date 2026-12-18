@@ -1,0 +1,35 @@
+package com.audit.mapper;
+
+import com.audit.entity.SecurityRule;
+import com.audit.mybatis.BaseMapper;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+@Mapper
+public interface SecurityRuleMapper extends BaseMapper<SecurityRule> {
+
+    /** 规则总数 */
+    long countAll();
+
+    int incrementHitCount(@Param("id") Long id);
+
+    /** 生效规则数 */
+    long countEnabled();
+
+    /** 内置规则数 */
+    long countBuiltin();
+
+    /** 全部生效规则（规则引擎装载用） */
+    List<SecurityRule> selectEnabled();
+
+    /** 组合条件分页查询 */
+    List<SecurityRule> searchPage(@Param("offset") long offset, @Param("limit") long limit,
+                                  @Param("category") String category, @Param("ruleType") String ruleType,
+                                  @Param("keyword") String keyword);
+
+    /** 组合条件总数 */
+    long countSearch(@Param("category") String category, @Param("ruleType") String ruleType,
+                     @Param("keyword") String keyword);
+}

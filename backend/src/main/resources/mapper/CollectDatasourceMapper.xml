@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.collector.mapper.CollectDatasourceMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.collector.entity.CollectDatasource">
+    <id column="id" property="id"/>
+    <result column="source_name" property="sourceName"/>
+    <result column="protocol" property="protocol"/>
+    <result column="asset_category" property="assetCategory"/>
+    <result column="vendor" property="vendor"/>
+    <result column="product" property="product"/>
+    <result column="model" property="model"/>
+    <result column="host" property="host"/>
+    <result column="port" property="port"/>
+    <result column="config_json" property="configJson"/>
+    <result column="access_token_hash" property="accessTokenHash"/>
+    <result column="cloud_account_id" property="cloudAccountId"/>
+    <result column="resource_id" property="resourceId"/>
+    <result column="enabled" property="enabled"/>
+    <result column="health_status" property="healthStatus"/>
+    <result column="last_error" property="lastError"/>
+    <result column="last_heartbeat" property="lastHeartbeat"/>
+    <result column="collected_count" property="collectedCount"/>
+    <result column="error_count" property="errorCount"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, source_name, protocol, asset_category, vendor, product, model, host, port, config_json, access_token_hash, cloud_account_id, resource_id, enabled, health_status, last_error, last_heartbeat, collected_count, error_count, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.collector.entity.CollectDatasource">
+    INSERT INTO collect_datasource
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="sourceName != null">source_name,</if>
+      <if test="protocol != null">protocol,</if>
+      <if test="assetCategory != null">asset_category,</if>
+      <if test="vendor != null">vendor,</if>
+      <if test="product != null">product,</if>
+      <if test="model != null">model,</if>
+      <if test="host != null">host,</if>
+      <if test="port != null">port,</if>
+      <if test="configJson != null">config_json,</if>
+      <if test="accessTokenHash != null">access_token_hash,</if>
+      <if test="cloudAccountId != null">cloud_account_id,</if>
+      <if test="resourceId != null">resource_id,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="healthStatus != null">health_status,</if>
+      <if test="lastError != null">last_error,</if>
+      <if test="lastHeartbeat != null">last_heartbeat,</if>
+      <if test="collectedCount != null">collected_count,</if>
+      <if test="errorCount != null">error_count,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="sourceName != null">#{sourceName},</if>
+      <if test="protocol != null">#{protocol},</if>
+      <if test="assetCategory != null">#{assetCategory},</if>
+      <if test="vendor != null">#{vendor},</if>
+      <if test="product != null">#{product},</if>
+      <if test="model != null">#{model},</if>
+      <if test="host != null">#{host},</if>
+      <if test="port != null">#{port},</if>
+      <if test="configJson != null">#{configJson},</if>
+      <if test="accessTokenHash != null">#{accessTokenHash},</if>
+      <if test="cloudAccountId != null">#{cloudAccountId},</if>
+      <if test="resourceId != null">#{resourceId},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="healthStatus != null">#{healthStatus},</if>
+      <if test="lastError != null">#{lastError},</if>
+      <if test="lastHeartbeat != null">#{lastHeartbeat},</if>
+      <if test="collectedCount != null">#{collectedCount},</if>
+      <if test="errorCount != null">#{errorCount},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.collector.entity.CollectDatasource">
+    UPDATE collect_datasource
+    <set>
+      <if test="sourceName != null">source_name = #{sourceName},</if>
+      <if test="protocol != null">protocol = #{protocol},</if>
+      <if test="assetCategory != null">asset_category = #{assetCategory},</if>
+      <if test="vendor != null">vendor = #{vendor},</if>
+      <if test="product != null">product = #{product},</if>
+      <if test="model != null">model = #{model},</if>
+      <if test="host != null">host = #{host},</if>
+      <if test="port != null">port = #{port},</if>
+      <if test="configJson != null">config_json = #{configJson},</if>
+      <if test="accessTokenHash != null">access_token_hash = #{accessTokenHash},</if>
+      <if test="cloudAccountId != null">cloud_account_id = #{cloudAccountId},</if>
+      <if test="resourceId != null">resource_id = #{resourceId},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="healthStatus != null">health_status = #{healthStatus},</if>
+      <if test="lastError != null">last_error = #{lastError},</if>
+      <if test="lastHeartbeat != null">last_heartbeat = #{lastHeartbeat},</if>
+      <if test="collectedCount != null">collected_count = #{collectedCount},</if>
+      <if test="errorCount != null">error_count = #{errorCount},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource WHERE id = #{id}
+    AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    UPDATE collect_datasource SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectFirstEnabledByProtocol" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE protocol = #{protocol} AND enabled = 1 AND deleted = 0
+    <!-- protocol 等值命中 idx_protocol，二级索引隐含主键升序，LIMIT 1 命中即停 -->
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <select id="selectByAccountAndResourceId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE cloud_account_id = #{cloudAccountId} AND resource_id = #{resourceId} AND deleted = 0
+    <!-- 等值命中 idx_cloud_resource，id 升序取首条 -->
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <select id="selectByProtocolAndHost" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE protocol = #{protocol} AND host = #{host} AND deleted = 0
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE enabled = 1 AND deleted = 0
+    ORDER BY id ASC
+  </select>
+
+  <select id="selectHttpEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    WHERE protocol = 'HTTP' AND enabled = 1 AND access_token_hash IS NOT NULL AND deleted = 0
+    ORDER BY id ASC
+  </select>
+
+  <sql id="Search_Where">
+    <where>
+      deleted = 0
+      <if test="keyword != null and keyword != ''">
+        AND (source_name LIKE CONCAT('%', #{keyword}, '%')
+          OR host LIKE CONCAT('%', #{keyword}, '%')
+          OR vendor LIKE CONCAT('%', #{keyword}, '%')
+          OR product LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="protocol != null and protocol != ''">AND protocol = #{protocol}</if>
+      <if test="enabled != null">AND enabled = #{enabled}</if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM collect_datasource
+    <include refid="Search_Where"/>
+    <!-- 与 idx_deleted_create(deleted, create_time) 对齐，id 兜底稳定分页 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM collect_datasource
+    <include refid="Search_Where"/>
+  </select>
+
+  <update id="markError">
+    UPDATE collect_datasource
+    SET health_status = 0,
+        last_error = #{error},
+        error_count = error_count + 1,
+        update_time = NOW()
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <update id="accumulateCollected">
+    UPDATE collect_datasource
+    SET health_status = 1,
+        last_heartbeat = #{lastHeartbeat},
+        collected_count = collected_count + #{delta},
+        update_time = NOW()
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+</mapper>

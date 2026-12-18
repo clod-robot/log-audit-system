@@ -1,0 +1,264 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+spring:
+  application:
+    name: log-audit-system
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+    default-property-inclusion: non_null
+
+  # ---------------- Kafka ----------------
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    # 生产可切 SASL_SSL/TLS：KAFKA_SECURITY_PROTOCOL=SASL_SSL，并配置 SASL/truststore 环境变量。
+    # 默认 PLAINTEXT 保持本地开箱可用；安全协议非 PLAINTEXT 时下列 SSL 参数才会生效。
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+      ssl.truststore.location: ${KAFKA_SSL_TRUSTSTORE_LOCATION:}
+      ssl.truststore.password: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:}
+      ssl.keystore.location: ${KAFKA_SSL_KEYSTORE_LOCATION:}
+      ssl.keystore.password: ${KAFKA_SSL_KEYSTORE_PASSWORD:}
+      ssl.key.password: ${KAFKA_SSL_KEY_PASSWORD:}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                         # 审计日志可靠性优先，等待所有 ISR 确认
+      retries: 3
+      properties:
+        linger.ms: 20
+        batch.size: 16384
+        enable.idempotence: true
+        # 修复 P0-1：Kafka 元数据不可用时 send 默认最多阻塞 60s，会拖死调用线程。
+        # 这里把阻塞上界压到 200ms，并收紧请求/投递超时，保证采集链路快速失败而不是卡死。
+        max.block.ms: 200
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+    consumer:
+      group-id: audit-backend-group
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        # 安全修复：禁止任意包反序列化（原为 "*"，存在 gadget chain RCE 风险）
+        spring.json.trusted.packages: com.audit.entity,com.audit.netty,java.util
+        spring.json.use.type.headers: false
+        # 关闭类型头后必须给出默认反序列化类型，否则 Map 消费会因缺少类型信息报错
+        spring.json.value.default.type: java.util.LinkedHashMap
+        spring.json.key.default.type: java.lang.String
+      auto-offset-reset: earliest        # 审计日志不漏消费
+      # 批量消费：单次 poll 最多 500 条，配合 LogConsumer 的批量插入降低 MySQL 往返
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:500}
+    listener:
+      type: batch                        # 容器按批交付（LogConsumer 接收 List）
+      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:2}
+      ack-mode: batch
+
+  # ---------------- Redis ----------------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      timeout: 3000ms
+
+  # ---------------- Datasource ----------------
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 安全修复：口令无明文默认值；生产通过 SSL 连接（dev 可用 MYSQL_SSL=false 关闭）
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/log_audit?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=${MYSQL_SSL:true}&allowPublicKeyRetrieval=false
+    username: ${MYSQL_USER:audit}
+    password: ${MYSQL_PASSWORD:}
+
+# ---------------- MyBatis-Plus ----------------
+# ---------------- MyBatis（原生，无 MyBatis-Plus） ----------------
+mybatis:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.audit.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    # SQL 日志默认关闭（会泄露查询参数），排查问题时可临时开启
+    # log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+# ---------------- Elasticsearch ----------------
+elasticsearch:
+  hosts: ${ES_HOSTS:localhost:9200}
+  index-prefix: audit-log
+  username: ${ES_USERNAME:}
+  password: ${ES_PASSWORD:}
+
+# ---------------- Netty Syslog 接收器 ----------------
+netty:
+  syslog:
+    enabled: ${SYSLOG_ENABLED:true}
+    bind-address: ${SYSLOG_BIND:0.0.0.0}   # 生产建议绑定内网 IP
+    udp-port: 5140
+    tcp-port: 5141
+    boss-threads: 1
+    worker-threads: 4
+    max-frame-length: 65535
+    # 可信源网段白名单（CIDR，逗号分隔；为空表示不限制，生产必须配置）
+    allowed-sources: ${SYSLOG_ALLOWED_SOURCES:}
+    # ---------------- Syslog over TLS (RFC 5425) ----------------
+    tls-enabled: ${SYSLOG_TLS_ENABLED:true}
+    tls-port: ${SYSLOG_TLS_PORT:601}
+    tls:
+      keystore: ${SYSLOG_TLS_KEYSTORE:${AUDIT_HOME:/opt/log-audit}/backend/syslog-tls.p12}
+      password: ${SYSLOG_TLS_PASSWORD:AuditTls@2026}
+      alias: ${SYSLOG_TLS_ALIAS:syslogtls}
+
+# ---------------- 审计系统业务配置 ----------------
+audit:
+  retention-days: 180
+  index-rollover: day
+  alert-dedup-window: 300
+  rule-engine-enabled: true
+  # 进程角色：web=主进程（Web/入库/告警/SSE），collector=独立采集进程（收包/解码/投递Kafka）
+  # 两个进程跑同一份 jar，用 AUDIT_ROLE 环境变量区分；默认 web 保持原行为
+  role: ${AUDIT_ROLE:web}
+  # 云账号 AK/SK 加密主密钥（AES-256-GCM 派生，缺省回退 JWT 密钥）
+  secret-key: ${AUDIT_SECRET_KEY:}
+  # Agent 注册接入口令：为空时注册接口不限来源，生产必须配置
+  agent:
+    enroll-token: ${AUDIT_AGENT_ENROLL_TOKEN:}
+  # 前端允许的 Origin 白名单，生产必须配置为真实域名
+  cors.allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+  # 可信反向代理（精确 IP 或 CIDR）：只有来自这些地址的请求才采信 X-Forwarded-For，
+  # 否则攻击者可伪造该头绕过登录失败锁定
+  security.trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1,::1}
+  # 空闲会话超时：30 分钟无任何请求即失效（前端同步无操作自动登出）
+  security.idle-timeout-ms: ${AUDIT_IDLE_TIMEOUT_MS:1800000}
+  # API 文档是否匿名可见：生产默认 false
+  api-docs-public: ${API_DOCS_PUBLIC:false}
+  # 数据范围：未归属（node_code 为空）的日志/告警是否对 NODE 用户可见。
+  # 默认 false（安全优先）：采集链路当前尚未写入归属字段，开启后这些用户可见范围为空；
+  # 如确需兼容旧行为可显式设为 true。
+  datascope:
+    show-unassigned: ${AUDIT_DATASCOPE_SHOW_UNASSIGNED:false}
+
+  # ============ 存储分层配置 ============
+  storage:
+    tiering-enabled: true
+    compression: dictionary
+    bucket: audit-archive
+    tiers:
+      hot:
+        medium: ssd
+        retention-days: 1
+        ilm-phase: hot
+        replicas: 1
+        cost-factor: 1.0
+      warm:
+        medium: hdd                    # 修正：温层原本误标 ssd，与物理分层方案一致
+        retention-days: 30
+        ilm-phase: warm
+        replicas: 1
+        cost-factor: 0.5
+      frozen:
+        medium: object
+        retention-days: 60
+        ilm-phase: cold
+        replicas: 0
+        cost-factor: 0.0625
+      archive:
+        medium: object
+        retention-days: 3650
+        read-only: true
+        decompress-on-demand: true
+        ilm-phase: delete
+        replicas: 0
+        cost-factor: 0.02
+    stream-policies:
+      - stream: core-business
+        retention-days: 90
+      - stream: debug
+        retention-days: 7
+        skip-tiers: [frozen, archive]
+      - stream: security
+        retention-days: 365
+      - stream: network-device
+        retention-days: 180
+
+  # ============ 全生命周期存储（压缩归档 / 留存 / 备份 / 扩容） ============
+  lifecycle:
+    archive-enabled: ${AUDIT_ARCHIVE_ENABLED:true}
+    archive-dir: ${AUDIT_ARCHIVE_DIR:./data/archive}
+    # 多存储卷（磁盘挂载点，逗号分隔）；写入时自动选择剩余空间最大的卷
+    volumes: ${AUDIT_STORAGE_VOLUMES:}
+    # 留存天数：低于 180 会被强制抬升至 180（《网络安全法》日志留存不少于 6 个月）
+    retention-days: ${AUDIT_LIFECYCLE_RETENTION_DAYS:180}
+    gzip-level: ${AUDIT_GZIP_LEVEL:6}
+    batch-size: ${AUDIT_ARCHIVE_BATCH_SIZE:5000}
+    parallel-chunks: ${AUDIT_ARCHIVE_PARALLEL:4}
+    max-archive-days-per-run: 7
+    archive-cron: "${AUDIT_ARCHIVE_CRON:0 30 2 * * ?}"
+    backup:
+      enabled: ${AUDIT_BACKUP_ENABLED:false}
+      # ftp / nfs / local
+      type: ${AUDIT_BACKUP_TYPE:local}
+      host: ${AUDIT_BACKUP_FTP_HOST:}
+      port: ${AUDIT_BACKUP_FTP_PORT:21}
+      username: ${AUDIT_BACKUP_FTP_USER:}
+      password: ${AUDIT_BACKUP_FTP_PASSWORD:}
+      remote-dir: ${AUDIT_BACKUP_FTP_DIR:/audit-backup}
+      # NFS 已挂载目录（Linux: mount -t nfs ...）
+      nfs-path: ${AUDIT_BACKUP_NFS_PATH:}
+      local-dir: ${AUDIT_BACKUP_LOCAL_DIR:./data/backup}
+      timeout-ms: 30000
+      verify-checksum: true
+    capacity:
+      warn-percent: 80
+      critical-percent: 90
+      auto-expand: true
+
+  # 安全修复：JWT 密钥无默认值，必须从环境变量注入（>=32 字节）
+  jwt:
+    secret: ${AUDIT_JWT_SECRET:}
+    expiration-ms: 86400000
+
+  # 服务端 PDF 报表字体：优先使用该路径，缺省自动探测系统中文字体
+  report:
+    pdf-font: ${AUDIT_PDF_FONT:}
+
+# ---------------- Knife4j ----------------
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+  enabled: ${API_DOCS_ENABLED:true}     # 生产设 false 彻底关闭
+
+# ---------------- 日志 ----------------
+logging:
+  level:
+    com.audit: info                     # 默认 info，避免 debug 泄露内部细节
+    org.springframework.kafka: warn
+    io.netty: warn
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/log_audit?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=true&allowPublicKeyRetrieval=false
+audit:
+  # 生产禁止默认放开 localhost 跨域，必须通过 CORS_ORIGINS 显式配置真实域名
+  cors.allowed-origins: ${CORS_ORIGINS:}
+  # 生产必须显式声明可信代理，否则一律使用 TCP 对端地址
+  security.trusted-proxies: ${TRUSTED_PROXIES:}
+springdoc:
+  enabled: false                        # 生产环境关闭 API 文档
+logging:
+  level:
+    com.audit: info
+    root: warn

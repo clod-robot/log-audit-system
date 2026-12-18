@@ -1,0 +1,232 @@
+:root {
+  --el-color-primary: #1a56db;
+  --page-bg: #f0f2f5;
+  --card-bg: #ffffff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: var(--page-bg);
+  color: #303133;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ============ 响应式断点体系 ============
+ * xs < 768px   手机
+ * sm 768~991   平板竖屏
+ * md 992~1199  平板横屏 / 小桌面
+ * lg 1200~1919 桌面
+ * xl >= 1920   大屏
+ * 组件内用 Element Plus 的 :xs/:sm/:md/:lg/:xl 响应式栅格属性
+ */
+:root {
+  --bp-sm: 768px;
+  --bp-md: 992px;
+  --bp-lg: 1200px;
+  --bp-xl: 1920px;
+}
+
+.page-container {
+  padding: 20px;
+  width: 100%;
+  min-width: 0;
+}
+/* 表格/栅格在窄屏禁止撑破布局 */
+.el-row, .el-col { min-width: 0; }
+.table-card, .search-bar, .card { min-width: 0; }
+
+.card {
+  background: var(--card-bg);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.stat-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.stat-icon {
+  width: 56px; height: 56px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+  color: #fff;
+  flex-shrink: 0;
+}
+.stat-info { min-width: 0; }
+.stat-info .stat-value {
+  font-size: 28px; font-weight: 700; line-height: 1.2;
+}
+.stat-info .stat-label {
+  font-size: 13px; color: #909399; margin-top: 4px;
+}
+
+.search-bar {
+  background: #fff;
+  padding: 18px 20px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+.table-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px 20px;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 12px 16px;
+  border-bottom: 1px solid #ebeef5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-level-5 { color: #d93026; background: #fef0f0; border-color: #fbc4c4; }
+.tag-level-4 { color: #ff7d00; background: #fdf6ec; border-color: #f5dab1; }
+.tag-level-3 { color: #b8860b; background: #fdf6ec; border-color: #f5dab1; }
+.tag-level-2 { color: #1a56db; background: #ecf5ff; border-color: #b3d1ff; }
+.tag-level-1 { color: #606266; background: #f4f4f5; border-color: #d3d4d6; }
+
+/* 大屏深色主题覆盖 */
+.dash-screen {
+  background: #0a1633;
+  min-height: 100vh;
+  color: #c8d6f5;
+}
+.dash-panel {
+  background: rgba(16, 36, 74, 0.7);
+  border: 1px solid rgba(64, 158, 255, 0.25);
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+.dash-panel-title {
+  font-size: 14px;
+  color: #7ab0ff;
+  font-weight: 600;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(64,158,255,0.2);
+  margin-bottom: 8px;
+}
+
+/* ============ 中等屏：收紧留白，表格可横向滚动 ============ */
+@media (max-width: 1199px) {
+  .page-container { padding: 16px; }
+  .table-card { overflow-x: auto; }
+}
+
+@media (max-width: 991px) {
+  .page-container { padding: 14px; }
+  .search-bar { padding: 14px 16px; }
+  .table-card { padding: 12px 14px; }
+  .stat-card { padding: 14px; gap: 12px; }
+  .stat-icon { width: 48px; height: 48px; font-size: 22px; }
+  .stat-info .stat-value { font-size: 24px; }
+  .card { border-radius: 6px; }
+  .dash-panel { padding: 10px 12px; }
+}
+
+/* ============ 手机屏 ============ */
+@media (max-width: 767px) {
+  .page-container { padding: 10px; }
+  .search-bar { padding: 12px; margin-bottom: 10px; }
+  .table-card { padding: 8px; }
+  .stat-card { padding: 12px; gap: 10px; }
+  .stat-icon { width: 42px; height: 42px; font-size: 20px; border-radius: 10px; }
+  .stat-info .stat-value { font-size: 20px; }
+  .stat-info .stat-label { font-size: 11px; }
+  .section-title { padding: 10px 12px; font-size: 14px; }
+  .card, .dash-panel { border-radius: 6px; }
+
+  /* 内联检索表单：表单项独占一行，控件全宽 */
+  .search-bar .el-form-item,
+  .search-form .el-form-item {
+    display: flex;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: 10px;
+  }
+  .search-bar .el-form-item__label { flex: 0 0 76px; }
+  .search-bar .el-form-item__content { flex: 1; min-width: 0; }
+  .search-bar .el-input,
+  .search-bar .el-select,
+  .search-bar .el-date-editor,
+  .search-form .el-input,
+  .search-form .el-select,
+  .search-form .el-date-editor {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
+  /* 弹窗 / 抽屉：全宽展示 */
+  .el-dialog {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 12px auto !important;
+  }
+  .el-dialog__header { padding: 16px 16px 8px; }
+  .el-dialog__body { padding: 16px; }
+  .el-dialog__footer { padding: 10px 16px 16px; }
+  .el-drawer { width: 100% !important; }
+  .el-drawer__body { padding: 12px; }
+
+  /* 分页居中并允许换行 */
+  .pagination { justify-content: center !important; }
+  .el-pagination { flex-wrap: wrap; justify-content: center; row-gap: 6px; }
+  .el-pagination__jump { margin-left: 0 !important; }
+
+  /* 详情描述表窄屏不挤成竖排过窄 */
+  .el-descriptions__label { min-width: 76px; }
+}
+
+/* ============ 响应式工具类 ============ */
+@media (max-width: 767px) { .hide-xs { display: none !important; } }
+@media (max-width: 991px) { .hide-sm { display: none !important; } }
+@media (min-width: 992px) { .only-xs { display: none !important; } }
+
+/* ============ 优雅滚动条（全局统一：细 / 圆角 / 半透明 / hover 加深） ============
+ * Firefox 走 scrollbar-width/scrollbar-color；
+ * Chromium/WebKit 走 ::-webkit-scrollbar 系列，thumb 用 content-box 内缩留出轨道呼吸感。
+ */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 138, 168, 0.4) transparent;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 138, 168, 0.4);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(120, 138, 168, 0.65); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* 主内容区：横向溢出一律裁剪（大屏栅格 gutter 负边距不应产生横向滚动） */
+.layout-main { overflow-x: hidden !important; }
+
+/* 大屏深色页面：视口高度对齐 header 下方，深底上的滚动条用蓝灰半透明 */
+.dash-screen {
+  min-height: calc(100vh - 60px);
+  overflow-x: clip;
+}
+.dash-screen ::-webkit-scrollbar-thumb { background-color: rgba(122, 176, 255, 0.35); }
+.dash-screen ::-webkit-scrollbar-thumb:hover { background-color: rgba(122, 176, 255, 0.6); }

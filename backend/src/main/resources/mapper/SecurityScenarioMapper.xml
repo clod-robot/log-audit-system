@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SecurityScenarioMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SecurityScenario">
+    <id column="id" property="id"/>
+    <result column="scenario_code" property="scenarioCode"/>
+    <result column="scenario_name" property="scenarioName"/>
+    <result column="category" property="category"/>
+    <result column="description" property="description"/>
+    <result column="attack_chain" property="attackChain"/>
+    <result column="rule_codes" property="ruleCodes"/>
+    <result column="enabled" property="enabled"/>
+    <result column="builtin" property="builtin"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, scenario_code, scenario_name, category, description, attack_chain, rule_codes, enabled, builtin, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SecurityScenario">
+    INSERT INTO security_scenario
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="scenarioCode != null">scenario_code,</if>
+      <if test="scenarioName != null">scenario_name,</if>
+      <if test="category != null">category,</if>
+      <if test="description != null">description,</if>
+      <if test="attackChain != null">attack_chain,</if>
+      <if test="ruleCodes != null">rule_codes,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="builtin != null">builtin,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="scenarioCode != null">#{scenarioCode},</if>
+      <if test="scenarioName != null">#{scenarioName},</if>
+      <if test="category != null">#{category},</if>
+      <if test="description != null">#{description},</if>
+      <if test="attackChain != null">#{attackChain},</if>
+      <if test="ruleCodes != null">#{ruleCodes},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="builtin != null">#{builtin},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SecurityScenario">
+    UPDATE security_scenario
+    <set>
+      <if test="scenarioCode != null">scenario_code = #{scenarioCode},</if>
+      <if test="scenarioName != null">scenario_name = #{scenarioName},</if>
+      <if test="category != null">category = #{category},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="attackChain != null">attack_chain = #{attackChain},</if>
+      <if test="ruleCodes != null">rule_codes = #{ruleCodes},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="builtin != null">builtin = #{builtin},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_scenario WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE security_scenario SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_scenario
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectByScenarioCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_scenario
+    WHERE scenario_code = #{scenarioCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_scenario WHERE deleted = 0
+  </select>
+
+  <select id="countBuiltin" resultType="long">
+    SELECT COUNT(*) FROM security_scenario WHERE deleted = 0 AND builtin = 1
+  </select>
+
+  <select id="selectPageScenarios" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_scenario
+    <where>
+      deleted = 0
+      <if test="category != null">AND category = #{category}</if>
+      <if test="keyword != null">AND (scenario_name LIKE CONCAT('%', #{keyword}, '%') OR scenario_code LIKE CONCAT('%', #{keyword}, '%') OR description LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+    <!-- scenario_code 可为 NULL 导致排序并列，补 id 兜底；正序与 uk_scenario_code 索引同向，无需 filesort -->
+    ORDER BY scenario_code ASC, id ASC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countScenarios" resultType="long">
+    SELECT COUNT(*) FROM security_scenario
+    <where>
+      deleted = 0
+      <if test="category != null">AND category = #{category}</if>
+      <if test="keyword != null">AND (scenario_name LIKE CONCAT('%', #{keyword}, '%') OR scenario_code LIKE CONCAT('%', #{keyword}, '%') OR description LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+  </select>
+
+  <!-- 映射规则（security_rule 表）辅助查询，供场景启停联动与 CIS 规则加载 -->
+  <select id="selectMappedRuleByCode" resultMap="com.audit.mapper.SecurityRuleMapper.BaseResultMap">
+    SELECT <include refid="com.audit.mapper.SecurityRuleMapper.Base_Column_List"/> FROM security_rule
+    WHERE rule_code = #{ruleCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="countRulesByCodePrefix" resultType="long">
+    SELECT COUNT(*) FROM security_rule
+    WHERE deleted = 0 AND rule_code LIKE CONCAT(#{prefix}, '%')
+  </select>
+
+  <update id="deleteRulesByCodePrefix">
+    UPDATE security_rule SET deleted = 1 WHERE deleted = 0 AND rule_code LIKE CONCAT(#{prefix}, '%')
+  </update>
+
+  <select id="selectCisRules" resultMap="com.audit.mapper.SecurityRuleMapper.BaseResultMap">
+    SELECT <include refid="com.audit.mapper.SecurityRuleMapper.Base_Column_List"/> FROM security_rule
+    <where>
+      deleted = 0
+      AND rule_code LIKE CONCAT('CIS-', '%')
+      <if test="enabled != null">AND enabled = #{enabled}</if>
+      <if test="keyword != null">AND (rule_name LIKE CONCAT('%', #{keyword}, '%') OR rule_code LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+    ORDER BY rule_code ASC, id ASC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countCisRules" resultType="long">
+    SELECT COUNT(*) FROM security_rule
+    <where>
+      deleted = 0
+      AND rule_code LIKE CONCAT('CIS-', '%')
+      <if test="enabled != null">AND enabled = #{enabled}</if>
+      <if test="keyword != null">AND (rule_name LIKE CONCAT('%', #{keyword}, '%') OR rule_code LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+  </select>
+
+</mapper>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AssetLifecycleLogMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.AssetLifecycleLog">
+    <id column="id" property="id"/>
+    <result column="asset_id" property="assetId"/>
+    <result column="asset_name" property="assetName"/>
+    <result column="action" property="action"/>
+    <result column="from_status" property="fromStatus"/>
+    <result column="to_status" property="toStatus"/>
+    <result column="operator" property="operator"/>
+    <result column="detail" property="detail"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, asset_id, asset_name, action, from_status, to_status, operator, detail, create_time
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.AssetLifecycleLog">
+    INSERT INTO asset_lifecycle_log
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="assetId != null">asset_id,</if>
+      <if test="assetName != null">asset_name,</if>
+      <if test="action != null">action,</if>
+      <if test="fromStatus != null">from_status,</if>
+      <if test="toStatus != null">to_status,</if>
+      <if test="operator != null">operator,</if>
+      <if test="detail != null">detail,</if>
+      <if test="createTime != null">create_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="assetId != null">#{assetId},</if>
+      <if test="assetName != null">#{assetName},</if>
+      <if test="action != null">#{action},</if>
+      <if test="fromStatus != null">#{fromStatus},</if>
+      <if test="toStatus != null">#{toStatus},</if>
+      <if test="operator != null">#{operator},</if>
+      <if test="detail != null">#{detail},</if>
+      <if test="createTime != null">#{createTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.AssetLifecycleLog">
+    UPDATE asset_lifecycle_log
+    <set>
+      <if test="assetId != null">asset_id = #{assetId},</if>
+      <if test="assetName != null">asset_name = #{assetName},</if>
+      <if test="action != null">action = #{action},</if>
+      <if test="fromStatus != null">from_status = #{fromStatus},</if>
+      <if test="toStatus != null">to_status = #{toStatus},</if>
+      <if test="operator != null">operator = #{operator},</if>
+      <if test="detail != null">detail = #{detail},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset_lifecycle_log WHERE id = #{id}
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM asset_lifecycle_log WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset_lifecycle_log
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis，表无 deleted 列） ===== -->
+  <select id="selectRecentByAction" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset_lifecycle_log
+    WHERE action = #{action}
+    <!-- idx_action_create_time(action, create_time)：倒序扫描取 TopN，id 兜底同秒顺序 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectRecentByAssetId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM asset_lifecycle_log
+    WHERE asset_id = #{assetId}
+    <!-- idx_asset_create_time(asset_id, create_time)：id 兜底保证同秒顺序稳定 -->
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

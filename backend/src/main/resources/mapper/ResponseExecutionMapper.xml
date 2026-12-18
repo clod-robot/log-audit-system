@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ResponseExecutionMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ResponseExecution">
+    <id column="id" property="id"/>
+    <result column="alert_id" property="alertId"/>
+    <result column="action_id" property="actionId"/>
+    <result column="action_name" property="actionName"/>
+    <result column="trigger_type" property="triggerType"/>
+    <result column="request_body" property="requestBody"/>
+    <result column="response_body" property="responseBody"/>
+    <result column="status" property="status"/>
+    <result column="http_code" property="httpCode"/>
+    <result column="duration_ms" property="durationMs"/>
+    <result column="error_msg" property="errorMsg"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, alert_id, action_id, action_name, trigger_type, request_body, response_body, status, http_code, duration_ms, error_msg, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ResponseExecution">
+    INSERT INTO response_execution
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="alertId != null">alert_id,</if>
+      <if test="actionId != null">action_id,</if>
+      <if test="actionName != null">action_name,</if>
+      <if test="triggerType != null">trigger_type,</if>
+      <if test="requestBody != null">request_body,</if>
+      <if test="responseBody != null">response_body,</if>
+      <if test="status != null">status,</if>
+      <if test="httpCode != null">http_code,</if>
+      <if test="durationMs != null">duration_ms,</if>
+      <if test="errorMsg != null">error_msg,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="alertId != null">#{alertId},</if>
+      <if test="actionId != null">#{actionId},</if>
+      <if test="actionName != null">#{actionName},</if>
+      <if test="triggerType != null">#{triggerType},</if>
+      <if test="requestBody != null">#{requestBody},</if>
+      <if test="responseBody != null">#{responseBody},</if>
+      <if test="status != null">#{status},</if>
+      <if test="httpCode != null">#{httpCode},</if>
+      <if test="durationMs != null">#{durationMs},</if>
+      <if test="errorMsg != null">#{errorMsg},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ResponseExecution">
+    UPDATE response_execution
+    <set>
+      <if test="alertId != null">alert_id = #{alertId},</if>
+      <if test="actionId != null">action_id = #{actionId},</if>
+      <if test="actionName != null">action_name = #{actionName},</if>
+      <if test="triggerType != null">trigger_type = #{triggerType},</if>
+      <if test="requestBody != null">request_body = #{requestBody},</if>
+      <if test="responseBody != null">response_body = #{responseBody},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="httpCode != null">http_code = #{httpCode},</if>
+      <if test="durationMs != null">duration_ms = #{durationMs},</if>
+      <if test="errorMsg != null">error_msg = #{errorMsg},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_execution WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE response_execution SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_execution
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectPageExecutions" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM response_execution
+    <where>
+      deleted = 0
+      <if test="status != null">AND status = #{status}</if>
+      <if test="triggerType != null">AND trigger_type = #{triggerType}</if>
+    </where>
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countExecutions" resultType="long">
+    SELECT COUNT(*) FROM response_execution
+    <where>
+      deleted = 0
+      <if test="status != null">AND status = #{status}</if>
+      <if test="triggerType != null">AND trigger_type = #{triggerType}</if>
+    </where>
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM response_execution WHERE deleted = 0
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(*) FROM response_execution WHERE deleted = 0 AND status = #{status}
+  </select>
+
+</mapper>

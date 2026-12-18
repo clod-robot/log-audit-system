@@ -1,0 +1,214 @@
+version: "3.8"
+
+# 日志审计系统基础设施编排
+# 数据流: Filebeat/Agent/Netty -> Kafka -> Logstash -> Elasticsearch/Kibana + MySQL
+#
+# 安全加固说明（本次修复）：
+#   1) 所有口令从 .env 注入，源码与 compose 中无明文弱口令
+#   2) 管理端口默认绑定 127.0.0.1，仅本机可达；生产通过跳板/内网访问
+#   3) ES/Kibana 可按需启用 xpack.security（ES_SECURITY_ENABLED=true）
+#   4) Filebeat 降权为非 root，并只挂载必要日志子目录
+#   5) MinIO 固定版本、健康检查不在命令行明文传密码
+#   6) Kafka 生产环境可切换 SASL_SSL（见 docs/安全审计报告.md）
+services:
+  # ---------------- MySQL 8.0 ----------------
+  mysql:
+    image: mysql:8.0
+    container_name: audit-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: log_audit
+      MYSQL_USER: audit
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中设置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3306:3306"   # 收敛到本机，避免全网暴露
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+08:00
+    healthcheck:
+      # 安全修复：用环境变量传密码而非命令行参数，避免 docker inspect / ps 泄露
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------- Elasticsearch 8.x (单节点) ----------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+    container_name: audit-es
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=${ES_SECURITY_ENABLED:-false}
+      # 生产 TLS：置 ES_SECURITY_ENABLED=true + ES_HTTP_SSL_ENABLED=true，并挂载证书（见 docs/部署文档.md）
+      - xpack.security.http.ssl.enabled=${ES_HTTP_SSL_ENABLED:-false}
+      - xpack.security.transport.ssl.enabled=${ES_TRANSPORT_SSL_ENABLED:-false}
+      - ELASTIC_PASSWORD=${ES_ELASTIC_PASSWORD:?请在 .env 中设置 ES_ELASTIC_PASSWORD}
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:9200:9200"    # 收敛到本机；Kibana/Logstash 走容器网络，无需暴露
+      # 安全修复：移除 9300 端口映射（单节点无需 transport 对外）
+    volumes:
+      - ./es/data:/usr/share/elasticsearch/data
+      - ./es/certs:/usr/share/elasticsearch/config/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sk ${ES_SCHEME:-http}://localhost:9200/_cluster/health | grep -q status"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # ---------------- Kibana ----------------
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.12.2
+    container_name: audit-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: ${ES_KIBANA_URL:-http://elasticsearch:9200}
+      ELASTICSEARCH_USERNAME: ${ES_KIBANA_USER:-kibana_system}
+      ELASTICSEARCH_PASSWORD: ${ES_ELASTIC_PASSWORD}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./es/certs:/usr/share/kibana/config/certs:ro
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      - elasticsearch
+
+  # ---------------- Kafka (KRaft 模式, 无需 Zookeeper) ----------------
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: audit-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # 默认 PLAINTEXT 便于本地开箱；生产在 .env 覆盖以下变量启用 SASL_SSL（见 docs/部署文档.md）
+      KAFKA_LISTENERS: ${KAFKA_LISTENERS:-PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093}
+      KAFKA_ADVERTISED_LISTENERS: ${KAFKA_ADVERTISED_LISTENERS:-PLAINTEXT://kafka:9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: ${KAFKA_LISTENER_SECURITY_PROTOCOL_MAP:-CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT}
+      KAFKA_INTER_BROKER_LISTENER_NAME: ${KAFKA_INTER_BROKER_LISTENER_NAME:-PLAINTEXT}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      # ---- TLS / SASL（仅安全协议启用时生效）----
+      KAFKA_SSL_KEYSTORE_LOCATION: ${KAFKA_SSL_KEYSTORE_LOCATION:-}
+      KAFKA_SSL_KEYSTORE_PASSWORD: ${KAFKA_SSL_KEYSTORE_PASSWORD:-}
+      KAFKA_SSL_KEY_PASSWORD: ${KAFKA_SSL_KEY_PASSWORD:-}
+      KAFKA_SSL_TRUSTSTORE_LOCATION: ${KAFKA_SSL_TRUSTSTORE_LOCATION:-}
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:-}
+      KAFKA_SASL_ENABLED_MECHANISMS: ${KAFKA_SASL_ENABLED_MECHANISMS:-PLAIN,SCRAM-SHA-512}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9092:9092"    # 收敛到本机
+    volumes:
+      - ./kafka/data:/var/lib/kafka/data
+      - ./kafka/certs:/etc/kafka/certs:ro
+
+  # ---------------- Logstash ----------------
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.12.2
+    container_name: audit-logstash
+    restart: unless-stopped
+    environment:
+      LS_JAVA_OPTS: -Xms512m -Xmx512m
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      # Kafka / ES 连接参数（默认 PLAINTEXT + 无认证；生产按 .env 覆盖启用 TLS）
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SERVERS:-kafka:9092}
+      KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-PLAIN}
+      KAFKA_SASL_JAAS_CONFIG: ${KAFKA_SASL_JAAS_CONFIG:-}
+      KAFKA_SSL_TRUSTSTORE_LOCATION: ${KAFKA_SSL_TRUSTSTORE_LOCATION:-}
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:-}
+      ES_URL: ${ES_URL:-http://elasticsearch:9200}
+      ES_USERNAME: ${ES_USERNAME:-}
+      ES_PASSWORD: ${ES_PASSWORD:-}
+      ES_SSL_ENABLED: ${ES_SSL_ENABLED:-false}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:5044:5044"
+      - "127.0.0.1:9600:9600"
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline
+      - ./kafka/certs:/usr/share/logstash/certs:ro
+      - ./es/certs:/usr/share/logstash/es-certs:ro
+    depends_on:
+      - kafka
+      - elasticsearch
+      - mysql
+
+  # ---------------- ClickHouse 列式存储（压缩率10-20x + 向量化查询） ----------------
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.1
+    container_name: audit-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: log_audit
+      CLICKHOUSE_USER: audit
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?请在 .env 中设置 CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:8123:8123"
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - ./clickhouse/data:/var/lib/clickhouse
+      - ./clickhouse/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+
+  # ---------------- MinIO 对象存储（冻结层/归档层，S3 兼容） ----------------
+  minio:
+    image: minio/minio:RELEASE.2024-01-16T16-07-38Z   # 安全修复：固定版本，不用 latest
+    container_name: audit-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请在 .env 中设置 MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env 中设置 MINIO_ROOT_PASSWORD}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:9002:9000"   # 容器内部9000，宿主机9002（避免与ClickHouse冲突）
+    command: server /data --console-address ":9001"
+    volumes:
+      - ./minio/data:/data
+
+  # ---------------- Filebeat (采集服务器日志示例) ----------------
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.12.2
+    container_name: audit-filebeat
+    restart: unless-stopped
+    # 安全修复：降权为非 root，去掉 -strict.perms=false
+    user: "1000:1000"
+    command: filebeat -e
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_SERVERS:-kafka:9092}
+      KAFKA_SECURITY_PROTOCOL: ${KAFKA_SECURITY_PROTOCOL:-PLAINTEXT}
+      KAFKA_SASL_MECHANISM: ${KAFKA_SASL_MECHANISM:-PLAIN}
+      KAFKA_SASL_USERNAME: ${KAFKA_SASL_USERNAME:-}
+      KAFKA_SASL_PASSWORD: ${KAFKA_SASL_PASSWORD:-}
+      KAFKA_SSL_TRUSTSTORE_LOCATION: ${KAFKA_SSL_TRUSTSTORE_LOCATION:-}
+      KAFKA_SSL_TRUSTSTORE_PASSWORD: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:-}
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./filebeat/data:/usr/share/filebeat/data
+      - ./kafka/certs:/usr/share/filebeat/certs:ro
+      # 安全修复：只挂载必要日志子目录，不再挂载整个 /var/log
+      # 按需放开具体路径，例如：
+      # - /var/log/syslog:/var/log/host/syslog:ro
+      - ./filebeat/host-logs:/var/log/host:ro
+    depends_on:
+      - kafka
+
+networks:
+  default:
+    name: audit-net

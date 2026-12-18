@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.NotificationChannelMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.NotificationChannel">
+    <id column="id" property="id"/>
+    <result column="channel_name" property="channelName"/>
+    <result column="channel_type" property="channelType"/>
+    <result column="config_json" property="configJson"/>
+    <result column="remark" property="remark"/>
+    <result column="enabled" property="enabled"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, channel_name, channel_type, config_json, remark, enabled, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.NotificationChannel">
+    INSERT INTO notification_channel
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="channelName != null">channel_name,</if>
+      <if test="channelType != null">channel_type,</if>
+      <if test="configJson != null">config_json,</if>
+      <if test="remark != null">remark,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="channelName != null">#{channelName},</if>
+      <if test="channelType != null">#{channelType},</if>
+      <if test="configJson != null">#{configJson},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.NotificationChannel">
+    UPDATE notification_channel
+    <set>
+      <if test="channelName != null">channel_name = #{channelName},</if>
+      <if test="channelType != null">channel_type = #{channelType},</if>
+      <if test="configJson != null">config_json = #{configJson},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_channel WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE notification_channel SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_channel
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectAllOrderByCreateTimeDesc" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_channel
+    WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_channel
+    WHERE enabled = 1 AND deleted = 0
+    ORDER BY id ASC
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM notification_channel WHERE deleted = 0
+  </select>
+
+</mapper>

@@ -1,0 +1,111 @@
+# ================================================================
+# Elasticsearch 生产分层集群 —— 物理介质隔离
+#
+# 核心机制（三者缺一不可）：
+#   1) node.roles 决定逻辑 tier（ES 自动打 _tier 标签）
+#   2) path.data 挂载到不同物理介质（这才是真正的 SSD/HDD 隔离）
+#   3) ILM allocate.include._tier 把分片赶到对应 tier
+#
+# 启动前准备（宿主机）：
+#   export SSD_ROOT=/mnt/ssd      # 固态硬盘挂载点
+#   export HDD_ROOT=/mnt/hdd      # 机械硬盘挂载点
+#   mkdir -p $SSD_ROOT/elasticsearch/hot $HDD_ROOT/elasticsearch/{warm,cold}
+#   chown -R 1000:1000 $SSD_ROOT/elasticsearch $HDD_ROOT/elasticsearch
+#
+# 启动：docker compose -f docker-compose.tiered.yml up -d
+# 验证：bash verify-tiering.sh http://localhost:9200
+# ================================================================
+version: "3.8"
+
+x-es-common: &es-common
+  image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+  restart: unless-stopped
+  environment: &es-env
+    cluster.name: audit-cluster
+    discovery.seed_hosts: es-hot,es-warm,es-cold
+    xpack.security.enabled: "false"
+    xpack.monitoring.collection.enabled: "true"
+    TZ: Asia/Shanghai
+  ulimits:
+    nofile:
+      soft: 65536
+      hard: 65536
+    memlock:
+      soft: -1
+      hard: -1
+  networks:
+    - audit-net
+
+services:
+  # ---------------- Hot 热层：SSD ----------------
+  es-hot:
+    <<: *es-common
+    container_name: audit-es-hot
+    environment:
+      <<: *es-env
+      node.name: es-hot
+      node.roles: master,data_hot,ingest
+      node.attr.disk: ssd
+      cluster.initial_master_nodes: es-hot
+      ES_JAVA_OPTS: "-Xms2g -Xmx2g"
+    ports:
+      - "9200:9200"
+    volumes:
+      # 关键：宿主机 SSD 目录挂进来，热分片物理上只能写在 SSD 上
+      - ${SSD_ROOT:-/mnt/ssd}/elasticsearch/hot:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health | grep -q status"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  # ---------------- Warm 温层：HDD ----------------
+  es-warm:
+    <<: *es-common
+    container_name: audit-es-warm
+    environment:
+      <<: *es-env
+      node.name: es-warm
+      node.roles: data_warm
+      node.attr.disk: hdd
+      ES_JAVA_OPTS: "-Xms2g -Xmx2g"
+    ports:
+      - "9201:9200"
+    volumes:
+      # 关键：机械硬盘目录，温分片只读查询、不承载写入
+      - ${HDD_ROOT:-/mnt/hdd}/elasticsearch/warm:/usr/share/elasticsearch/data
+
+  # ---------------- Cold 冷层：HDD + 可搜索快照 ----------------
+  es-cold:
+    <<: *es-common
+    container_name: audit-es-cold
+    environment:
+      <<: *es-env
+      node.name: es-cold
+      node.roles: data_cold
+      node.attr.disk: hdd
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+    ports:
+      - "9202:9200"
+    volumes:
+      - ${HDD_ROOT:-/mnt/hdd}/elasticsearch/cold:/usr/share/elasticsearch/data
+
+  # ---------------- Kibana ----------------
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.12.2
+    container_name: audit-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://es-hot:9200
+      TZ: Asia/Shanghai
+    ports:
+      - "5601:5601"
+    depends_on:
+      es-hot:
+        condition: service_healthy
+    networks:
+      - audit-net
+
+networks:
+  audit-net:
+    name: audit-net

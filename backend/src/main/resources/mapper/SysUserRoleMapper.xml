@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SysUserRoleMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SysUserRole">
+    <id column="id" property="id"/>
+    <result column="user_id" property="userId"/>
+    <result column="role_code" property="roleCode"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, user_id, role_code
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SysUserRole">
+    INSERT INTO sys_user_role
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="userId != null">user_id,</if>
+      <if test="roleCode != null">role_code,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="userId != null">#{userId},</if>
+      <if test="roleCode != null">#{roleCode},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SysUserRole">
+    UPDATE sys_user_role
+    <set>
+      <if test="userId != null">user_id = #{userId},</if>
+      <if test="roleCode != null">role_code = #{roleCode},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user_role WHERE id = #{id}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM sys_user_role WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user_role
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis，表无 deleted 列） ===== -->
+  <select id="selectByUserId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user_role
+    WHERE user_id = #{userId}
+  </select>
+
+  <select id="selectByUserIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_user_role
+    WHERE user_id IN
+    <foreach collection="userIds" item="uid" open="(" separator="," close=")">#{uid}</foreach>
+  </select>
+
+  <delete id="deleteByUserId">
+    DELETE FROM sys_user_role WHERE user_id = #{userId}
+  </delete>
+
+  <delete id="deleteByRoleCode">
+    DELETE FROM sys_user_role WHERE role_code = #{roleCode}
+  </delete>
+
+</mapper>

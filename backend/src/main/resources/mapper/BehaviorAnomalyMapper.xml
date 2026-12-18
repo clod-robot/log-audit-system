@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.BehaviorAnomalyMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.BehaviorAnomaly">
+    <id column="id" property="id"/>
+    <result column="subject_type" property="subjectType"/>
+    <result column="subject_key" property="subjectKey"/>
+    <result column="dimension" property="dimension"/>
+    <result column="anomaly_type" property="anomalyType"/>
+    <result column="deviation_score" property="deviationScore"/>
+    <result column="actual_value" property="actualValue"/>
+    <result column="expected_value" property="expectedValue"/>
+    <result column="detail_json" property="detailJson"/>
+    <result column="status" property="status"/>
+    <result column="event_time" property="eventTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, subject_type, subject_key, dimension, anomaly_type, deviation_score, actual_value, expected_value, detail_json, status, event_time, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.BehaviorAnomaly">
+    INSERT INTO behavior_anomaly
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="subjectType != null">subject_type,</if>
+      <if test="subjectKey != null">subject_key,</if>
+      <if test="dimension != null">dimension,</if>
+      <if test="anomalyType != null">anomaly_type,</if>
+      <if test="deviationScore != null">deviation_score,</if>
+      <if test="actualValue != null">actual_value,</if>
+      <if test="expectedValue != null">expected_value,</if>
+      <if test="detailJson != null">detail_json,</if>
+      <if test="status != null">status,</if>
+      <if test="eventTime != null">event_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="subjectType != null">#{subjectType},</if>
+      <if test="subjectKey != null">#{subjectKey},</if>
+      <if test="dimension != null">#{dimension},</if>
+      <if test="anomalyType != null">#{anomalyType},</if>
+      <if test="deviationScore != null">#{deviationScore},</if>
+      <if test="actualValue != null">#{actualValue},</if>
+      <if test="expectedValue != null">#{expectedValue},</if>
+      <if test="detailJson != null">#{detailJson},</if>
+      <if test="status != null">#{status},</if>
+      <if test="eventTime != null">#{eventTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.BehaviorAnomaly">
+    UPDATE behavior_anomaly
+    <set>
+      <if test="subjectType != null">subject_type = #{subjectType},</if>
+      <if test="subjectKey != null">subject_key = #{subjectKey},</if>
+      <if test="dimension != null">dimension = #{dimension},</if>
+      <if test="anomalyType != null">anomaly_type = #{anomalyType},</if>
+      <if test="deviationScore != null">deviation_score = #{deviationScore},</if>
+      <if test="actualValue != null">actual_value = #{actualValue},</if>
+      <if test="expectedValue != null">expected_value = #{expectedValue},</if>
+      <if test="detailJson != null">detail_json = #{detailJson},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="eventTime != null">event_time = #{eventTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_anomaly WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE behavior_anomaly SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_anomaly
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="selectPageAnomalies" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_anomaly
+    <where>
+      deleted = 0
+      <if test="status != null">AND status = #{status}</if>
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="keyword != null">AND (subject_key LIKE CONCAT('%', #{keyword}, '%') OR anomaly_type LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+    <!-- deviation_score/event_time 均可能重复，补 id 兜底；全倒序可反向扫描 (deleted, deviation_score, event_time) 索引 -->
+    ORDER BY deviation_score DESC, event_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countAnomalies" resultType="long">
+    SELECT COUNT(*) FROM behavior_anomaly
+    <where>
+      deleted = 0
+      <if test="status != null">AND status = #{status}</if>
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="keyword != null">AND (subject_key LIKE CONCAT('%', #{keyword}, '%') OR anomaly_type LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM behavior_anomaly WHERE deleted = 0
+  </select>
+
+  <select id="countByStatus" resultType="long">
+    SELECT COUNT(*) FROM behavior_anomaly WHERE deleted = 0 AND status = #{status}
+  </select>
+
+  <select id="countByMinScore" resultType="long">
+    SELECT COUNT(*) FROM behavior_anomaly WHERE deleted = 0 AND deviation_score &gt;= #{minScore}
+  </select>
+
+</mapper>

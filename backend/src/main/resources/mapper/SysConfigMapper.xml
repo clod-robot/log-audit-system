@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SysConfigMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SysConfig">
+    <id column="id" property="id"/>
+    <result column="config_key" property="configKey"/>
+    <result column="config_value" property="configValue"/>
+    <result column="category" property="category"/>
+    <result column="description" property="description"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="update_by" property="updateBy"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, config_key, config_value, category, description, update_time, update_by
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SysConfig">
+    INSERT INTO sys_config
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="configKey != null">config_key,</if>
+      <if test="configValue != null">config_value,</if>
+      <if test="category != null">category,</if>
+      <if test="description != null">description,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="updateBy != null">update_by,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="configKey != null">#{configKey},</if>
+      <if test="configValue != null">#{configValue},</if>
+      <if test="category != null">#{category},</if>
+      <if test="description != null">#{description},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="updateBy != null">#{updateBy},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SysConfig">
+    UPDATE sys_config
+    <set>
+      <if test="configKey != null">config_key = #{configKey},</if>
+      <if test="configValue != null">config_value = #{configValue},</if>
+      <if test="category != null">category = #{category},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="updateBy != null">update_by = #{updateBy},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_config WHERE id = #{id}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM sys_config WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_config
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+
+  <!-- ===== 系统配置查询（sys_config 无逻辑删除列） ===== -->
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_config
+  </select>
+
+  <select id="selectByKey" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM sys_config
+    WHERE config_key = #{configKey}
+    LIMIT 1
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM sys_config
+  </select>
+
+</mapper>

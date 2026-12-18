@@ -1,0 +1,40 @@
+# 敏感配置：绝不提交
+**/.env
+**/*.pem
+**/*.key
+*.log
+
+# 依赖与构建产物
+node_modules/
+dist/
+target/
+*.class
+*.jar
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# 运行时数据
+infra/mysql/data/
+infra/es/data/
+infra/kafka/data/
+infra/clickhouse/data/
+infra/minio/data/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 打包产物与临时文件
+*.zip
+*.tar.gz
+*.tgz
+output/
+.workbuddy/
+
+# 备份与临时脚本
+*.bak
+*.orig
+*.tmp

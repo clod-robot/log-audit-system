@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.NotificationMessageMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.NotificationMessage">
+    <id column="id" property="id"/>
+    <result column="title" property="title"/>
+    <result column="content" property="content"/>
+    <result column="level" property="level"/>
+    <result column="alert_type" property="alertType"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="user_name" property="userName"/>
+    <result column="alert_id" property="alertId"/>
+    <result column="channel_type" property="channelType"/>
+    <result column="recipient" property="recipient"/>
+    <result column="status" property="status"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, title, content, level, alert_type, source_ip, user_name, alert_id, channel_type, recipient, status, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.NotificationMessage">
+    INSERT INTO notification_message
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="title != null">title,</if>
+      <if test="content != null">content,</if>
+      <if test="level != null">level,</if>
+      <if test="alertType != null">alert_type,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="alertId != null">alert_id,</if>
+      <if test="channelType != null">channel_type,</if>
+      <if test="recipient != null">recipient,</if>
+      <if test="status != null">status,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="title != null">#{title},</if>
+      <if test="content != null">#{content},</if>
+      <if test="level != null">#{level},</if>
+      <if test="alertType != null">#{alertType},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="alertId != null">#{alertId},</if>
+      <if test="channelType != null">#{channelType},</if>
+      <if test="recipient != null">#{recipient},</if>
+      <if test="status != null">#{status},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <!-- 批量插入：固定列 + 多行 VALUES -->
+  <insert id="insertBatch">
+    INSERT INTO notification_message (
+      id, title, content, level, alert_type, source_ip, user_name, alert_id,
+      channel_type, recipient, status, create_time, deleted
+    ) VALUES
+    <foreach collection="list" item="item" separator=",">
+      (
+        #{item.id}, #{item.title}, #{item.content}, #{item.level}, #{item.alertType},
+        #{item.sourceIp}, #{item.userName}, #{item.alertId}, #{item.channelType},
+        #{item.recipient}, #{item.status}, #{item.createTime}, #{item.deleted}
+      )
+    </foreach>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.NotificationMessage">
+    UPDATE notification_message
+    <set>
+      <if test="title != null">title = #{title},</if>
+      <if test="content != null">content = #{content},</if>
+      <if test="level != null">level = #{level},</if>
+      <if test="alertType != null">alert_type = #{alertType},</if>
+      <if test="sourceIp != null">source_ip = #{sourceIp},</if>
+      <if test="userName != null">user_name = #{userName},</if>
+      <if test="alertId != null">alert_id = #{alertId},</if>
+      <if test="channelType != null">channel_type = #{channelType},</if>
+      <if test="recipient != null">recipient = #{recipient},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_message WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE notification_message SET deleted = 1 WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_message
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <sql id="Search_Where">
+    <where>
+      deleted = 0
+      <if test="status != null">AND status = #{status}</if>
+      <if test="minLevel != null">AND level &gt;= #{minLevel}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (title LIKE CONCAT('%', #{keyword}, '%')
+          OR source_ip LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM notification_message
+    <include refid="Search_Where"/>
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM notification_message
+    <include refid="Search_Where"/>
+  </select>
+
+  <update id="markAllRead">
+    UPDATE notification_message
+    SET status = 1
+    WHERE status = 0 AND deleted = 0
+  </update>
+
+  <select id="countUnread" resultType="long">
+    SELECT COUNT(*) FROM notification_message WHERE status = 0 AND deleted = 0
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM notification_message WHERE deleted = 0
+  </select>
+
+</mapper>

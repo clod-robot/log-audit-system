@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ComplianceStandardMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ComplianceStandard">
+    <id column="id" property="id"/>
+    <result column="standard_code" property="standardCode"/>
+    <result column="standard_name" property="standardName"/>
+    <result column="short_name" property="shortName"/>
+    <result column="version" property="version"/>
+    <result column="description" property="description"/>
+    <result column="enabled" property="enabled"/>
+    <result column="builtin" property="builtin"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, standard_code, standard_name, short_name, version, description, enabled, builtin, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ComplianceStandard">
+    INSERT INTO compliance_standard
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="standardCode != null">standard_code,</if>
+      <if test="standardName != null">standard_name,</if>
+      <if test="shortName != null">short_name,</if>
+      <if test="version != null">version,</if>
+      <if test="description != null">description,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="builtin != null">builtin,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="standardCode != null">#{standardCode},</if>
+      <if test="standardName != null">#{standardName},</if>
+      <if test="shortName != null">#{shortName},</if>
+      <if test="version != null">#{version},</if>
+      <if test="description != null">#{description},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="builtin != null">#{builtin},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ComplianceStandard">
+    UPDATE compliance_standard
+    <set>
+      <if test="standardCode != null">standard_code = #{standardCode},</if>
+      <if test="standardName != null">standard_name = #{standardName},</if>
+      <if test="shortName != null">short_name = #{shortName},</if>
+      <if test="version != null">version = #{version},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="builtin != null">builtin = #{builtin},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    <!-- 主键点查（PRIMARY），软删条件随行过滤 -->
+    SELECT <include refid="Base_Column_List"/> FROM compliance_standard WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE compliance_standard SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM compliance_standard
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 标准查询 ===== -->
+  <!-- uk_standard_code 顺序扫描即可满足排序，无需额外排序 -->
+  <select id="selectAllOrdered" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM compliance_standard
+    WHERE deleted = 0
+    ORDER BY standard_code ASC
+  </select>
+
+  <!-- 等值列前置：standard_code 命中 uk_standard_code，软删随行过滤 -->
+  <select id="selectByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM compliance_standard
+    WHERE standard_code = #{standardCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="countByCode" resultType="long">
+    SELECT COUNT(*) FROM compliance_standard
+    WHERE standard_code = #{standardCode} AND deleted = 0
+  </select>
+
+</mapper>

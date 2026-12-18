@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.collector.mapper.CloudResourceMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.collector.entity.CloudResource">
+    <id column="id" property="id"/>
+    <result column="cloud_account_id" property="cloudAccountId"/>
+    <result column="provider" property="provider"/>
+    <result column="region" property="region"/>
+    <result column="resource_category" property="resourceCategory"/>
+    <result column="product_code" property="productCode"/>
+    <result column="instance_id" property="instanceId"/>
+    <result column="instance_name" property="instanceName"/>
+    <result column="attributes_json" property="attributesJson"/>
+    <result column="collect_status" property="collectStatus"/>
+    <result column="datasource_id" property="datasourceId"/>
+    <result column="last_seen" property="lastSeen"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, cloud_account_id, provider, region, resource_category, product_code, instance_id, instance_name, attributes_json, collect_status, datasource_id, last_seen, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.collector.entity.CloudResource">
+    INSERT INTO cloud_resource
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="cloudAccountId != null">cloud_account_id,</if>
+      <if test="provider != null">provider,</if>
+      <if test="region != null">region,</if>
+      <if test="resourceCategory != null">resource_category,</if>
+      <if test="productCode != null">product_code,</if>
+      <if test="instanceId != null">instance_id,</if>
+      <if test="instanceName != null">instance_name,</if>
+      <if test="attributesJson != null">attributes_json,</if>
+      <if test="collectStatus != null">collect_status,</if>
+      <if test="datasourceId != null">datasource_id,</if>
+      <if test="lastSeen != null">last_seen,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="cloudAccountId != null">#{cloudAccountId},</if>
+      <if test="provider != null">#{provider},</if>
+      <if test="region != null">#{region},</if>
+      <if test="resourceCategory != null">#{resourceCategory},</if>
+      <if test="productCode != null">#{productCode},</if>
+      <if test="instanceId != null">#{instanceId},</if>
+      <if test="instanceName != null">#{instanceName},</if>
+      <if test="attributesJson != null">#{attributesJson},</if>
+      <if test="collectStatus != null">#{collectStatus},</if>
+      <if test="datasourceId != null">#{datasourceId},</if>
+      <if test="lastSeen != null">#{lastSeen},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.collector.entity.CloudResource">
+    UPDATE cloud_resource
+    <set>
+      <if test="cloudAccountId != null">cloud_account_id = #{cloudAccountId},</if>
+      <if test="provider != null">provider = #{provider},</if>
+      <if test="region != null">region = #{region},</if>
+      <if test="resourceCategory != null">resource_category = #{resourceCategory},</if>
+      <if test="productCode != null">product_code = #{productCode},</if>
+      <if test="instanceId != null">instance_id = #{instanceId},</if>
+      <if test="instanceName != null">instance_name = #{instanceName},</if>
+      <if test="attributesJson != null">attributes_json = #{attributesJson},</if>
+      <if test="collectStatus != null">collect_status = #{collectStatus},</if>
+      <if test="datasourceId != null">datasource_id = #{datasourceId},</if>
+      <if test="lastSeen != null">last_seen = #{lastSeen},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cloud_resource WHERE id = #{id}
+    AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    <!-- 删除令牌：deleted=id 保证唯一键 (业务键, deleted) 永不冲突，deleted=0 恒为存活行 -->
+    UPDATE cloud_resource SET deleted = id WHERE id = #{id} AND deleted = 0
+    </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cloud_resource
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectByAccountRegionInstance" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cloud_resource
+    WHERE cloud_account_id = #{cloudAccountId}
+      AND region = #{region}
+      AND instance_id = #{instanceId}
+      AND deleted = 0
+    <!-- 等值命中 uk_account_region_instance，id 升序取首条 -->
+    ORDER BY id ASC LIMIT 1
+  </select>
+
+  <sql id="Search_Where">
+    <where>
+      deleted = 0
+      <if test="cloudAccountId != null">AND cloud_account_id = #{cloudAccountId}</if>
+      <if test="productCode != null and productCode != ''">AND product_code = #{productCode}</if>
+      <if test="collectStatus != null">AND collect_status = #{collectStatus}</if>
+    </where>
+  </sql>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM cloud_resource
+    <include refid="Search_Where"/>
+    <!-- 与建议索引 idx_deleted_last_seen(deleted, last_seen) 对齐，id 兜底稳定分页 -->
+    ORDER BY last_seen DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM cloud_resource
+    <include refid="Search_Where"/>
+  </select>
+
+</mapper>

@@ -1,0 +1,1004 @@
+-- ================================================================
+-- 日志审计系统 MySQL 8.0 数据库初始化脚本
+-- 数据库: log_audit   字符集: utf8mb4
+-- ================================================================
+CREATE DATABASE IF NOT EXISTS log_audit DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE log_audit;
+
+-- ---------------- 审计日志表 ----------------
+CREATE TABLE IF NOT EXISTS audit_log (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  event_id      VARCHAR(64)  COMMENT '全局唯一事件ID',
+  log_time      DATETIME     COMMENT '日志时间',
+  log_type      VARCHAR(32)  COMMENT '日志类型 syslog/snmp_trap/file/agent/database',
+  vendor        VARCHAR(64)  COMMENT '厂商品牌',
+  product       VARCHAR(64)  COMMENT '产品类型',
+  event_name    VARCHAR(128) COMMENT '事件名称',
+  event_category VARCHAR(64) COMMENT '事件分类',
+  source_ip     VARCHAR(64)  COMMENT '源IP',
+  dest_ip       VARCHAR(64)  COMMENT '目的IP',
+  source_port   INT          COMMENT '源端口',
+  dest_port     INT          COMMENT '目的端口',
+  protocol      VARCHAR(16)  COMMENT '协议',
+  user_name     VARCHAR(64)  COMMENT '用户名',
+  host_name     VARCHAR(128) COMMENT '主机名',
+  threat_level  TINYINT      DEFAULT 2 COMMENT '威胁等级1-5',
+  risk_score    INT          DEFAULT 0 COMMENT '风险分值0-100',
+  raw_message   TEXT         COMMENT '原始日志',
+  rule_id       BIGINT       COMMENT '命中规则ID',
+  rule_name     VARCHAR(128) COMMENT '命中规则名称',
+  geo_country   VARCHAR(64)  COMMENT '国家',
+  geo_city      VARCHAR(64)  COMMENT '城市',
+  extra_json    TEXT         COMMENT '扩展字段JSON（200+维度规范化结果）',
+  parse_status  VARCHAR(16)  COMMENT '解析状态 PARSED/PARTIAL/UNRECOGNIZED',
+  parser_name   VARCHAR(32)  COMMENT '命中的解析器 json/cef/leef/syslog/grok-*/dp-template/raw',
+  watermark     VARCHAR(64)  COMMENT '不可篡改水印 WM1-xxxx',
+  repeat_count  INT          NOT NULL DEFAULT 1 COMMENT '重复聚合计数（同窗口结构相同日志累计条数）',
+  last_time     DATETIME     NULL COMMENT '重复日志最近一次出现时间',
+  node_code     VARCHAR(64)  COMMENT '归属节点编码（分级分权数据面过滤依据）',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '入库时间',
+  deleted       TINYINT      DEFAULT 0 COMMENT '逻辑删除',
+  PRIMARY KEY (id),
+  -- 幂等去重：event_id 唯一（同一逻辑事件重复投递/重放只保留一条）；deleted 参与索引以兼容逻辑删除
+  UNIQUE KEY uk_event_id (event_id, deleted),
+  -- 列表主路径：WHERE deleted=0 ORDER BY log_time DESC, id DESC（InnoDB 二级索引隐含主键，可满足 id 兜底排序）
+  KEY idx_deleted_log_time (deleted, log_time),
+  -- 数据范围收敛 + 时间窗：SELF / NODE 两级分权过滤
+  KEY idx_user_time (user_name, log_time),
+  KEY idx_node_time (node_code, log_time),
+  -- 资产基线聚合 / 主机名过滤
+  KEY idx_host_time (host_name, log_time),
+  -- 等值过滤与 TOP 来源聚合
+  KEY idx_source_ip (source_ip),
+  KEY idx_dest_ip (dest_ip),
+  -- 留存趋势 / 归档扫描 / 资产发现按入库时间范围检索
+  KEY idx_create_time (create_time),
+  KEY idx_event_category (event_category),
+  -- event_id 等值查询已由 uk_event_id 覆盖（最左前缀），不再重复建普通索引
+  KEY idx_parse_status (parse_status),
+  KEY idx_threat_level (threat_level)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审计日志表';
+
+-- ---------------- 安全告警表 ----------------
+CREATE TABLE IF NOT EXISTS alert_event (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  event_id      VARCHAR(64)  COMMENT '事件ID',
+  alert_title   VARCHAR(200) COMMENT '告警标题',
+  alert_type    VARCHAR(64)  COMMENT '告警类型',
+  threat_level  TINYINT      COMMENT '威胁等级1-5',
+  rule_id       BIGINT       COMMENT '规则ID',
+  rule_name     VARCHAR(128) COMMENT '规则名称',
+  source_ip     VARCHAR(64)  COMMENT '源IP',
+  dest_ip       VARCHAR(64)  COMMENT '目的IP',
+  user_name     VARCHAR(64)  COMMENT '账号',
+  asset_name    VARCHAR(128) COMMENT '资产名称',
+  risk_score    INT          COMMENT '风险分值',
+  geo_country   VARCHAR(64)  COMMENT '国家',
+  geo_city      VARCHAR(64)  COMMENT '城市',
+  raw_message   TEXT         COMMENT '原始日志摘要',
+  status        TINYINT      DEFAULT 0 COMMENT '状态0未处理1处理中2已忽略3已闭环',
+  handle_by     VARCHAR(64)  COMMENT '处置人',
+  handle_remark VARCHAR(500) COMMENT '处置备注',
+  event_time    DATETIME     COMMENT '事件时间',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted       TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 告警列表主路径（时间倒序分页）
+  KEY idx_deleted_event_time (deleted, event_time),
+  -- 处置状态 / 危险级别 / 告警类型 + 时间窗的组合过滤
+  KEY idx_status_time (deleted, status, event_time),
+  KEY idx_level_time (deleted, threat_level, event_time),
+  KEY idx_type_time (deleted, alert_type, event_time),
+  KEY idx_source_ip (source_ip),
+  -- 报表 TOP 规则聚合与规则名检索
+  KEY idx_rule_name (rule_name),
+  KEY idx_user_name (user_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='安全告警事件表';
+
+-- ---------------- 安全规则表 ----------------
+CREATE TABLE IF NOT EXISTS security_rule (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  rule_code     VARCHAR(64)  COMMENT '规则编码',
+  rule_name     VARCHAR(200) COMMENT '规则名称',
+  rule_category VARCHAR(64)  COMMENT '规则分类',
+  rule_type     VARCHAR(32)  COMMENT 'simple/threshold/correlation/aggregate',
+  threat_level  TINYINT      COMMENT '威胁等级',
+  risk_score    INT          COMMENT '风险分值',
+  condition_expr VARCHAR(1000) COMMENT '检测条件表达式',
+  time_window   INT          COMMENT '时间窗口秒',
+  threshold     INT          COMMENT '触发阈值',
+  description   VARCHAR(500) COMMENT '规则描述',
+  builtin       TINYINT      DEFAULT 0 COMMENT '是否内置',
+  enabled       TINYINT      DEFAULT 1 COMMENT '是否启用',
+  hit_count     BIGINT       DEFAULT 0 COMMENT '命中次数',
+  last_hit_time DATETIME     COMMENT '最后命中时间',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted       BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_rule_code (rule_code, deleted),
+  KEY idx_category (rule_category),
+  KEY idx_enabled_deleted (enabled, deleted),
+  KEY idx_deleted_create (deleted, create_time),
+  KEY idx_rule_type (rule_type),
+  KEY idx_builtin_deleted (builtin, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='关联分析规则表';
+
+-- ---------------- 资产表 ----------------
+CREATE TABLE IF NOT EXISTS asset (
+  id          BIGINT       NOT NULL COMMENT '主键',
+  asset_name  VARCHAR(200) COMMENT '资产名称',
+  asset_ip    VARCHAR(64)  COMMENT '资产IP',
+  asset_type  VARCHAR(64)  COMMENT '资产类型',
+  vendor      VARCHAR(64)  COMMENT '厂商',
+  model       VARCHAR(64)  COMMENT '型号',
+  os          VARCHAR(64)  COMMENT '操作系统',
+  owner       VARCHAR(64)  COMMENT '责任人',
+  importance  TINYINT      COMMENT '重要程度1-5',
+  status      TINYINT      DEFAULT 1 COMMENT '状态1在线0离线',
+  location    VARCHAR(128) COMMENT '位置',
+  tags        VARCHAR(200) COMMENT '标签',
+  create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted     TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_asset_ip (asset_ip),
+  KEY idx_asset_type (asset_type)
+  -- 注：risk_score / lifecycle_status / classified_level 为幂等扩展列，
+  -- 其索引在文件末尾统一补齐（列创建早于建索引）
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资产台账表';
+
+-- ---------------- 系统用户表 ----------------
+CREATE TABLE IF NOT EXISTS sys_user (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  username       VARCHAR(64)  COMMENT '用户名',
+  password       VARCHAR(200) COMMENT '密码(BCrypt)',
+  real_name      VARCHAR(64)  COMMENT '真实姓名',
+  email          VARCHAR(128) COMMENT '邮箱',
+  phone          VARCHAR(32)  COMMENT '手机',
+  role           VARCHAR(32)  COMMENT '角色 ADMIN/AUDITOR/OPERATOR',
+  status         TINYINT      DEFAULT 1 COMMENT '状态1启用0禁用',
+  last_login_time DATETIME    COMMENT '最后登录时间',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_username (username, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户表';
+
+-- ---------------- 初始管理员账号 ----------------
+-- 安全修复：初始口令已改为 CSPRNG 随机强口令（见 infra/.env 的 INIT_ADMIN_PASSWORD）。
+-- 下方哈希对应该随机口令，不再使用弱口令 admin123；首次登录后必须强制修改。
+-- 生产环境应通过 Secret 注入初始口令哈希，或首次登录强制改密后再启用账号。
+INSERT INTO sys_user (id, username, password, real_name, role, status)
+VALUES (1, 'admin', '$2b$10$eBgOe8tbju0bns0DBorzo.TNNHJo7hQ0P1aRRe/AcZdlMDdx/1qBK', '系统管理员', 'ADMIN', 1)
+ON DUPLICATE KEY UPDATE username = username;
+
+-- ---------------- 事件保留策略说明 ----------------
+-- 合规留存要求: >= 6个月(180天)
+-- MySQL 结构化元数据可通过定时任务清理(event_time < NOW() - INTERVAL 180 DAY)
+-- 原始全文日志在 Elasticsearch 通过 ILM 策略滚动删除(见 docs/部署文档.md)
+
+-- ================================================================
+-- 多源异构采集 / 云原生适配 / 自动化采集编排
+-- ================================================================
+
+-- ---------------- 采集数据源 ----------------
+CREATE TABLE IF NOT EXISTS collect_datasource (
+  id                BIGINT       NOT NULL COMMENT '主键',
+  source_name       VARCHAR(128) NOT NULL COMMENT '数据源名称',
+  protocol          VARCHAR(32)  NOT NULL COMMENT 'SYSLOG_UDP/SYSLOG_TCP/SNMP_TRAP/HTTP/JDBC/WMI/FTP/SFTP/KAFKA/AGENT/CLOUD_LOG',
+  asset_category    VARCHAR(32)  COMMENT '网络设备/安全设备/主机/数据库/中间件/业务系统/云产品',
+  vendor            VARCHAR(64)  COMMENT '厂商品牌',
+  product           VARCHAR(64)  COMMENT '产品/型号系列',
+  model             VARCHAR(64)  COMMENT '型号',
+  host              VARCHAR(128) COMMENT '主机/域名',
+  port              INT          COMMENT '端口',
+  config_json       TEXT         COMMENT '协议参数JSON',
+  access_token_hash VARCHAR(128) COMMENT '被动接入令牌SHA-256',
+  cloud_account_id  BIGINT       COMMENT '关联云账号',
+  resource_id       VARCHAR(128) COMMENT '云资源实例ID',
+  enabled           TINYINT      DEFAULT 1 COMMENT '1启用0停用',
+  health_status     TINYINT      DEFAULT 1 COMMENT '1正常0异常',
+  last_error        VARCHAR(500) COMMENT '最近错误',
+  last_heartbeat    DATETIME     COMMENT '最近数据到达时间',
+  collected_count   BIGINT       DEFAULT 0 COMMENT '累计采集条数',
+  error_count       BIGINT       DEFAULT 0 COMMENT '累计错误次数',
+  remark            VARCHAR(500) COMMENT '备注',
+  create_time       DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time       DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted           TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_protocol (protocol),
+  KEY idx_enabled (enabled),
+  KEY idx_cloud_resource (cloud_account_id, resource_id),
+  -- 采集列表分页（deleted + enabled 过滤）与按协议启用状态统计
+  KEY idx_deleted_enabled (deleted, enabled),
+  KEY idx_deleted_protocol (deleted, protocol, enabled),
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采集数据源';
+
+-- ---------------- 自动化采集规则 ----------------
+CREATE TABLE IF NOT EXISTS collect_rule (
+  id               BIGINT       NOT NULL COMMENT '主键',
+  rule_name        VARCHAR(128) NOT NULL COMMENT '规则名称',
+  cloud_account_id BIGINT       COMMENT '云账号ID',
+  provider         VARCHAR(32)  COMMENT 'ALIYUN/TENCENT/HUAWEI',
+  product_code     VARCHAR(32)  COMMENT '云产品编码',
+  scope_type       VARCHAR(16)  DEFAULT 'ALL' COMMENT 'ALL/INSTANCE_FILTER/ATTRIBUTE_FILTER',
+  instance_ids     TEXT         COMMENT '实例过滤：逗号分隔实例ID',
+  attribute_filter TEXT         COMMENT '属性过滤：JSON条件',
+  region_scope     VARCHAR(512) COMMENT '区域范围 ALL 或逗号分隔',
+  auto_create      TINYINT      DEFAULT 1 COMMENT '发现后自动建源',
+  protocol         VARCHAR(32)  DEFAULT 'CLOUD_LOG' COMMENT '建源协议',
+  interval_sec     INT          DEFAULT 300 COMMENT '发现间隔秒',
+  enabled          TINYINT      DEFAULT 1,
+  last_run_time    DATETIME     COMMENT '最近执行时间',
+  discovered_count INT          DEFAULT 0 COMMENT '最近发现实例数',
+  last_result      VARCHAR(500) COMMENT '最近执行结果',
+  create_time      DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time      DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted          TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_account (cloud_account_id),
+  KEY idx_enabled (enabled),
+  KEY idx_deleted_enabled (deleted, enabled),
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='自动化采集编排规则';
+
+-- ---------------- 云账号 ----------------
+CREATE TABLE IF NOT EXISTS cloud_account (
+  id                BIGINT       NOT NULL COMMENT '主键',
+  account_name      VARCHAR(128) NOT NULL COMMENT '账号名称',
+  provider          VARCHAR(32)  NOT NULL COMMENT 'ALIYUN/TENCENT/HUAWEI',
+  account_id        VARCHAR(128) COMMENT '云主账号ID',
+  access_key_id     VARCHAR(128) COMMENT 'AK ID',
+  access_key_secret VARCHAR(512) COMMENT 'AK Secret(AES-GCM加密)',
+  role_arn          VARCHAR(255) COMMENT '跨账号角色ARN',
+  sts_duration      INT          DEFAULT 3600 COMMENT 'STS时长秒',
+  region_scope      VARCHAR(512) COMMENT '区域范围 ALL 或逗号分隔',
+  endpoint          VARCHAR(255) COMMENT '自定义Endpoint',
+  enabled           TINYINT      DEFAULT 1,
+  status            TINYINT      DEFAULT 1 COMMENT '1正常0异常',
+  last_error        VARCHAR(500),
+  last_sync_time    DATETIME,
+  create_time       DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time       DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted           TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_provider (provider),
+  KEY idx_enabled (enabled),
+  KEY idx_deleted_provider (deleted, provider, enabled),
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='云账号（跨账号跨区域）';
+
+-- ---------------- 云资源实例（自动发现） ----------------
+CREATE TABLE IF NOT EXISTS cloud_resource (
+  id                BIGINT       NOT NULL COMMENT '主键',
+  cloud_account_id  BIGINT       NOT NULL COMMENT '云账号ID',
+  provider          VARCHAR(32)  COMMENT '云厂商',
+  region            VARCHAR(64)  COMMENT '区域',
+  resource_category VARCHAR(32)  COMMENT 'storage/network/database/security/compute/middleware',
+  product_code      VARCHAR(32)  COMMENT '云产品编码',
+  instance_id       VARCHAR(128) COMMENT '实例ID',
+  instance_name     VARCHAR(200) COMMENT '实例名称',
+  attributes_json   TEXT         COMMENT '实例属性JSON',
+  collect_status    TINYINT      DEFAULT 0 COMMENT '0未采集1采集中2已排除',
+  datasource_id     BIGINT       COMMENT '关联数据源ID',
+  last_seen         DATETIME     COMMENT '最近发现时间',
+  create_time       DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time       DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted           BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_account_region_instance (cloud_account_id, region, instance_id, deleted),
+  KEY idx_product (product_code),
+  KEY idx_status (collect_status),
+  -- 按账号同步资源（资产发现主路径）/ 资源列表按最近发现时间倒序
+  KEY idx_deleted_account (deleted, cloud_account_id, collect_status),
+  KEY idx_deleted_last_seen (deleted, last_seen)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='云资源实例';
+
+-- ---------------- Agent 代理节点 ----------------
+CREATE TABLE IF NOT EXISTS collect_agent (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  agent_id       VARCHAR(64)  NOT NULL COMMENT 'Agent唯一标识',
+  agent_name     VARCHAR(128) COMMENT 'Agent名称',
+  host_ip        VARCHAR(64)  COMMENT '主机IP',
+  host_name      VARCHAR(128) COMMENT '主机名',
+  os             VARCHAR(64)  COMMENT '操作系统',
+  version        VARCHAR(32)  COMMENT 'Agent版本',
+  token_hash     VARCHAR(128) COMMENT '上报令牌SHA-256',
+  status         TINYINT      DEFAULT 1 COMMENT '1在线0离线',
+  last_heartbeat DATETIME,
+  log_count      BIGINT       DEFAULT 0 COMMENT '累计上报条数',
+  config_json    TEXT         COMMENT '下发配置JSON',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_agent_id (agent_id, deleted),
+  KEY idx_status (status),
+  KEY idx_deleted_status (deleted, status),
+  KEY idx_deleted_heartbeat (deleted, last_heartbeat)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Agent代理节点';
+
+-- ---------------- 日志归档清单（哈希链，保障不可篡改） ----------------
+CREATE TABLE IF NOT EXISTS log_archive_manifest (
+  id               BIGINT       NOT NULL COMMENT '主键',
+  archive_id       VARCHAR(64)  NOT NULL COMMENT '归档唯一ID',
+  partition_date   DATE         COMMENT '按天分区日期',
+  file_name        VARCHAR(255) COMMENT '归档文件名',
+  file_path        VARCHAR(512) COMMENT '归档文件绝对路径',
+  record_count     BIGINT       DEFAULT 0 COMMENT '归档条数',
+  raw_bytes        BIGINT       DEFAULT 0 COMMENT '归档前原始字节数',
+  compressed_bytes BIGINT       DEFAULT 0 COMMENT '压缩后字节数',
+  checksum         VARCHAR(128) COMMENT '归档文件SHA-256',
+  prev_hash        VARCHAR(128) COMMENT '前一条链哈希',
+  chain_hash       VARCHAR(128) COMMENT '当前链哈希 SHA256(prev|checksum|archiveId)',
+  compression      VARCHAR(16)  DEFAULT 'GZIP' COMMENT '压缩算法',
+  storage_volume   VARCHAR(512) COMMENT '存储卷路径',
+  status           VARCHAR(16)  DEFAULT 'SEALED' COMMENT 'SEALED/VERIFIED/CORRUPTED/PURGED',
+  backup_status    VARCHAR(16)  DEFAULT 'NONE' COMMENT 'NONE/DONE/FAILED',
+  backup_target    VARCHAR(512) COMMENT '备份目标描述',
+  backup_time      DATETIME     COMMENT '备份时间',
+  create_time      DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_archive_id (archive_id),
+  KEY idx_partition_date (partition_date),
+  KEY idx_status (status),
+  KEY idx_backup_status (backup_status),
+  -- 分片列表倒序分页 / 过期清理 / 备份补偿扫描 / 最近一次备份时间
+  KEY idx_partition_id (partition_date, id),
+  KEY idx_status_backup (status, backup_status),
+  KEY idx_expire (partition_date, status),
+  KEY idx_backup_done_time (backup_status, backup_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='日志归档清单（哈希链，不可篡改）';
+
+-- ---------------- 系统配置（Web 管理端可视化设置中心） ----------------
+CREATE TABLE IF NOT EXISTS sys_config (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  config_key   VARCHAR(64)  NOT NULL COMMENT '配置键（全局唯一）',
+  config_value VARCHAR(512) COMMENT '配置值（字符串存储）',
+  category     VARCHAR(32)  NOT NULL DEFAULT 'general' COMMENT '分组 general/network/ntp',
+  description  VARCHAR(255) COMMENT '说明',
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  update_by    VARCHAR(64)  COMMENT '修改人',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_config_key (config_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统配置（Web 管理端设置中心）';
+
+-- ---------------- 存量库幂等升级：audit_log 范式化字段 ----------------
+DROP PROCEDURE IF EXISTS upgrade_audit_log_normalization;
+DELIMITER $$
+CREATE PROCEDURE upgrade_audit_log_normalization()
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='parse_status') THEN
+    ALTER TABLE audit_log ADD COLUMN parse_status VARCHAR(16) COMMENT '解析状态 PARSED/PARTIAL/UNRECOGNIZED' AFTER extra_json;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='parser_name') THEN
+    ALTER TABLE audit_log ADD COLUMN parser_name VARCHAR(32) COMMENT '命中的解析器' AFTER parse_status;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='watermark') THEN
+    ALTER TABLE audit_log ADD COLUMN watermark VARCHAR(64) COMMENT '不可篡改水印 WM1-xxxx' AFTER parser_name;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND INDEX_NAME='idx_parse_status') THEN
+    ALTER TABLE audit_log ADD INDEX idx_parse_status (parse_status);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='node_code') THEN
+    ALTER TABLE audit_log ADD COLUMN node_code VARCHAR(64) COMMENT '归属节点编码（分级分权数据面过滤依据）' AFTER watermark;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND INDEX_NAME='idx_node_code') THEN
+    ALTER TABLE audit_log ADD INDEX idx_node_code (node_code);
+  END IF;
+  -- 重复日志聚合：计数与最近出现时间
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='repeat_count') THEN
+    ALTER TABLE audit_log ADD COLUMN repeat_count INT NOT NULL DEFAULT 1 COMMENT '重复聚合计数（同窗口结构相同日志累计条数）' AFTER watermark;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='last_time') THEN
+    ALTER TABLE audit_log ADD COLUMN last_time DATETIME NULL COMMENT '重复日志最近一次出现时间' AFTER repeat_count;
+  END IF;
+END$$
+DELIMITER ;
+CALL upgrade_audit_log_normalization();
+DROP PROCEDURE IF EXISTS upgrade_audit_log_normalization;
+
+-- ============ 深度分析三件套：关联分析 / 安全场景 / 行为基线 ============
+
+-- ---------------- 关联分析事件链表 ----------------
+CREATE TABLE IF NOT EXISTS event_chain (
+  id              BIGINT       NOT NULL COMMENT '主键',
+  chain_key       VARCHAR(64)  COMMENT '链路唯一键(维度+主体+时间桶)',
+  chain_title     VARCHAR(200) COMMENT '链路标题',
+  dimension       VARCHAR(32)  COMMENT '关联维度 SOURCE_IP/USER_NAME/DEST_IP',
+  dim_key         VARCHAR(64)  COMMENT '维度主体值',
+  device_count    INT          DEFAULT 0 COMMENT '涉及设备数',
+  event_count     INT          DEFAULT 0 COMMENT '事件总数',
+  alert_count     INT          DEFAULT 0 COMMENT '关联告警数',
+  max_threat_level TINYINT     COMMENT '链路内最高威胁等级1-5',
+  risk_score      INT          COMMENT '链路综合风险分',
+  start_time      DATETIME     COMMENT '链路起始时间',
+  end_time        DATETIME     COMMENT '链路结束时间',
+  chain_json      MEDIUMTEXT   COMMENT '链路明细JSON(时间轴事件节点)',
+  status          TINYINT      DEFAULT 0 COMMENT '状态0开放1已归档',
+  create_time     DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted         TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_chain_key (chain_key),
+  KEY idx_dimension (dimension),
+  -- 攻击链列表按风险倒序分页（风险 + 结束时间同一索引完成过滤与排序）
+  KEY idx_deleted_risk_end (deleted, risk_score, end_time),
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='多维度关联分析事件链表';
+
+-- ---------------- 预置安全场景表 ----------------
+CREATE TABLE IF NOT EXISTS security_scenario (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  scenario_code  VARCHAR(64)  COMMENT '场景编码 SC-XXXX-XX',
+  scenario_name  VARCHAR(200) COMMENT '场景名称',
+  category       VARCHAR(32)  COMMENT '大类：非法访问/可疑入侵/病毒爆发/设备异常/弱点攻击',
+  description    VARCHAR(500) COMMENT '场景说明',
+  attack_chain   VARCHAR(500) COMMENT '典型攻击链路',
+  rule_codes     TEXT         COMMENT '映射规则编码逗号分隔',
+  enabled        TINYINT      DEFAULT 1 COMMENT '是否启用',
+  builtin        TINYINT      DEFAULT 0 COMMENT '是否内置',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_scenario_code (scenario_code, deleted),
+  KEY idx_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='预置安全场景表';
+
+-- ---------------- 行为基线表 ----------------
+CREATE TABLE IF NOT EXISTS behavior_baseline (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  subject_type   VARCHAR(16)  COMMENT '主体类型 USER/ASSET',
+  subject_key    VARCHAR(128) COMMENT '主体标识',
+  dimension      VARCHAR(32)  COMMENT '维度 LOGIN_HOUR/LOGIN_IP/OP_FREQ/TRAFFIC',
+  baseline_json  MEDIUMTEXT   COMMENT '基线数据JSON',
+  sample_count   BIGINT       COMMENT '样本数量',
+  mean_value     DOUBLE       COMMENT '日均值',
+  std_value      DOUBLE       COMMENT '日标准差',
+  last_train_time DATETIME    COMMENT '最后训练时间',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_subject_dim (subject_type, subject_key, dimension),
+  KEY idx_dimension (dimension),
+  -- 取最近训练基线：避免全表 filesort
+  KEY idx_last_train (last_train_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行为基线表';
+
+-- ---------------- 异常行为事件表 ----------------
+CREATE TABLE IF NOT EXISTS behavior_anomaly (
+  id              BIGINT       NOT NULL COMMENT '主键',
+  subject_type    VARCHAR(16)  COMMENT '主体类型 USER/ASSET',
+  subject_key     VARCHAR(128) COMMENT '主体标识',
+  dimension       VARCHAR(32)  COMMENT '偏离维度',
+  anomaly_type    VARCHAR(64)  COMMENT '异常类型',
+  deviation_score INT          COMMENT '偏离分数0-100',
+  actual_value    VARCHAR(200) COMMENT '实际观测值',
+  expected_value  VARCHAR(200) COMMENT '基线期望值',
+  detail_json     TEXT         COMMENT '异常明细JSON',
+  status          TINYINT      DEFAULT 0 COMMENT '状态0未处理1已确认2误报忽略',
+  event_time      DATETIME     COMMENT '事件时间',
+  create_time     DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted         TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 异常列表按偏离度倒序 + 状态/维度统计
+  KEY idx_deleted_score_time (deleted, deviation_score, event_time),
+  KEY idx_deleted_status_dim (deleted, status, dimension),
+  KEY idx_subject (subject_type, subject_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='异常行为事件表';
+
+-- ============ 通知 / 溯源 / 响应联动三模块 ============
+
+CREATE TABLE IF NOT EXISTS notification_channel (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  channel_name  VARCHAR(128) COMMENT '渠道名称',
+  channel_type  VARCHAR(32)  COMMENT 'MESSAGE/EMAIL/SMS/WEBHOOK',
+  config_json   TEXT         COMMENT '渠道配置JSON（SMTP/网关/Webhook）',
+  remark        VARCHAR(500) COMMENT '备注',
+  enabled       TINYINT      DEFAULT 1,
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted       TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_type (channel_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警通知渠道表';
+
+CREATE TABLE IF NOT EXISTS alert_policy (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  policy_name    VARCHAR(128) COMMENT '策略名称',
+  min_level      TINYINT      COMMENT '最低威胁等级1-5',
+  alert_type     VARCHAR(200) COMMENT '事件类型，空=全部',
+  channel_types  VARCHAR(200) COMMENT '渠道类型列表，空=全部',
+  recipients     VARCHAR(1000) COMMENT '接收人（邮箱/手机号）',
+  enabled        TINYINT      DEFAULT 1,
+  remark         VARCHAR(500) COMMENT '备注',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_enabled (enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警通知策略表';
+
+CREATE TABLE IF NOT EXISTS notification_message (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  title         VARCHAR(200) COMMENT '消息标题',
+  content       TEXT         COMMENT '消息正文',
+  level         TINYINT      COMMENT '威胁等级',
+  alert_type    VARCHAR(64)  COMMENT '事件类型',
+  source_ip     VARCHAR(64)  COMMENT '源IP',
+  user_name     VARCHAR(64)  COMMENT '账号',
+  alert_id      BIGINT       COMMENT '关联告警ID',
+  channel_type  VARCHAR(32)  COMMENT '渠道类型/失败降级来源',
+  recipient     VARCHAR(200) COMMENT '接收人',
+  status        TINYINT      DEFAULT 0 COMMENT '0未读1已读',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted       TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 消息分页：状态过滤 + 时间倒序；未读数统计走覆盖索引
+  KEY idx_deleted_status_create (deleted, status, create_time),
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内消息中心表';
+
+CREATE TABLE IF NOT EXISTS forensic_query (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  query_name    VARCHAR(100) COMMENT '检索名称',
+  query_json    MEDIUMTEXT   COMMENT '检索条件JSON',
+  result_count  BIGINT       COMMENT '命中条数',
+  elapsed_ms    BIGINT       COMMENT '检索耗时毫秒',
+  created_by    VARCHAR(64)  COMMENT '创建人',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted       TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 溯源检索历史：软删 + 时间倒序分页
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='溯源检索历史表';
+
+CREATE TABLE IF NOT EXISTS response_action (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  action_name    VARCHAR(128) COMMENT '动作名称',
+  target_type    VARCHAR(32)  COMMENT 'FIREWALL/EDR/WEBHOOK/OTHER',
+  url            VARCHAR(500) COMMENT '目标API地址',
+  method         VARCHAR(16)  COMMENT 'POST/PUT',
+  headers_json   TEXT         COMMENT '自定义请求头JSON',
+  body_template  MEDIUMTEXT   COMMENT '请求体模板（支持变量）',
+  auth_token     VARCHAR(500) COMMENT 'Bearer令牌/API Key',
+  timeout_ms     INT          COMMENT '超时毫秒',
+  enabled        TINYINT      DEFAULT 1,
+  remark         VARCHAR(500) COMMENT '备注',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_target (target_type)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='响应联动动作表';
+
+CREATE TABLE IF NOT EXISTS response_rule (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  rule_name      VARCHAR(128) COMMENT '策略名称',
+  min_level      TINYINT      COMMENT '最低威胁等级1-5',
+  alert_type     VARCHAR(200) COMMENT '事件类型，空=全部',
+  action_ids     VARCHAR(500) COMMENT '动作ID列表（逗号分隔）',
+  auto_execute   TINYINT      DEFAULT 1 COMMENT '是否自动执行',
+  delay_seconds  INT          DEFAULT 0 COMMENT '执行延迟秒',
+  enabled        TINYINT      DEFAULT 1,
+  remark         VARCHAR(500) COMMENT '备注',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_enabled (enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='响应联动策略表';
+
+CREATE TABLE IF NOT EXISTS response_execution (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  alert_id       BIGINT       COMMENT '告警ID',
+  action_id      BIGINT       COMMENT '动作ID',
+  action_name    VARCHAR(128) COMMENT '动作名称',
+  trigger_type   VARCHAR(16)  COMMENT 'AUTO/MANUAL/TEST',
+  request_body   MEDIUMTEXT   COMMENT '请求体',
+  response_body  MEDIUMTEXT   COMMENT '响应摘要',
+  status         TINYINT      COMMENT '0失败1成功',
+  http_code      INT          COMMENT 'HTTP状态码',
+  duration_ms    INT          COMMENT '耗时毫秒',
+  error_msg      VARCHAR(500) COMMENT '错误信息',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted        TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_status (status),
+  KEY idx_alert (alert_id),
+  KEY idx_create (create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='响应联动执行记录表';
+
+-- ============ 合规基线 / 报表中心 / 自定义报表 ============
+
+CREATE TABLE IF NOT EXISTS compliance_standard (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  standard_code  VARCHAR(32)  COMMENT '标准编码 DJCP20/CYBERLAW/SOX/ISO27001',
+  standard_name  VARCHAR(300) COMMENT '标准全称',
+  short_name     VARCHAR(64)  COMMENT '简称',
+  version        VARCHAR(64)  COMMENT '版本',
+  description    VARCHAR(500) COMMENT '说明',
+  enabled        TINYINT      DEFAULT 1,
+  builtin        TINYINT      DEFAULT 0,
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_standard_code (standard_code, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='合规标准表';
+
+CREATE TABLE IF NOT EXISTS compliance_check (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  check_code     VARCHAR(64)  COMMENT '检查项编码 DJCP20-D01-001',
+  standard_code  VARCHAR(32)  COMMENT '标准编码',
+  domain         VARCHAR(128) COMMENT '控制域',
+  control_item   VARCHAR(200) COMMENT '控制项',
+  requirement    VARCHAR(500) COMMENT '标准要求',
+  check_type     VARCHAR(16)  COMMENT 'AUTO自动判定/MANUAL人工核查',
+  check_expr     VARCHAR(64)  COMMENT '自动判定表达式',
+  expected       VARCHAR(200) COMMENT '期望值',
+  weight         TINYINT      COMMENT '权重1-3',
+  level          VARCHAR(8)   COMMENT '重要程度',
+  enabled        TINYINT      DEFAULT 1,
+  builtin        TINYINT      DEFAULT 0,
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_check_code (check_code, deleted),
+  KEY idx_std_domain (standard_code, domain)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='合规检查项表';
+
+CREATE TABLE IF NOT EXISTS compliance_assessment (
+  id               BIGINT       NOT NULL COMMENT '主键',
+  standard_code    VARCHAR(32)  COMMENT '标准编码',
+  score            INT          COMMENT '自动核验加权得分',
+  total_checks     INT          COMMENT '检查项总数',
+  auto_checks      INT          COMMENT '自动判定项数',
+  compliant_count  INT          COMMENT '符合数',
+  non_compliant_count INT       COMMENT '不符合数',
+  pending_count    INT          COMMENT '待核查数',
+  result_json      MEDIUMTEXT   COMMENT '逐项评估明细JSON',
+  created_by       VARCHAR(64)  COMMENT '评估触发人',
+  create_time      DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted          TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 按标准取最新一次评估（MAX(id) 松散索引扫描）
+  KEY idx_std_id (standard_code, id),
+  KEY idx_std_time (standard_code, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='合规评估快照表';
+
+CREATE TABLE IF NOT EXISTS report_template (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  template_code  VARCHAR(128) COMMENT 'RPT-标准-类型-周期-范围',
+  template_name  VARCHAR(200) COMMENT '模板名称',
+  standard_code  VARCHAR(32)  COMMENT '标准编码',
+  report_type    VARCHAR(64)  COMMENT '报表类型',
+  period         VARCHAR(16)  COMMENT 'DAY/WEEK/MONTH',
+  scope          VARCHAR(16)  COMMENT 'ALL/ZONE/SYSTEM/ASSET/VENDOR',
+  description    VARCHAR(500) COMMENT '模板说明',
+  enabled        TINYINT      DEFAULT 1,
+  builtin        TINYINT      DEFAULT 0,
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_template_code (template_code, deleted),
+  KEY idx_filter (standard_code, report_type, period, scope),
+  KEY idx_deleted_enabled (deleted, enabled, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='报表模板库（1080个）';
+
+CREATE TABLE IF NOT EXISTS report_record (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  template_code  VARCHAR(128) COMMENT '模板编码',
+  template_name  VARCHAR(200) COMMENT '模板名称',
+  period         VARCHAR(16)  COMMENT '周期',
+  range_start    DATETIME     COMMENT '统计起始',
+  range_end      DATETIME     COMMENT '统计截止',
+  format         VARCHAR(16)  COMMENT 'DATA/PDF/WORD/CSV',
+  row_count      BIGINT       COMMENT '数据行数',
+  score          INT          COMMENT '合规得分',
+  created_by     VARCHAR(64)  COMMENT '生成人',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted        TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  -- 报表记录分页：软删 + 时间倒序
+  KEY idx_deleted_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='报表生成与导出记录表';
+
+CREATE TABLE IF NOT EXISTS custom_report (
+  id               BIGINT       NOT NULL COMMENT '主键',
+  report_name      VARCHAR(128) COMMENT '报表名称',
+  datasource       VARCHAR(32)  COMMENT 'audit_log/alert_event',
+  dimensions_json  TEXT         COMMENT '分组维度JSON数组',
+  metrics_json     TEXT         COMMENT '指标JSON数组',
+  filters_json     TEXT         COMMENT '过滤条件JSON',
+  chart_type       VARCHAR(16)  COMMENT 'bar/line/pie/table',
+  description      VARCHAR(500) COMMENT '说明',
+  enabled          TINYINT      DEFAULT 1,
+  created_by       VARCHAR(64)  COMMENT '创建人',
+  create_time      DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time      DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted          TINYINT      DEFAULT 0,
+  PRIMARY KEY (id),
+  KEY idx_enabled (enabled),
+  KEY idx_deleted_enabled (deleted, enabled)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='自定义报表定义表';
+
+-- ============ 态势感知 / 资产统一管理 / 分级分权 / 分布式节点 ============
+
+-- ---------------- 存量表幂等扩展（资产纳管字段） ----------------
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='classified_level');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN classified_level TINYINT COMMENT ''等保定级1-5'' AFTER status', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='lifecycle_status');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN lifecycle_status VARCHAR(32) COMMENT ''生命周期'' AFTER classified_level', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='health_status');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN health_status VARCHAR(16) COMMENT ''健康状态'' AFTER lifecycle_status', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='risk_score');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN risk_score INT COMMENT ''风险分0-100'' AFTER health_status', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='alert_count');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN alert_count INT DEFAULT 0 COMMENT ''关联告警数'' AFTER risk_score', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='discover_source');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN discover_source VARCHAR(16) COMMENT ''纳管来源'' AFTER alert_count', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='last_seen_time');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN last_seen_time DATETIME COMMENT ''最后存活时间'' AFTER discover_source', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='asset' AND COLUMN_NAME='update_time');
+SET @s = IF(@c=0, 'ALTER TABLE asset ADD COLUMN update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP AFTER create_time', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ---------------- 存量表幂等扩展（用户分级分权字段） ----------------
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='node_code');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN node_code VARCHAR(64) COMMENT ''所属节点'' AFTER role', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='data_scope_override');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN data_scope_override VARCHAR(32) COMMENT ''数据范围覆盖'' AFTER node_code', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ---------------- 资产生命周期留痕 ----------------
+CREATE TABLE IF NOT EXISTS asset_lifecycle_log (
+  id          BIGINT       NOT NULL COMMENT '主键',
+  asset_id    BIGINT       COMMENT '资产ID',
+  asset_name  VARCHAR(200) COMMENT '资产名称',
+  action      VARCHAR(32)  COMMENT 'DISCOVER/PROBE/CHANGE/RETIRE',
+  from_status VARCHAR(32)  COMMENT '变更前状态',
+  to_status   VARCHAR(32)  COMMENT '变更后状态',
+  operator    VARCHAR(64)  COMMENT '操作人',
+  detail      VARCHAR(500) COMMENT '详情',
+  create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  -- 资产时间线 / 按动作取最近记录：避免回表排序
+  KEY idx_asset_create_time (asset_id, create_time),
+  KEY idx_action_create_time (action, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='资产生命周期留痕表';
+
+-- ---------------- RBAC 角色 / 用户角色 ----------------
+CREATE TABLE IF NOT EXISTS sys_role (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  role_code    VARCHAR(64)  NOT NULL COMMENT '角色编码',
+  role_name    VARCHAR(128) COMMENT '角色名称',
+  description  VARCHAR(500) COMMENT '说明',
+  permissions  VARCHAR(2000) COMMENT '权限点编码逗号分隔，*=全部',
+  data_scope   VARCHAR(32)  COMMENT 'ALL/NODE/SELF',
+  builtin      TINYINT      DEFAULT 0 COMMENT '内置角色不可删',
+  enabled      TINYINT      DEFAULT 1,
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_role_code (role_code, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色与数据权限表';
+
+CREATE TABLE IF NOT EXISTS sys_user_role (
+  id        BIGINT       NOT NULL COMMENT '主键(雪花ID)',
+  user_id   BIGINT       NOT NULL COMMENT '用户ID',
+  role_code VARCHAR(64)  NOT NULL COMMENT '角色编码',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_user_role (user_id, role_code),
+  KEY idx_role (role_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户角色关联表';
+
+-- ---------------- 分布式节点与心跳 ----------------
+CREATE TABLE IF NOT EXISTS cluster_node (
+  id             BIGINT       NOT NULL COMMENT '主键',
+  node_code      VARCHAR(64)  NOT NULL COMMENT '节点编码',
+  node_name      VARCHAR(128) COMMENT '节点名称',
+  node_type      VARCHAR(32)  COMMENT 'CENTRAL/COLLECTOR/STORAGE/ANALYSIS',
+  host_ip        VARCHAR(64)  COMMENT '节点IP',
+  zone           VARCHAR(64)  COMMENT '可用区',
+  endpoint       VARCHAR(255) COMMENT '服务地址',
+  status         TINYINT      DEFAULT 0 COMMENT '1在线0离线',
+  heartbeat_time DATETIME     COMMENT '最后心跳',
+  log_count      BIGINT       DEFAULT 0 COMMENT '累计日志量',
+  cpu_usage      INT          COMMENT 'CPU占用%',
+  memory_usage   INT          COMMENT '内存占用%',
+  version        VARCHAR(32)  COMMENT '版本',
+  remark         VARCHAR(500) COMMENT '备注',
+  create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time    DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted        BIGINT NOT NULL      DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_node_code (node_code, deleted),
+  KEY idx_status (status),
+  KEY idx_deleted_type (deleted, node_type, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='分布式部署节点表';
+
+CREATE TABLE IF NOT EXISTS cluster_heartbeat (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  node_code    VARCHAR(64)  NOT NULL COMMENT '节点编码',
+  cpu_usage    INT          COMMENT 'CPU占用%',
+  memory_usage INT          COMMENT '内存占用%',
+  log_count    BIGINT       COMMENT '累计日志量',
+  status       TINYINT      COMMENT '节点状态',
+  detail       VARCHAR(200) COMMENT '心跳摘要',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  -- 心跳清理（按时间范围 DELETE）与单节点近期心跳
+  KEY idx_node_time (node_code, create_time),
+  KEY idx_create_time (create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='节点心跳历史表';
+
+-- =====================================================================
+-- 存量库幂等升级：查询性能索引
+-- 说明：
+--   1) 新建库已在建表语句中直接带索引，本段仅用于历史库补齐，可重复执行；
+--   2) 索引严格按 Mapper 真实访问路径设计（过滤列在前、排序列在后，InnoDB 隐含主键可满足 id 兜底排序）；
+--   3) audit_log 为高写入表，大表加索引会带来较长 DDL 与写放大，请务必在维护窗口执行。
+-- =====================================================================
+DROP PROCEDURE IF EXISTS nac_upgrade_perf_index;
+DELIMITER $$
+CREATE PROCEDURE nac_upgrade_perf_index(IN p_table VARCHAR(64), IN p_index VARCHAR(64), IN p_cols VARCHAR(255))
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table)
+     AND NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND INDEX_NAME = p_index) THEN
+    SET @ddl = CONCAT('ALTER TABLE `', p_table, '` ADD INDEX `', p_index, '` (', p_cols, ')');
+    PREPARE st FROM @ddl;
+    EXECUTE st;
+    DEALLOCATE PREPARE st;
+  END IF;
+END$$
+DELIMITER ;
+
+-- audit_log：列表倒序分页 / 两级分权时间窗 / 主机聚合 / 入库时间扫描
+CALL nac_upgrade_perf_index('audit_log','idx_deleted_log_time','deleted, log_time');
+CALL nac_upgrade_perf_index('audit_log','idx_user_time','user_name, log_time');
+CALL nac_upgrade_perf_index('audit_log','idx_node_time','node_code, log_time');
+CALL nac_upgrade_perf_index('audit_log','idx_host_time','host_name, log_time');
+CALL nac_upgrade_perf_index('audit_log','idx_create_time','create_time');
+
+-- alert_event：告警列表 / 处置状态 / 危险级别 / 类型统计 / TOP 规则
+CALL nac_upgrade_perf_index('alert_event','idx_deleted_event_time','deleted, event_time');
+CALL nac_upgrade_perf_index('alert_event','idx_status_time','deleted, status, event_time');
+CALL nac_upgrade_perf_index('alert_event','idx_level_time','deleted, threat_level, event_time');
+CALL nac_upgrade_perf_index('alert_event','idx_type_time','deleted, alert_type, event_time');
+CALL nac_upgrade_perf_index('alert_event','idx_rule_name','rule_name');
+CALL nac_upgrade_perf_index('alert_event','idx_user_name','user_name');
+
+-- security_rule / asset
+CALL nac_upgrade_perf_index('security_rule','idx_enabled_deleted','enabled, deleted');
+CALL nac_upgrade_perf_index('security_rule','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('security_rule','idx_rule_type','rule_type');
+CALL nac_upgrade_perf_index('security_rule','idx_builtin_deleted','builtin, deleted');
+CALL nac_upgrade_perf_index('asset','idx_deleted_risk','deleted, risk_score');
+CALL nac_upgrade_perf_index('asset','idx_deleted_lifecycle','deleted, lifecycle_status');
+CALL nac_upgrade_perf_index('asset','idx_deleted_level','deleted, classified_level');
+
+-- 采集域
+CALL nac_upgrade_perf_index('collect_datasource','idx_deleted_enabled','deleted, enabled');
+CALL nac_upgrade_perf_index('collect_datasource','idx_deleted_protocol','deleted, protocol, enabled');
+CALL nac_upgrade_perf_index('collect_datasource','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('collect_rule','idx_deleted_enabled','deleted, enabled');
+CALL nac_upgrade_perf_index('collect_rule','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('cloud_account','idx_deleted_provider','deleted, provider, enabled');
+CALL nac_upgrade_perf_index('cloud_account','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('cloud_resource','idx_deleted_account','deleted, cloud_account_id, collect_status');
+CALL nac_upgrade_perf_index('cloud_resource','idx_deleted_last_seen','deleted, last_seen');
+CALL nac_upgrade_perf_index('collect_agent','idx_deleted_status','deleted, status');
+CALL nac_upgrade_perf_index('collect_agent','idx_deleted_heartbeat','deleted, last_heartbeat');
+
+-- 归档 / 生命周期
+CALL nac_upgrade_perf_index('log_archive_manifest','idx_partition_id','partition_date, id');
+CALL nac_upgrade_perf_index('log_archive_manifest','idx_status_backup','status, backup_status');
+CALL nac_upgrade_perf_index('log_archive_manifest','idx_expire','partition_date, status');
+CALL nac_upgrade_perf_index('log_archive_manifest','idx_backup_done_time','backup_status, backup_time');
+CALL nac_upgrade_perf_index('asset_lifecycle_log','idx_asset_create_time','asset_id, create_time');
+CALL nac_upgrade_perf_index('asset_lifecycle_log','idx_action_create_time','action, create_time');
+
+-- 分析域
+CALL nac_upgrade_perf_index('event_chain','idx_deleted_risk_end','deleted, risk_score, end_time');
+CALL nac_upgrade_perf_index('event_chain','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('behavior_anomaly','idx_deleted_score_time','deleted, deviation_score, event_time');
+CALL nac_upgrade_perf_index('behavior_anomaly','idx_deleted_status_dim','deleted, status, dimension');
+CALL nac_upgrade_perf_index('behavior_baseline','idx_last_train','last_train_time');
+
+-- 通知 / 溯源 / 响应
+CALL nac_upgrade_perf_index('notification_message','idx_deleted_status_create','deleted, status, create_time');
+CALL nac_upgrade_perf_index('notification_message','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('forensic_query','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('response_execution','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('response_execution','idx_deleted_status_create','deleted, status, create_time');
+
+-- =====================================================================
+-- 存量库幂等升级：audit_log.event_id 唯一键（Kafka 重投/重平衡回放去重）
+-- 说明：
+--   1) 新库已在建表语句中包含 uk_event_id，本段仅用于历史库补齐，可重复执行；
+--   2) 若历史数据已存在重复 event_id，脚本会跳过创建并输出提示（避免 ALTER 直接失败）；
+--      可先执行下面 SQL 排查，人工归档/清理重复行后重跑：
+--        SELECT event_id, deleted, COUNT(*) AS c FROM audit_log
+--         WHERE event_id IS NOT NULL GROUP BY event_id, deleted HAVING c > 1;
+--   3) audit_log 为高写入表，加唯一索引请在维护窗口执行（MySQL 8.0 InnoDB 支持 ONLINE DDL）。
+-- =====================================================================
+DROP PROCEDURE IF EXISTS nac_upgrade_audit_log_event_uk;
+DELIMITER $$
+CREATE PROCEDURE nac_upgrade_audit_log_event_uk()
+BEGIN
+  DECLARE v_idx INT DEFAULT 0;
+  DECLARE v_dup BIGINT DEFAULT 0;
+  SELECT COUNT(*) INTO v_idx FROM information_schema.STATISTICS
+   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'audit_log' AND INDEX_NAME = 'uk_event_id';
+  IF v_idx = 0 THEN
+    SELECT COUNT(*) INTO v_dup FROM (
+      SELECT 1 FROM audit_log
+       WHERE event_id IS NOT NULL
+       GROUP BY event_id, deleted HAVING COUNT(*) > 1
+       LIMIT 1
+    ) t;
+    IF v_dup = 0 THEN
+      ALTER TABLE audit_log ADD UNIQUE KEY uk_event_id (event_id, deleted);
+    ELSE
+      SELECT '存在重复 event_id，已跳过 uk_event_id 创建；请先清理重复数据后重跑' AS upgrade_warning;
+    END IF;
+  END IF;
+END$$
+DELIMITER ;
+CALL nac_upgrade_audit_log_event_uk();
+DROP PROCEDURE IF EXISTS nac_upgrade_audit_log_event_uk;
+
+-- 合规 / 报表
+CALL nac_upgrade_perf_index('compliance_assessment','idx_std_id','standard_code, id');
+CALL nac_upgrade_perf_index('report_template','idx_deleted_enabled','deleted, enabled, id');
+CALL nac_upgrade_perf_index('report_record','idx_deleted_create','deleted, create_time');
+CALL nac_upgrade_perf_index('custom_report','idx_deleted_enabled','deleted, enabled');
+
+-- 集群
+CALL nac_upgrade_perf_index('cluster_node','idx_deleted_type','deleted, node_type, id');
+CALL nac_upgrade_perf_index('cluster_heartbeat','idx_create_time','create_time');
+
+DROP PROCEDURE IF EXISTS nac_upgrade_perf_index;
+
+-- ---------------- 三权分立：操作日志（监督数据，只增不删） ----------------
+CREATE TABLE IF NOT EXISTS operation_log (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  username     VARCHAR(64)  COMMENT '操作人',
+  role         VARCHAR(64)  COMMENT '操作时角色(如 ROLE_ADMIN)',
+  http_method  VARCHAR(8)   COMMENT 'HTTP方法 POST/PUT/DELETE',
+  uri          VARCHAR(200) COMMENT '请求路径',
+  params       TEXT         COMMENT '请求参数(敏感字段脱敏)',
+  result_code  INT          COMMENT '业务结果码',
+  http_status  INT          COMMENT 'HTTP状态码',
+  client_ip    VARCHAR(64)  COMMENT '来源IP',
+  cost_ms      INT          COMMENT '耗时毫秒',
+  success      TINYINT      DEFAULT 1 COMMENT '1成功 0失败',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_op_user (username, create_time),
+  KEY idx_op_time (create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志(三权分立监督,不可篡改)';

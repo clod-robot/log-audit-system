@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.EventChainMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.EventChain">
+    <id column="id" property="id"/>
+    <result column="chain_key" property="chainKey"/>
+    <result column="chain_title" property="chainTitle"/>
+    <result column="dimension" property="dimension"/>
+    <result column="dim_key" property="dimKey"/>
+    <result column="device_count" property="deviceCount"/>
+    <result column="event_count" property="eventCount"/>
+    <result column="alert_count" property="alertCount"/>
+    <result column="max_threat_level" property="maxThreatLevel"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="start_time" property="startTime"/>
+    <result column="end_time" property="endTime"/>
+    <result column="chain_json" property="chainJson"/>
+    <result column="status" property="status"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, chain_key, chain_title, dimension, dim_key, device_count, event_count, alert_count, max_threat_level, risk_score, start_time, end_time, chain_json, status, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.EventChain">
+    INSERT INTO event_chain
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="chainKey != null">chain_key,</if>
+      <if test="chainTitle != null">chain_title,</if>
+      <if test="dimension != null">dimension,</if>
+      <if test="dimKey != null">dim_key,</if>
+      <if test="deviceCount != null">device_count,</if>
+      <if test="eventCount != null">event_count,</if>
+      <if test="alertCount != null">alert_count,</if>
+      <if test="maxThreatLevel != null">max_threat_level,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="startTime != null">start_time,</if>
+      <if test="endTime != null">end_time,</if>
+      <if test="chainJson != null">chain_json,</if>
+      <if test="status != null">status,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="chainKey != null">#{chainKey},</if>
+      <if test="chainTitle != null">#{chainTitle},</if>
+      <if test="dimension != null">#{dimension},</if>
+      <if test="dimKey != null">#{dimKey},</if>
+      <if test="deviceCount != null">#{deviceCount},</if>
+      <if test="eventCount != null">#{eventCount},</if>
+      <if test="alertCount != null">#{alertCount},</if>
+      <if test="maxThreatLevel != null">#{maxThreatLevel},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="startTime != null">#{startTime},</if>
+      <if test="endTime != null">#{endTime},</if>
+      <if test="chainJson != null">#{chainJson},</if>
+      <if test="status != null">#{status},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.EventChain">
+    UPDATE event_chain
+    <set>
+      <if test="chainKey != null">chain_key = #{chainKey},</if>
+      <if test="chainTitle != null">chain_title = #{chainTitle},</if>
+      <if test="dimension != null">dimension = #{dimension},</if>
+      <if test="dimKey != null">dim_key = #{dimKey},</if>
+      <if test="deviceCount != null">device_count = #{deviceCount},</if>
+      <if test="eventCount != null">event_count = #{eventCount},</if>
+      <if test="alertCount != null">alert_count = #{alertCount},</if>
+      <if test="maxThreatLevel != null">max_threat_level = #{maxThreatLevel},</if>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="startTime != null">start_time = #{startTime},</if>
+      <if test="endTime != null">end_time = #{endTime},</if>
+      <if test="chainJson != null">chain_json = #{chainJson},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM event_chain WHERE id = #{id}
+    AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <!--
+    注意：event_chain 带 uk_chain_key(chain_key) 唯一键，不能用软删除——
+    若 UPDATE deleted=1，chain_key 仍被唯一键占用，countByChainKey(过滤 deleted=0) 查不到，
+    同一链路重建时 INSERT 将触发 1062 且被上层 catch 静默吞掉。
+    本表是从日志可重建的派生分析数据，删除走物理 DELETE，无审计留存需求。
+  -->
+  <delete id="deleteById">
+    DELETE FROM event_chain WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM event_chain
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+
+  <!-- ===== 以下为本模块改写新增语句（原生 MyBatis） ===== -->
+  <select id="countByChainKey" resultType="long">
+    SELECT COUNT(*) FROM event_chain WHERE chain_key = #{chainKey} AND deleted = 0
+  </select>
+
+  <select id="selectPageChains" resultType="com.audit.entity.EventChain">
+    SELECT id, chain_key, chain_title, dimension, dim_key, device_count, event_count, alert_count,
+           max_threat_level, risk_score, start_time, end_time, status, create_time
+    FROM event_chain
+    <where>
+      deleted = 0
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="minLevel != null">AND max_threat_level &gt;= #{minLevel}</if>
+      <if test="keyword != null">AND (chain_title LIKE CONCAT('%', #{keyword}, '%') OR dim_key LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+    <!-- risk_score/end_time 均可能重复，补 id 兜底；全倒序可反向扫描 (deleted, risk_score, end_time) 索引 -->
+    ORDER BY risk_score DESC, end_time DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countChains" resultType="long">
+    SELECT COUNT(*) FROM event_chain
+    <where>
+      deleted = 0
+      <if test="dimension != null">AND dimension = #{dimension}</if>
+      <if test="minLevel != null">AND max_threat_level &gt;= #{minLevel}</if>
+      <if test="keyword != null">AND (chain_title LIKE CONCAT('%', #{keyword}, '%') OR dim_key LIKE CONCAT('%', #{keyword}, '%'))</if>
+    </where>
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM event_chain WHERE deleted = 0
+  </select>
+
+  <select id="countByMinRisk" resultType="long">
+    SELECT COUNT(*) FROM event_chain WHERE deleted = 0 AND risk_score &gt;= #{minRisk}
+  </select>
+
+  <select id="countByMinDevices" resultType="long">
+    SELECT COUNT(*) FROM event_chain WHERE deleted = 0 AND device_count &gt;= #{minDevices}
+  </select>
+
+  <select id="countCreatedSince" resultType="long">
+    SELECT COUNT(*) FROM event_chain WHERE deleted = 0 AND create_time &gt;= #{from}
+  </select>
+
+</mapper>

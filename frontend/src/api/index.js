@@ -1,0 +1,282 @@
+import request from './request'
+
+export const authApi = {
+  login: (data) => request.post('/auth/login', data),
+  captcha: () => request.get('/auth/captcha'),
+  /** 登录锁定状态：登录页刷新时恢复全屏阻断界面 */
+  lockStatus: (username) => request.get('/auth/lock-status', { params: { username } }),
+  /** 管理员解锁：清除指定账号的登录失败计数与锁定 */
+  unlock: (username) => request.delete(`/auth/lock/${encodeURIComponent(username)}`),
+  info: () => request.get('/auth/info'),
+  logout: () => request.post('/auth/logout')
+}
+
+export const dashboardApi = {
+  overview: () => request.get('/dashboard/overview'),
+  trend: (hours) => request.get('/dashboard/trend', { params: { hours } }),
+  distribution: () => request.get('/dashboard/distribution'),
+  attackTypes: () => request.get('/dashboard/attack-types'),
+  geo: () => request.get('/dashboard/geo')
+}
+
+export const logApi = {
+  search: (query, page, size) => request.post('/logs/search', query, { params: { page, size } }),
+  detail: (id) => request.get(`/logs/${id}`)
+}
+
+export const alertApi = {
+  page: (query, page, size) => request.post('/alerts/page', query, { params: { page, size } }),
+  handle: (id, data) => request.put(`/alerts/handle/${id}`, data),
+  statistics: () => request.get('/alerts/statistics')
+}
+
+export const ruleApi = {
+  page: (params) => request.get('/rules/page', { params }),
+  save: (data) => request.post('/rules/save', data),
+  statistics: () => request.get('/rules/statistics'),
+  toggle: (id, enabled) => request.put(`/rules/toggle/${id}`, null, { params: { enabled } }),
+  remove: (id) => request.delete(`/rules/${id}`),
+  reload: () => request.post('/rules/reload')
+}
+
+export const assetApi = {
+  page: (params) => request.get('/assets/page', { params }),
+  statistics: () => request.get('/assets/statistics'),
+  save: (data) => request.post('/assets/save', data),
+  remove: (id) => request.delete(`/assets/${id}`),
+  discover: (hours = 168, limit = 100) => request.post('/assets/discover', null, { params: { hours, limit } }),
+  probe: (limit = 50) => request.post('/assets/probe', null, { params: { limit } }),
+  refreshRisk: () => request.post('/assets/refresh-risk'),
+  profile: () => request.get('/assets/profile'),
+  detail: (id) => request.get(`/assets/${id}/detail`),
+  changeLifecycle: (id, status) => request.put(`/assets/${id}/lifecycle`, null, { params: { status } })
+}
+
+export const reportApi = {
+  templates: () => request.get('/reports/templates'),
+  generate: (data) => request.post('/reports/generate', data),
+  exportPdf: (data) => request.post('/reports/export', data, { responseType: 'blob', timeout: 60000 })
+}
+
+/** SSE 一次性连接票据（EventSource 无法携带 Authorization 头） */
+export const sseApi = {
+  ticket: () => request.post('/sse/ticket')
+}
+
+/** 多源异构采集：数据源 / 采集规则 / 云账号 / Agent */
+export const collectorApi = {
+  datasources: {
+    page: (params) => request.get('/collect/datasources/page', { params }),
+    save: (data) => request.post('/collect/datasources/save', data),
+    remove: (id) => request.delete(`/collect/datasources/${id}`),
+    start: (id) => request.post(`/collect/datasources/${id}/start`),
+    stop: (id) => request.post(`/collect/datasources/${id}/stop`),
+    reload: () => request.post('/collect/datasources/reload'),
+    token: (id) => request.post(`/collect/datasources/${id}/token`),
+    protocols: () => request.get('/collect/datasources/protocols'),
+    updateProtocolPort: (code, port) => request.put(`/collect/datasources/protocols/${code}/port`, { port }),
+    tlsCert: () => request.get('/collect/datasources/protocols/SYSLOG_TLS/cert', { responseType: 'blob' }),
+    catalog: () => request.get('/collect/datasources/catalog'),
+    identify: (data) => request.post('/collect/datasources/identify', data)
+  },
+  rules: {
+    page: (params) => request.get('/collect/rules/page', { params }),
+    save: (data) => request.post('/collect/rules/save', data),
+    remove: (id) => request.delete(`/collect/rules/${id}`),
+    run: (id) => request.post(`/collect/rules/${id}/run`),
+    products: () => request.get('/collect/rules/products')
+  },
+  cloud: {
+    accounts: () => request.get('/cloud/accounts'),
+    saveAccount: (data) => request.post('/cloud/accounts/save', data),
+    removeAccount: (id) => request.delete(`/cloud/accounts/${id}`),
+    providers: () => request.get('/cloud/providers'),
+    products: () => request.get('/cloud/products'),
+    resources: (params) => request.get('/cloud/resources/page', { params })
+  },
+  agents: {
+    page: (params) => request.get('/collect/agents/page', { params }),
+    resetToken: (id) => request.post(`/collect/agents/${id}/token`),
+    remove: (id) => request.delete(`/collect/agents/${id}`)
+  }
+}
+
+/** 日志范式化：解析统计与 200+ 维度字典 */
+export const normalizerApi = {
+  stats: () => request.get('/normalize/stats'),
+  dimensions: (category) => request.get('/normalize/dimensions', { params: { category } }),
+  test: (data) => request.post('/normalize/test', data)
+}
+
+/** 全生命周期存储：归档 / 校验 / 备份 / 留存 / 容量 */
+export const storageLifecycleApi = {
+  status: () => request.get('/storage/lifecycle/status'),
+  archives: (params) => request.get('/storage/lifecycle/archives', { params }),
+  archive: (date) => request.post('/storage/lifecycle/archive', null, { params: date ? { date } : {} }),
+  verifyAll: () => request.post('/storage/lifecycle/verify'),
+  verify: (archiveId) => request.post(`/storage/lifecycle/verify/${archiveId}`),
+  backupAll: () => request.post('/storage/lifecycle/backup'),
+  backup: (archiveId) => request.post(`/storage/lifecycle/backup/${archiveId}`),
+  purge: () => request.post('/storage/lifecycle/retention/purge'),
+  capacity: () => request.get('/storage/lifecycle/capacity'),
+  addVolume: (path) => request.post('/storage/lifecycle/capacity/volumes', null, { params: { path } }),
+  restore: (archiveId, limit = 100) => request.get(`/storage/lifecycle/archives/${archiveId}/restore`, { params: { limit } })
+}
+
+/** 系统设置：基础 / 网络接入 / 网络管理(网卡+诊断+NTP) / NTP 时间同步 */
+export const settingsApi = {
+  all: () => request.get('/settings'),
+  save: (items) => request.put('/settings', { items }),
+  myIp: () => request.get('/settings/my-ip'),
+  ntpStatus: () => request.get('/settings/ntp/status'),
+  ntpApply: (data) => request.post('/settings/ntp/apply', data)
+}
+
+/** 网络管理：网卡识别 / 网口 IP 设置（同步实体机）/ 诊断工具 */
+export const networkApi = {
+  interfaces: () => request.get('/network/interfaces'),
+  applyInterface: (params) => request.post('/network/interface/apply', null, { params }),
+  ping: (target) => request.post('/network/diag/ping', null, { params: { target } }),
+  traceroute: (target) => request.post('/network/diag/traceroute', null, { params: { target } })
+}
+
+/** 多维度关联分析：跨设备事件链还原 */
+export const correlationApi = {
+  chains: (params) => request.get('/correlation/chains', { params }),
+  detail: (id) => request.get(`/correlation/chains/${id}`),
+  analyze: (hours) => request.post('/correlation/analyze', null, { params: { hours } }),
+  statistics: () => request.get('/correlation/statistics')
+}
+
+/** 预置安全场景：5大类50+场景 + CIS 最佳实践规则 */
+export const scenarioApi = {
+  list: (params) => request.get('/scenario/list', { params }),
+  overview: () => request.get('/scenario/overview'),
+  toggle: (code, enabled) => request.put(`/scenario/toggle/${code}`, null, { params: { enabled } }),
+  cisRules: (params) => request.get('/scenario/cis', { params }),
+  reload: () => request.post('/scenario/reload')
+}
+
+/** 异常行为识别：基线建模 + 偏离检测 */
+export const behaviorApi = {
+  baselines: (params) => request.get('/behavior/baselines', { params }),
+  baselineDetail: (id) => request.get(`/behavior/baselines/${id}`),
+  anomalies: (params) => request.get('/behavior/anomalies', { params }),
+  handle: (id, status) => request.put(`/behavior/anomalies/handle/${id}`, null, { params: { status } }),
+  train: () => request.post('/behavior/train'),
+  summary: () => request.get('/behavior/summary')
+}
+
+/** 通知中心：消息 / 渠道 / 策略 */
+export const notificationApi = {
+  summary: () => request.get('/notifications/summary'),
+  messages: (params) => request.get('/notifications/messages', { params }),
+  markRead: (id) => request.put(`/notifications/messages/read/${id}`),
+  readAll: () => request.put('/notifications/messages/read-all'),
+  channels: () => request.get('/notifications/channels'),
+  saveChannel: (data) => request.post('/notifications/channels/save', data),
+  toggleChannel: (id, enabled) => request.put(`/notifications/channels/toggle/${id}`, null, { params: { enabled } }),
+  testChannel: (id) => request.post(`/notifications/channels/test/${id}`),
+  policies: () => request.get('/notifications/policies'),
+  savePolicy: (data) => request.post('/notifications/policies/save', data),
+  togglePolicy: (id, enabled) => request.put(`/notifications/policies/toggle/${id}`, null, { params: { enabled } })
+}
+
+/** 事件溯源：200+ 条件检索 / 原文 / 时间轴 / 取证导出 */
+export const forensicApi = {
+  search: (query, page, size) => request.post('/forensic/search', query, { params: { page, size } }),
+  raw: (id) => request.get(`/forensic/raw/${id}`),
+  timeline: (query) => request.post('/forensic/timeline', query),
+  export: (payload) => request.post('/forensic/export', payload, { responseType: 'blob', timeout: 120000 }),
+  saveHistory: (data) => request.post('/forensic/history', data),
+  history: (params) => request.get('/forensic/history', { params }),
+  removeHistory: (id) => request.delete(`/forensic/history/${id}`)
+}
+
+/** 合规管理：四大标准 / 检查项 / 动态评估 */
+export const complianceApi = {
+  standards: () => request.get('/compliance/standards'),
+  overview: () => request.get('/compliance/overview'),
+  evaluate: (standardCode) => request.post('/compliance/evaluate', null, { params: { standardCode } }),
+  checks: (params) => request.get('/compliance/checks', { params }),
+  domains: (standardCode) => request.get('/compliance/domains', { params: { standardCode } }),
+  history: (params) => request.get('/compliance/history', { params }),
+  reload: () => request.post('/compliance/reload')
+}
+
+/** 报表中心：1080 模板 / 生成 / PDF / Word 导出 */
+export const reportHubApi = {
+  facets: () => request.get('/reports/catalog/facets'),
+  list: (params) => request.get('/reports/catalog', { params }),
+  generate: (data) => request.post('/reports/catalog/generate', data),
+  exportPdf: (data) => request.post('/reports/catalog/export/pdf', data, { responseType: 'blob', timeout: 120000 }),
+  exportWord: (data) => request.post('/reports/catalog/export/word', data, { responseType: 'blob', timeout: 120000 }),
+  records: (params) => request.get('/reports/catalog/records', { params })
+}
+
+/** 自定义报表：设计器 / 预览 / 导出 */
+export const customReportApi = {
+  dictionary: () => request.get('/custom-reports/dictionary'),
+  list: (keyword) => request.get('/custom-reports/list', { params: { keyword } }),
+  save: (data) => request.post('/custom-reports/save', data),
+  toggle: (id, enabled) => request.put(`/custom-reports/toggle/${id}`, null, { params: { enabled } }),
+  remove: (id) => request.delete(`/custom-reports/${id}`),
+  run: (data) => request.post('/custom-reports/run', data),
+  exportCsv: (data) => request.post('/custom-reports/export/csv', data, { responseType: 'blob', timeout: 120000 }),
+  exportWord: (data) => request.post('/custom-reports/export/word', data, { responseType: 'blob', timeout: 120000 })
+}
+
+/** 响应联动：动作 / 策略 / 执行记录 */
+export const responseApi = {
+  summary: () => request.get('/response/summary'),
+  actions: () => request.get('/response/actions'),
+  saveAction: (data) => request.post('/response/actions/save', data),
+  toggleAction: (id, enabled) => request.put(`/response/actions/toggle/${id}`, null, { params: { enabled } }),
+  testAction: (id) => request.post(`/response/actions/test/${id}`),
+  rules: () => request.get('/response/rules'),
+  saveRule: (data) => request.post('/response/rules/save', data),
+  toggleRule: (id, enabled) => request.put(`/response/rules/toggle/${id}`, null, { params: { enabled } }),
+  executions: (params) => request.get('/response/executions', { params }),
+  execute: (alertId, actionId) => request.post('/response/execute', null, { params: { alertId, actionId } })
+}
+
+/** 态势感知：日志 / 资产 / 告警 / 合规 / 报表多维综合 */
+export const situationApi = {
+  all: () => request.get('/situation/all'),
+  overview: () => request.get('/situation/overview'),
+  retention: () => request.get('/situation/retention'),
+  assetLevel: () => request.get('/situation/asset-level'),
+  alertCompliance: () => request.get('/situation/alert-compliance'),
+  topRiskAssets: () => request.get('/situation/top-risk-assets')
+}
+
+/** 分级分权：用户 / 角色 / 数据范围 */
+export const accessApi = {
+  users: () => request.get('/access/users'),
+  saveUser: (data) => request.post('/access/users/save', data),
+  toggleUser: (id, status) => request.put(`/access/users/${id}/status`, null, { params: { status } }),
+  roles: () => request.get('/access/roles'),
+  permissions: () => request.get('/access/permissions'),
+  saveRole: (data) => request.post('/access/roles/save', data),
+  removeRole: (id) => request.delete(`/access/roles/${id}`),
+  my: () => request.get('/access/my'),
+  check: (permission) => request.get('/access/check', { params: { permission } })
+}
+
+/** 分布式节点：注册 / 心跳 / 集中监控 */
+export const clusterApi = {
+  nodes: () => request.get('/cluster/nodes'),
+  summary: () => request.get('/cluster/summary'),
+  save: (data) => request.post('/cluster/nodes/save', data),
+  remove: (id) => request.delete(`/cluster/nodes/${id}`),
+  heartbeat: (data) => request.post('/cluster/heartbeat', data),
+  heartbeats: (nodeCode, limit = 100) => request.get('/cluster/heartbeats', { params: { nodeCode, limit } })
+}
+
+/** 三权分立-审计监督：操作日志 / 监督概览 / 权限矩阵 / 密码策略查看 */
+export const govApi = {
+  operationLogs: (params) => request.get('/gov/operation-logs', { params }),
+  supervision: () => request.get('/gov/supervision'),
+  matrix: () => request.get('/gov/matrix'),
+  passwordPolicy: () => request.get('/gov/password-policy')
+}
