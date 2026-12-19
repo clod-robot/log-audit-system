@@ -7,6 +7,7 @@ import com.audit.concurrent.ThreadPoolManager;
 import com.audit.kafka.LogProducer;
 import com.audit.normalizer.aggregate.LogAggregator;
 import com.audit.rule.RuleEngine;
+import com.audit.search.SearchProperties;
 import com.audit.service.LogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +38,7 @@ public class IngestPipeline {
     private final CollectStatsService statsService;
     /** 重复日志聚合：同窗口内结构相同的日志只落一条，重复次数累加到 repeat_count */
     private final LogAggregator logAggregator;
+    private final SearchProperties searchProperties;
 
     /**
      * 投递一条归一化日志
@@ -78,7 +80,7 @@ public class IngestPipeline {
         // 重复项不再写原始通道，否则 Elasticsearch 侧会与 MySQL 的聚合口径不一致。
         // 异步投递到写线程池：Kafka 元数据抖动时 send 最多阻塞 max.block.ms，
         // 不能在采集/HTTP 线程上承担这段延迟（raw map 也在池内构建，降低调用线程开销）。
-        if (!duplicate) {
+        if (!duplicate && searchProperties.isRawChannelEnabled()) {
             String topic = "audit-raw-" + topicSlug(event.getLogType());
             String rawKey = String.valueOf(record.get("fingerprint"));
             try {

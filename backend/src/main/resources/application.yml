@@ -128,6 +128,24 @@ audit:
   # Agent 注册接入口令：为空时注册接口不限来源，生产必须配置
   agent:
     enroll-token: ${AUDIT_AGENT_ENROLL_TOKEN:}
+  # ============ 检索引擎双版本开关 ============
+  # mysql（版本A，默认）：纯 MySQL 检索，组件精简为 MySQL+Kafka+Redis，最省成本
+  # elasticsearch（版本B）：ES 全文检索（中文分词），MySQL 结构化 + ES 全文双写
+  search:
+    engine: ${AUDIT_SEARCH_ENGINE:mysql}
+    # 以下仅版本B(elasticsearch)生效
+    es-hosts: ${AUDIT_ES_HOSTS:localhost:9200}
+    es-scheme: ${AUDIT_ES_SCHEME:http}
+    es-username: ${AUDIT_ES_USERNAME:}
+    es-password: ${AUDIT_ES_PASSWORD:}
+    es-index: ${AUDIT_ES_INDEX:audit-log-fulltext}
+    es-bulk-size: ${AUDIT_ES_BULK_SIZE:500}
+    es-timeout-ms: ${AUDIT_ES_TIMEOUT_MS:5000}
+    # 生产建议 false：ES 故障时不影响 MySQL 主流程（ES 可重建）
+    es-fail-fast: ${AUDIT_ES_FAIL_FAST:false}
+    # audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写）
+    # 仅当仍有外部 Logstash 消费者时设为 true
+    raw-channel-enabled: ${AUDIT_RAW_CHANNEL_ENABLED:false}
   # 前端允许的 Origin 白名单，生产必须配置为真实域名
   cors.allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   # 可信反向代理（精确 IP 或 CIDR）：只有来自这些地址的请求才采信 X-Forwarded-For，

@@ -101,13 +101,23 @@
             <artifactId>spring-kafka</artifactId>
         </dependency>
 
-        <!-- Elasticsearch Java Client 已移除：代码中未使用（ES 写入由 Logstash 完成），
-             且 elasticsearch-java 8.12.2 与当前 Spring Boot 自动配置二进制不兼容
-             （RestClientTransport 构造签名变更导致启动失败）。如后续需要客户端，
-             请使用与 Spring Boot 3.2.x 匹配的 8.12.x 版本或自行声明 client Bean。 -->
+        <!-- Elasticsearch 低层 REST 客户端（版本B 全文检索）：
+             刻意用 low-level RestClient + Jackson，绕开 high-level client 的 JSON-P/Jakarta 版本冲突。
+             仅在 audit.search.engine=elasticsearch 时由 EsClientConfig 实例化，版本A 不加载。 -->
+        <dependency>
+            <groupId>org.elasticsearch.client</groupId>
+            <artifactId>elasticsearch-rest-client</artifactId>
+            <version>8.12.2</version>
+        </dependency>
+
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <!-- JavaTimeModule：ES 文档日期序列化（AuditLog 的 LocalDateTime 字段） -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
         <!-- MySQL 驱动 -->

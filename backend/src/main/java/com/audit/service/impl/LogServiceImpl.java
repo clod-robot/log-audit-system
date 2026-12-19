@@ -7,6 +7,8 @@ import com.audit.analyze.behavior.BehaviorBaselineService;
 import com.audit.mybatis.IdGen;
 import com.audit.normalizer.aggregate.LogAggregator;
 import com.audit.query.AuditLogQuery;
+import com.audit.search.LogIndexWriter;
+import com.audit.search.LogSearchEngine;
 import com.audit.security.DataScopeHelper;
 import com.audit.service.LogService;
 import lombok.RequiredArgsConstructor;
@@ -44,6 +46,12 @@ public class LogServiceImpl implements LogService {
     /** 重复日志聚合器：Syslog 等旁路通道不经 IngestPipeline，需在此补跑聚合判定 */
     private final LogAggregator logAggregator;
 
+    /** 检索引擎：版本A=MySQL，版本B=Elasticsearch，按 audit.search.engine 切换 */
+    private final LogSearchEngine searchEngine;
+
+    /** 二级索引写入器：版本A=no-op，版本B=异步写 ES */
+    private final LogIndexWriter indexWriter;
+
     /** 与表结构对齐的字段长度上限，超长直接截断，避免整批插入因 Data too long 失败 */
     private static final int L_EVENT_ID = 64;
     private static final int L_LOG_TYPE = 32;
@@ -72,6 +80,8 @@ public class LogServiceImpl implements LogService {
         enrichIfUnparsed(record);
         AuditLog logEntity = toEntity(record);
         auditLogMapper.insert(logEntity);
+        // 版本B：MySQL 落库成功后异步写 ES；版本A：no-op
+        indexWriter.write(logEntity);
         detectBaseline(logEntity);
     }
 
@@ -130,6 +140,8 @@ public class LogServiceImpl implements LogService {
         }
         persistChunks(normal, false);
         persistChunks(aggregated, true);
+        // 版本B：MySQL 批量落库成功后异步写 ES；版本A：no-op
+        indexWriter.writeBatch(entities);
         // 行为基线检测保持逐条异步语义，异常不影响已入库数据
         for (AuditLog e : entities) {
             detectBaseline(e);
@@ -329,9 +341,8 @@ public class LogServiceImpl implements LogService {
         q.eventCategory = nz(query.get("eventCategory"));
         q.offset = Math.max(0, (page - 1) * size);
         q.limit = size;
-        long total = auditLogMapper.countSearch(q);
-        List<AuditLog> records = total == 0 ? List.of() : auditLogMapper.search(q);
-        return PageResult.of(records, total, page, size);
+        // 按配置委托给版本A(MySQL) / 版本B(ES) 引擎，数据范围过滤由引擎内保证
+        return searchEngine.search(q, page, size);
     }
 
     @Override

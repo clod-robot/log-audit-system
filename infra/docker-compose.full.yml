@@ -1,0 +1,106 @@
+version: "3.8"
+
+# ============================================================================
+# 版本B · 全文检索版
+# 组件：MySQL + Kafka + Redis + Elasticsearch
+# 检索：ES 全文检索（内置 ngram 中文分词，无需 IK 插件）+ MySQL 结构化
+# 双写：MySQL 落库成功后异步 bulk 写 ES；ES 全文档存储，检索直接回填
+# 兜底：ES 数据损坏可从 MySQL 一键重建（POST /api/search/es/reindex）
+#
+# 相对原编排的降本：去掉 ClickHouse / MinIO / Filebeat / Logstash / Kibana
+# （这几个此前要么完全没用，要么只是给"写了没人读"的 ES 服务，现由 Java 双写替代）
+#
+# 启动：AUDIT_SEARCH_ENGINE=elasticsearch docker compose -f docker-compose.full.yml up -d
+# ============================================================================
+services:
+  # ---------------- MySQL 8.0 ----------------
+  mysql:
+    image: mysql:8.0
+    container_name: audit-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: log_audit
+      MYSQL_USER: audit
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中设置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+      - ./mysql/migrate:/docker-entrypoint-initdb.d/migrate:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+08:00
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------- Redis ----------------
+  redis:
+    image: redis:7.2-alpine
+    container_name: audit-redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD} --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./redis/data:/data
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------- Kafka (KRaft) ----------------
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: audit-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: ${KAFKA_LISTENERS:-PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093}
+      KAFKA_ADVERTISED_LISTENERS: ${KAFKA_ADVERTISED_LISTENERS:-PLAINTEXT://kafka:9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: ${KAFKA_LISTENER_SECURITY_PROTOCOL_MAP:-CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT}
+      KAFKA_INTER_BROKER_LISTENER_NAME: ${KAFKA_INTER_BROKER_LISTENER_NAME:-PLAINTEXT}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - ./kafka/data:/var/lib/kafka/data
+
+  # ---------------- Elasticsearch 8.x（全文检索）----------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
+    container_name: audit-es
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=${ES_SECURITY_ENABLED:-false}
+      - ELASTIC_PASSWORD=${ES_ELASTIC_PASSWORD:?请在 .env 中设置 ES_ELASTIC_PASSWORD}
+      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - ./es/data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sk -u elastic:${ES_ELASTIC_PASSWORD} http://localhost:9200/_cluster/health | grep -q status"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+networks:
+  default:
+    name: audit-net

@@ -400,4 +400,12 @@
     GROUP BY bucket ORDER BY bucket
   </select>
 
+  <!-- ES 索引重建：主键游标顺序扫描，走 PRIMARY，避免深分页 OFFSET 退化 -->
+  <select id="scanAfter" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    WHERE id &gt; #{lastId} AND deleted = 0
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+
 </mapper>

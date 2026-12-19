@@ -1,0 +1,82 @@
+version: "3.8"
+
+# ============================================================================
+# 版本A · 精简版（不带全文检索）
+# 组件：MySQL + Kafka + Redis（仅此三个，无 ES/Logstash/Kibana/ClickHouse/MinIO/Filebeat）
+# 检索：纯 MySQL 精确过滤 + LIKE 模糊（audit.search.engine=mysql）
+# 适用：日志量中等、以精确条件检索为主、追求最低基础设施成本
+#
+# 启动：AUDIT_SEARCH_ENGINE=mysql docker compose -f docker-compose.lite.yml up -d
+# ============================================================================
+services:
+  # ---------------- MySQL 8.0 ----------------
+  mysql:
+    image: mysql:8.0
+    container_name: audit-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: log_audit
+      MYSQL_USER: audit
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 .env 中设置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+      # 版本A增强：审计表按月分区的迁移脚本（可选，见 README）
+      - ./mysql/migrate:/docker-entrypoint-initdb.d/migrate:ro
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+08:00
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------------- Redis（缓存 / 告警去重）----------------
+  redis:
+    image: redis:7.2-alpine
+    container_name: audit-redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:?请在 .env 中设置 REDIS_PASSWORD} --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - ./redis/data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  # ---------------- Kafka (KRaft 模式) ----------------
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: audit-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: ${KAFKA_LISTENERS:-PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093}
+      KAFKA_ADVERTISED_LISTENERS: ${KAFKA_ADVERTISED_LISTENERS:-PLAINTEXT://kafka:9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: ${KAFKA_LISTENER_SECURITY_PROTOCOL_MAP:-CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT}
+      KAFKA_INTER_BROKER_LISTENER_NAME: ${KAFKA_INTER_BROKER_LISTENER_NAME:-PLAINTEXT}
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 3
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - ./kafka/data:/var/lib/kafka/data
+
+networks:
+  default:
+    name: audit-net

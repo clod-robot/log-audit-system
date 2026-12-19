@@ -44,6 +44,9 @@ public interface AuditLogMapper extends BaseMapper<AuditLog> {
     /** 按小时聚合（大屏趋势，q.startTime 为起点） */
     List<Map<String, Object>> countByHourScoped(@Param("q") AuditLogQuery q);
 
+    /** 游标分页扫描（ES 索引重建用）：id > lastId 顺序读取，避免深分页 OFFSET 退化 */
+    List<AuditLog> scanAfter(@Param("lastId") long lastId, @Param("limit") int limit);
+
     // ============ 行为基线建模聚合查询（14 天窗口） ============
 
     List<Map<String, Object>> countByHour(@Param("from") LocalDateTime from);
