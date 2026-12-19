@@ -100,8 +100,20 @@ public class SecurityConfig {
                     // 空闲超时后立即吊销令牌，避免旧令牌被再次使用
                     tokenBlacklistService.revoke(token, claims);
                 }
+                // 受限用途令牌（MFA 待验证 / 强制绑定 MFA / 强制改密）只能访问各自的接口白名单，
+                // 绝不能凭它访问任何业务接口
+                if (claims != null) {
+                    String purpose = jwtUtil.purposeOf(claims);
+                    if (purpose != null && !purpose.isBlank() && !restrictedPurposeAllowed(purpose, request)) {
+                        return;
+                    }
+                }
                 if (claims == null || claims.getSubject() == null || claims.getSubject().isBlank()
                         || tokenBlacklistService.isRevoked(token, claims) || idleExpired) {
+                    return;
+                }
+                // 改密/管理员重置密码/停用账号后的用户级吊销：该时刻之前签发的令牌全部失效
+                if (tokenBlacklistService.isSessionRevoked(claims.getSubject(), jwtUtil.issuedAtMs(claims))) {
                     return;
                 }
                 // 安全修复：不再信任令牌里的 role claim。JWT 密钥泄露时攻击者可离线签发 ADMIN
@@ -163,7 +175,8 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                 // 蓝绿发布健康探针：仅本地回环可达（nginx 不对外暴露 /health），必须免认证
                 auth.requestMatchers("/health", "/health/**").permitAll();
-                auth.requestMatchers("/auth/login", "/auth/captcha", "/auth/lock-status").permitAll();
+                auth.requestMatchers("/auth/login", "/auth/captcha", "/auth/lock-status",
+                        "/auth/mfa/verify").permitAll();
                 // Agent 自注册/心跳/上报与 HTTP 推送接入：使用独立令牌鉴权，无需管理端 JWT
                 auth.requestMatchers("/agent/register", "/agent/heartbeat", "/agent/logs", "/agent/config").permitAll();
                 auth.requestMatchers("/ingest/**").permitAll();
@@ -176,21 +189,53 @@ public class SecurityConfig {
                     auth.requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/doc.html", "/swagger-resources/**").denyAll();
                 }
                 // 写操作按角色最小权限约束，其余接口需认证（方法级 @PreAuthorize 做更细控制）
-                auth.requestMatchers(HttpMethod.DELETE, "/assets/**", "/rules/**", "/cloud/**").hasRole("ADMIN");
-                // 采集接入运维属系统管理员职责：/collect/** 写操作按方法级 @PreAuthorize 细粒度控制，
-                // URL 级仅放开 ADMIN/AUDITOR/SYS_ADMIN（安全管理员仍被挡在规则/资产之外）
-                auth.requestMatchers(HttpMethod.DELETE, "/collect/**").hasAnyRole("ADMIN", "AUDITOR", "SYS_ADMIN");
-                auth.requestMatchers(HttpMethod.POST, "/rules/**", "/assets/**", "/reports/generate", "/reports/export",
-                        "/cloud/**").hasAnyRole("ADMIN", "AUDITOR");
-                auth.requestMatchers(HttpMethod.POST, "/collect/**").hasAnyRole("ADMIN", "AUDITOR", "SYS_ADMIN");
-                auth.requestMatchers(HttpMethod.PUT, "/alerts/**", "/rules/**", "/cloud/**")
-                        .hasAnyRole("ADMIN", "AUDITOR");
-                auth.requestMatchers(HttpMethod.PUT, "/collect/**").hasAnyRole("ADMIN", "AUDITOR", "SYS_ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/assets/**").hasRole("ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/rules/**").hasAnyRole("ADMIN", "SEC_ADMIN");
+                auth.requestMatchers(HttpMethod.DELETE, "/cloud/**").hasAnyRole("ADMIN", "SYS_ADMIN");
+                // 采集接入运维属系统管理员职责：审计员只读，不得保存/启停数据源、编排规则或触发云端发现
+                auth.requestMatchers(HttpMethod.DELETE, "/collect/**").hasAnyRole("ADMIN", "SYS_ADMIN");
+                auth.requestMatchers(HttpMethod.POST, "/rules/**").hasAnyRole("ADMIN", "SEC_ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/rules/**").hasAnyRole("ADMIN", "SEC_ADMIN");
+                auth.requestMatchers(HttpMethod.POST, "/assets/**").hasAnyRole("ADMIN", "AUDITOR");
+                auth.requestMatchers(HttpMethod.POST, "/reports/generate", "/reports/export")
+                        .hasAnyRole("ADMIN", "AUDITOR", "AUDIT_ADMIN");
+                auth.requestMatchers(HttpMethod.POST, "/cloud/**").hasAnyRole("ADMIN", "SYS_ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/cloud/**").hasAnyRole("ADMIN", "SYS_ADMIN");
+                // /collect/datasources/identify 为 POST 只读能力，放行 OPERATOR；其余写接口由方法级注解收口
+                auth.requestMatchers(HttpMethod.POST, "/collect/**")
+                        .hasAnyRole("ADMIN", "AUDITOR", "OPERATOR", "SYS_ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/collect/**").hasAnyRole("ADMIN", "SYS_ADMIN");
+                auth.requestMatchers(HttpMethod.PUT, "/alerts/**").hasAnyRole("ADMIN", "AUDITOR");
                 auth.requestMatchers("/storage/**", "/normalize/**").hasRole("ADMIN");
                 auth.anyRequest().authenticated();
             })
             .addFilterBefore(jwtFilter(), UsernamePasswordAuthenticationFilter.class);
         return http.build();
+    }
+
+    /**
+     * 受限用途令牌的接口白名单（路径已去掉 context-path）。
+     * <ul>
+     *   <li>{@code pwd-change}：仅允许改密与登出</li>
+     *   <li>{@code mfa-setup}：仅允许完成 MFA 绑定所需的接口与登出</li>
+     *   <li>{@code mfa-pending} 等其余用途：不允许访问任何接口（由对应接口从请求体自行校验）</li>
+     * </ul>
+     */
+    private static boolean restrictedPurposeAllowed(String purpose, HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        String ctx = request.getContextPath();
+        if (ctx != null && !ctx.isEmpty() && uri != null && uri.startsWith(ctx)) {
+            uri = uri.substring(ctx.length());
+        }
+        if (uri == null) {
+            return false;
+        }
+        return switch (purpose) {
+            case "pwd-change" -> uri.equals("/auth/password/change") || uri.equals("/auth/logout");
+            case "mfa-setup" -> uri.equals("/auth/mfa/setup") || uri.equals("/auth/mfa/enable")
+                    || uri.equals("/auth/mfa/status") || uri.equals("/auth/logout");
+            default -> false;
+        };
     }
 
     /** 统一输出 JSON 错误，避免 Spring 默认 HTML 错误页/空响应导致前端无法识别 */

@@ -197,7 +197,17 @@ public class ArchiveService {
             result.put("reason", "归档已按留存策略清理");
             return result;
         }
-        Path file = Paths.get(manifest.getFilePath());
+        Path file;
+        try {
+            // 路径必须位于已配置的归档存储卷内，防止清单被篡改后读取任意本地文件
+            file = properties.requireStorageFile(manifest.getFilePath());
+        } catch (IllegalArgumentException e) {
+            result.put("status", "INVALID_PATH");
+            result.put("valid", false);
+            result.put("reason", e.getMessage());
+            result.put("filePath", manifest.getFilePath());
+            return result;
+        }
         boolean fileExists = Files.isRegularFile(file);
         String actualChecksum = null;
         try {
@@ -335,7 +345,7 @@ public class ArchiveService {
         if (manifest == null) {
             throw new IllegalArgumentException("归档不存在: " + archiveId);
         }
-        Path file = Paths.get(manifest.getFilePath());
+        Path file = properties.requireStorageFile(manifest.getFilePath());
         List<Map<String, Object>> rows = new ArrayList<>();
         int max = Math.min(5000, Math.max(1, limit));
         try (InputStream in = GzipCodec.open(file);

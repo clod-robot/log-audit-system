@@ -96,22 +96,81 @@ public class CapacityService {
         return result;
     }
 
-    /** 在线扩容：追加一个新存储卷 */
+    /** 在线扩容：追加一个新存储卷（严格限制在白名单根目录内，拒绝穿越与软链接逃逸） */
     public Map<String, Object> addVolume(String path) {
         if (path == null || path.isBlank()) {
             throw new IllegalArgumentException("存储卷路径不能为空");
         }
+        if (path.indexOf('\0') >= 0) {
+            throw new IllegalArgumentException("存储卷路径包含非法字符");
+        }
+        // 明确拒绝 .. 段：规范化后即使落在白名单内也不接受穿越写法
+        if (path.matches(".*(^|[/\\\\])\\.\\.([/\\\\]|$).*")) {
+            throw new IllegalArgumentException("存储卷路径不允许包含 .. 穿越段");
+        }
+        Path normalized = canonicalForCreate(Paths.get(path));
+        if (normalized.getParent() == null) {
+            throw new IllegalArgumentException("不能将文件系统根目录作为存储卷");
+        }
+        if (!isAllowedVolumeRoot(normalized)) {
+            throw new IllegalArgumentException("存储卷路径不在允许的扩容根目录白名单内");
+        }
         try {
-            Path normalized = ensureDirectory(path);
-            String value = normalized.toString();
-            if (!properties.getVolumes().contains(value)) {
-                properties.getVolumes().add(value);
-                log.info("存储卷已扩容: {}", value);
-            }
+            Files.createDirectories(normalized);
         } catch (IOException e) {
             throw new IllegalArgumentException("存储卷不可用: " + path + "，" + e.getMessage(), e);
         }
+        if (!Files.isDirectory(normalized) || !Files.isWritable(normalized)) {
+            throw new IllegalArgumentException("存储卷不可写: " + normalized);
+        }
+        String value = normalized.toString();
+        if (!properties.getVolumes().contains(value)) {
+            properties.getVolumes().add(value);
+            log.info("存储卷已扩容: {}", value);
+        }
         return status();
+    }
+
+    /**
+     * 解析待创建路径：以"最近已存在的祖先"的真实路径（解析软链接）为基准拼接剩余段，
+     * 避免父目录为软链接时把实际创建的目录带出白名单。
+     */
+    private static Path canonicalForCreate(Path raw) {
+        Path abs = raw.toAbsolutePath().normalize();
+        Path existing = abs;
+        while (existing != null && !Files.exists(existing, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return abs;
+        }
+        try {
+            Path realBase = existing.toRealPath();
+            if (existing.equals(abs)) {
+                return realBase;
+            }
+            return realBase.resolve(existing.relativize(abs)).normalize();
+        } catch (IOException e) {
+            return abs;
+        }
+    }
+
+    private boolean isAllowedVolumeRoot(Path candidate) {
+        for (String root : properties.effectiveAllowedVolumeRoots()) {
+            try {
+                Path allowed = canonicalForCreate(Paths.get(root));
+                if (allowed.getParent() == null) {
+                    // 不允许白名单配置为文件系统根（/ 或 C:\）
+                    continue;
+                }
+                if (candidate.startsWith(allowed)) {
+                    return true;
+                }
+            } catch (Exception ignored) {
+                // 无法解析的白名单项忽略
+            }
+        }
+        return false;
     }
 
     private String level(double usedPercent) {

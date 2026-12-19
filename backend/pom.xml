@@ -30,7 +30,44 @@
         <netty.version>4.1.118.Final</netty.version>
         <commons-net.version>3.11.1</commons-net.version>
         <commons-compress.version>1.26.0</commons-compress.version>
+        <!-- 安全补丁版本：在 Spring Boot 3.2.12 基线内覆盖到分支最新安全版，不跨大版本 -->
+        <spring-framework.version>6.1.21</spring-framework.version>
+        <tomcat.version>10.1.63</tomcat.version>
+        <poi.version>5.4.0</poi.version>
     </properties>
+
+    <!--
+      漏洞闭环：定向升级受 CVE 影响的基础库到同分支最新安全版，避免整体框架大版本升级的回归风险。
+      - Spring Framework 6.1.15 -> 6.1.21：修复 CVE-2025-41234（RFD）、CVE-2026-59281（XSS）
+      - Tomcat 10.1.33 -> 10.1.63：修复 10.1.x 分支累积的多个安全公告
+      - 这些均为同 minor 线内的补丁升级，与 Spring Boot 3.2.12 二进制兼容。
+    -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework</groupId>
+                <artifactId>spring-framework-bom</artifactId>
+                <version>${spring-framework.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-core</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-websocket</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.tomcat.embed</groupId>
+                <artifactId>tomcat-embed-el</artifactId>
+                <version>${tomcat.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <!-- Web MVC -->
@@ -154,7 +191,7 @@
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
-            <version>5.2.5</version>
+            <version>${poi.version}</version>
         </dependency>
 
         <!-- ============ 多源异构采集 ============ -->
@@ -189,6 +226,13 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
             <version>${commons-compress.version}</version>
+        </dependency>
+
+        <!-- OkHttp：出站 HTTP 安全底座，支持自定义 DNS 解析器防 DNS rebinding（SSRF） -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+            <version>4.12.0</version>
         </dependency>
 
         <!-- Lombok -->
@@ -231,6 +275,12 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+            <!-- 钉死 surefire 版本：与离线仓库已缓存的 3.2.5 provider 匹配，保证单元测试可离线运行 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.2.5</version>
             </plugin>
         </plugins>
     </build>

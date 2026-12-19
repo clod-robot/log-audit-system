@@ -31,6 +31,7 @@ public class CorrelationController {
     private final CorrelationService correlationService;
 
     @Operation(summary = "分页查询事件链")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/chains")
     public Result<PageResult<EventChain>> chains(@RequestParam(defaultValue = "1") long page,
                                                  @RequestParam(defaultValue = "20") long size,
@@ -59,6 +60,7 @@ public class CorrelationController {
     }
 
     @Operation(summary = "事件链明细（含时间轴节点）")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/chains/{id}")
     public Result<Map<String, Object>> chainDetail(@PathVariable Long id) {
         EventChain chain = chainMapper.selectById(id);
@@ -83,6 +85,7 @@ public class CorrelationController {
     }
 
     @Operation(summary = "关联分析统计")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/statistics")
     public Result<Map<String, Object>> statistics() {
         Map<String, Object> m = new LinkedHashMap<>();

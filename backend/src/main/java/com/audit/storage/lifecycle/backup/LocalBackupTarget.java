@@ -34,9 +34,15 @@ public final class LocalBackupTarget implements BackupTarget {
 
     @Override
     public boolean upload(Path local, String remoteName, long size, String sha256) throws IOException {
+        if (remoteName == null || !remoteName.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) {
+            throw new IOException("本地备份文件名非法（仅允许字母/数字/._-，且不能包含路径分隔符）");
+        }
         Path dir = Paths.get(config.getLocalDir()).toAbsolutePath().normalize();
         Files.createDirectories(dir);
-        Path target = dir.resolve(remoteName);
+        Path target = dir.resolve(remoteName).normalize();
+        if (!target.startsWith(dir) || Files.isSymbolicLink(target)) {
+            throw new IOException("本地备份路径越界或目标为符号链接");
+        }
         Files.copy(local, target, StandardCopyOption.REPLACE_EXISTING);
         if (config.isVerifyChecksum() && !HashChain.sha256(target).equalsIgnoreCase(sha256)) {
             Files.deleteIfExists(target);

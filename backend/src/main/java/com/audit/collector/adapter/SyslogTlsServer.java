@@ -65,7 +65,8 @@ public class SyslogTlsServer {
     @Value("${netty.syslog.tls.keystore:${AUDIT_HOME:/opt/log-audit}/backend/syslog-tls.p12}")
     private String keystorePath;
 
-    @Value("${netty.syslog.tls.password:AuditTls@2026}")
+    /** 口令留空时由支撑类在 keystore 同目录生成属主只读随机口令文件，不再使用硬编码默认值 */
+    @Value("${netty.syslog.tls.password:}")
     private String keystorePassword;
 
     @Value("${netty.syslog.tls.alias:syslogtls}")
@@ -250,7 +251,8 @@ public class SyslogTlsServer {
         if (!Files.exists(path)) {
             generateSelfSigned(path);
         }
-        char[] pwd = keystorePassword.toCharArray();
+        SyslogTlsKeystoreSupport.hardenOwnerOnly(path);
+        char[] pwd = SyslogTlsKeystoreSupport.resolvePassword(keystorePassword, path);
         KeyStore ks = KeyStore.getInstance("PKCS12");
         try (InputStream in = new FileInputStream(path.toFile())) {
             ks.load(in, pwd);
@@ -270,26 +272,30 @@ public class SyslogTlsServer {
         Path parent = path.toAbsolutePath().getParent();
         if (parent != null) Files.createDirectories(parent);
         String cn = "0.0.0.0".equals(bindAddress) ? "log-audit-syslog" : bindAddress;
+        // 口令通过环境变量传给 keytool（-storepass:env/-keypass:env），避免出现在进程命令行被 ps 读取
+        String password = String.valueOf(SyslogTlsKeystoreSupport.resolvePassword(keystorePassword, path));
         List<String> cmd = List.of(
                 "keytool", "-genkeypair",
                 "-alias", keyAlias,
                 "-keyalg", "RSA", "-keysize", "2048",
                 "-storetype", "PKCS12",
                 "-keystore", path.toAbsolutePath().toString(),
-                "-storepass", keystorePassword,
-                "-keypass", keystorePassword,
+                "-storepass:env", "SYSLOG_TLS_GENERATED_PASS",
+                "-keypass:env", "SYSLOG_TLS_GENERATED_PASS",
                 "-validity", "3650",
                 "-dname", "CN=" + cn + ", OU=LogAudit, O=Audit, L=Local, C=CN");
         log.info("未找到 Syslog TLS 证书，自动生成自签证书: {}", path.toAbsolutePath());
-        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.environment().put("SYSLOG_TLS_GENERATED_PASS", password);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
         String output;
         try (InputStream in = p.getInputStream()) {
             output = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         }
         int rc = p.waitFor();
         if (rc != 0) throw new IllegalStateException("keytool 生成证书失败: " + output);
-        File f = path.toFile();
-        if (f.exists()) f.setReadable(true, false);
+        SyslogTlsKeystoreSupport.hardenOwnerOnly(path);
         log.info("自签证书已生成（CN={}），生产环境建议替换为 CA 签发证书", cn);
     }
 

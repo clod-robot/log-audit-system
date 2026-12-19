@@ -111,7 +111,7 @@ netty:
     tls-port: ${SYSLOG_TLS_PORT:601}
     tls:
       keystore: ${SYSLOG_TLS_KEYSTORE:${AUDIT_HOME:/opt/log-audit}/backend/syslog-tls.p12}
-      password: ${SYSLOG_TLS_PASSWORD:AuditTls@2026}
+      password: ${SYSLOG_TLS_PASSWORD:}
       alias: ${SYSLOG_TLS_ALIAS:syslogtls}
 
 # ---------------- 审计系统业务配置 ----------------
@@ -192,6 +192,8 @@ audit:
     archive-dir: ${AUDIT_ARCHIVE_DIR:./data/archive}
     # 多存储卷（磁盘挂载点，逗号分隔）；写入时自动选择剩余空间最大的卷
     volumes: ${AUDIT_STORAGE_VOLUMES:}
+    # 在线扩容允许创建的根目录白名单（绝对路径，逗号分隔）；主归档目录的父目录自动允许
+    allowed-volume-roots: ${AUDIT_STORAGE_VOLUME_ROOTS:/data,/mnt,/media,/srv,/opt/log-audit,/var/lib/log-audit}
     # 留存天数：低于 180 会被强制抬升至 180（《网络安全法》日志留存不少于 6 个月）
     retention-days: ${AUDIT_LIFECYCLE_RETENTION_DAYS:180}
     gzip-level: ${AUDIT_GZIP_LEVEL:6}
@@ -233,7 +235,7 @@ springdoc:
     path: /swagger-ui.html
   api-docs:
     path: /v3/api-docs
-  enabled: ${API_DOCS_ENABLED:true}     # 生产设 false 彻底关闭
+  enabled: ${API_DOCS_ENABLED:false}    # 默认关闭；本地联调需显式设 true
 
 # ---------------- 日志 ----------------
 logging:

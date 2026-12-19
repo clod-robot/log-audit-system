@@ -30,6 +30,7 @@ public class ScenarioController {
     private final ScenarioService scenarioService;
 
     @Operation(summary = "分页查询安全场景")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/list")
     public Result<PageResult<SecurityScenario>> list(@RequestParam(defaultValue = "1") long page,
                                                      @RequestParam(defaultValue = "20") long size,
@@ -54,6 +55,7 @@ public class ScenarioController {
     }
 
     @Operation(summary = "场景总览统计")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/overview")
     public Result<java.util.Map<String, Object>> overview() {
         return Result.ok(scenarioService.overview());
@@ -72,6 +74,7 @@ public class ScenarioController {
     }
 
     @Operation(summary = "CIS 最佳实践规则分页查询")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/cis")
     public Result<PageResult<SecurityRule>> cisRules(@RequestParam(defaultValue = "1") long page,
                                                      @RequestParam(defaultValue = "20") long size,

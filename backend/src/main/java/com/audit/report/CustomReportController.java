@@ -29,12 +29,14 @@ public class CustomReportController {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     @Operation(summary = "可用字段、指标与图表字典")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping("/dictionary")
     public Result<Map<String, Object>> dictionary() {
         return Result.ok(service.dictionary());
     }
 
     @Operation(summary = "自定义报表列表")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping("/list")
     public Result<List<CustomReport>> list(@RequestParam(required = false) String keyword) {
         return Result.ok(service.list(keyword));

@@ -36,6 +36,7 @@ public class BehaviorController {
     private final BehaviorBaselineService baselineService;
 
     @Operation(summary = "行为基线分页查询")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/baselines")
     public Result<PageResult<BehaviorBaseline>> baselines(@RequestParam(defaultValue = "1") long page,
                                                           @RequestParam(defaultValue = "20") long size,
@@ -67,6 +68,7 @@ public class BehaviorController {
     }
 
     @Operation(summary = "基线明细（直方图/分布 JSON）")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/baselines/{id}")
     public Result<BehaviorBaseline> baselineDetail(@PathVariable Long id) {
         BehaviorBaseline b = baselineMapper.selectById(id);
@@ -75,6 +77,7 @@ public class BehaviorController {
     }
 
     @Operation(summary = "异常行为事件分页查询")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/anomalies")
     public Result<PageResult<BehaviorAnomaly>> anomalies(@RequestParam(defaultValue = "1") long page,
                                                          @RequestParam(defaultValue = "20") long size,
@@ -123,6 +126,7 @@ public class BehaviorController {
     }
 
     @Operation(summary = "异常行为识别总览")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/summary")
     public Result<Map<String, Object>> summary() {
         Map<String, Object> m = new LinkedHashMap<>();

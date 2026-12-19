@@ -167,7 +167,13 @@ public class BackupService {
         if ("DONE".equals(manifest.getBackupStatus())) {
             return "SKIPPED";
         }
-        Path file = Paths.get(manifest.getFilePath());
+        Path file;
+        try {
+            file = properties.requireStorageFile(manifest.getFilePath());
+        } catch (IllegalArgumentException e) {
+            markFailed(manifest, target, "归档路径非法: " + e.getMessage());
+            return "FAILED";
+        }
         if (!Files.isRegularFile(file)) {
             markFailed(manifest, target, "归档文件不存在");
             return "FAILED";

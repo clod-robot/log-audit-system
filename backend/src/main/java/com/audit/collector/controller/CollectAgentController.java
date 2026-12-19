@@ -29,6 +29,7 @@ public class CollectAgentController {
     private final AgentService agentService;
 
     @Operation(summary = "Agent 分页")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
     @GetMapping("/page")
     public Result<PageResult<CollectAgent>> page(@RequestParam(defaultValue = "1") long page,
                                                  @RequestParam(defaultValue = "20") long size,

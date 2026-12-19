@@ -2,6 +2,7 @@ package com.audit.collector.adapter;
 
 import com.audit.collector.core.CollectStatsService;
 import com.audit.collector.core.DatasourceConfigParser;
+import com.audit.collector.core.JdbcConfigGuard;
 import com.audit.collector.core.IngestPipeline;
 import com.audit.collector.core.LogNormalizer;
 import com.audit.collector.entity.CollectDatasource;
@@ -63,8 +64,13 @@ public class JdbcPollingCollector extends AbstractPollingAdapter {
             throw new IllegalArgumentException("缺少 JDBC url 配置");
         }
         String driver = DatasourceConfigParser.text(cfg, "driver", null);
+        // 安全修复：仅允许白名单数据库协议与驱动，拒绝 autoDeserialize 等 JDBC 反序列化 RCE 参数
+        JdbcConfigGuard.validate(url, driver);
         if (driver != null) {
-            Class.forName(driver);
+            Class<?> driverType = Class.forName(driver.trim());
+            if (!java.sql.Driver.class.isAssignableFrom(driverType)) {
+                throw new IllegalArgumentException("driver 未实现 java.sql.Driver: " + driver);
+            }
         }
         String user = DatasourceConfigParser.text(cfg, "user", "");
         String password = DatasourceConfigParser.text(cfg, "password", "");

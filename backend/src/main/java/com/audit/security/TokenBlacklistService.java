@@ -34,6 +34,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class TokenBlacklistService {
 
     private static final String KEY_PREFIX = "audit:jwt:revoked:";
+    /** 用户级吊销键：值为「吊销时刻(ms)」，该用户此前签发的所有令牌全部失效 */
+    private static final String USER_REVOKE_PREFIX = "audit:jwt:user-revoked:";
+    /** 用户级吊销记录 TTL：必须覆盖 JWT 最长有效期（默认 24h），留一倍余量 */
+    private static final long USER_REVOKE_TTL_HOURS = 48L;
     /** 本地黑名单上限，防异常令牌撑爆内存 */
     private static final int MAX_LOCAL_ENTRIES = 50_000;
     /** 令牌无过期时间时的兜底 TTL */
@@ -148,6 +152,87 @@ public class TokenBlacklistService {
         }
         lastSweep = now;
         local.entrySet().removeIf(e -> e.getValue() <= now);
+    }
+
+    /** 本地缓存：username -> 吊销时刻（含缓存有效期），避免每请求回源 Redis */
+    private final Map<String, CachedUserRevoke> userRevoked = new ConcurrentHashMap<>();
+
+    /**
+     * 吊销某用户此前签发的全部令牌（改密、管理员重置密码、停用账号时调用）。
+     * 与单令牌黑名单不同，这里按「签发时间 &lt; 吊销时刻」判定，无需枚举历史 jti。
+     * 本节点立即生效（同步更新本地缓存并写 Redis 供其余节点/蓝绿实例共享）。
+     */
+    public void revokeAllSessions(String username, String reason) {
+        if (username == null || username.isBlank()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        userRevoked.put(username, new CachedUserRevoke(now, now + Math.max(revokeCacheMs, 1000L)));
+        if (!breaker.allow()) {
+            log.warn("Redis 不可用，用户 {} 的全部会话吊销仅在本机生效（{}）", username, reason);
+            return;
+        }
+        try {
+            redis.opsForValue().set(USER_REVOKE_PREFIX + username, String.valueOf(now),
+                    Duration.ofHours(USER_REVOKE_TTL_HOURS));
+            breaker.onSuccess();
+        } catch (RuntimeException e) {
+            breaker.onFailure();
+            log.warn("Redis 不可用，用户 {} 的全部会话吊销仅在本机生效（{}）: {}", username, reason, e.getMessage());
+        }
+    }
+
+    /** 令牌签发时间是否早于该用户最近一次会话吊销时刻 */
+    public boolean isSessionRevoked(String username, long issuedAtMs) {
+        if (username == null || username.isBlank() || issuedAtMs <= 0) {
+            return false;
+        }
+        long revokedBefore = revokedBeforeOf(username);
+        return revokedBefore > 0 && issuedAtMs < revokedBefore;
+    }
+
+    private long revokedBeforeOf(String username) {
+        long now = System.currentTimeMillis();
+        CachedUserRevoke cached = userRevoked.get(username);
+        if (cached != null) {
+            if (cached.cacheUntil > now) {
+                return cached.revokedBefore;
+            }
+            userRevoked.remove(username, cached);
+        }
+        if (!breaker.allow()) {
+            return 0L;
+        }
+        try {
+            String value = redis.opsForValue().get(USER_REVOKE_PREFIX + username);
+            breaker.onSuccess();
+            long revokedBefore = 0L;
+            if (value != null && !value.isBlank()) {
+                try {
+                    revokedBefore = Long.parseLong(value.trim());
+                } catch (NumberFormatException ignored) {
+                    revokedBefore = 0L;
+                }
+            }
+            if (userRevoked.size() > MAX_LOCAL_ENTRIES) {
+                userRevoked.entrySet().removeIf(e -> e.getValue().cacheUntil <= now);
+            }
+            userRevoked.put(username, new CachedUserRevoke(revokedBefore, now + Math.max(revokeCacheMs, 1000L)));
+            return revokedBefore;
+        } catch (RuntimeException e) {
+            breaker.onFailure();
+            return 0L;
+        }
+    }
+
+    private static final class CachedUserRevoke {
+        private final long revokedBefore;
+        private final long cacheUntil;
+
+        private CachedUserRevoke(long revokedBefore, long cacheUntil) {
+            this.revokedBefore = revokedBefore;
+            this.cacheUntil = cacheUntil;
+        }
     }
 
     private static String sha256(String value) {

@@ -33,6 +33,7 @@ public class CollectRuleController {
     private final CloudDiscoveryService discoveryService;
 
     @Operation(summary = "分页查询规则")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
     @GetMapping("/page")
     public Result<PageResult<CollectRule>> page(@RequestParam(defaultValue = "1") long page,
                                                 @RequestParam(defaultValue = "20") long size,
@@ -51,7 +52,7 @@ public class CollectRuleController {
     }
 
     @Operation(summary = "保存规则")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/save")
     public Result<CollectRule> save(@RequestBody CollectRule rule) {
         String error = validate(rule);
@@ -79,7 +80,7 @@ public class CollectRuleController {
     }
 
     @Operation(summary = "立即执行发现")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/{id}/run")
     public Result<CloudDiscoveryService.RunResult> run(@PathVariable Long id) {
         try {

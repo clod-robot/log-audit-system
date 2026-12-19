@@ -40,6 +40,7 @@ public class ResponseController {
     // ============ 动作 ============
 
     @Operation(summary = "查询联动动作")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/actions")
     public Result<java.util.List<ResponseAction>> actions() {
         return Result.ok(actionMapper.selectAllOrderedByCreateDesc());
@@ -98,6 +99,7 @@ public class ResponseController {
     // ============ 策略 ============
 
     @Operation(summary = "查询联动策略")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/rules")
     public Result<java.util.List<ResponseRule>> rules() {
         return Result.ok(ruleMapper.selectAllOrderedByCreateDesc());
@@ -145,6 +147,7 @@ public class ResponseController {
     // ============ 执行记录 ============
 
     @Operation(summary = "执行记录分页")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/executions")
     public Result<PageResult<ResponseExecution>> executions(@RequestParam(defaultValue = "1") long page,
                                                              @RequestParam(defaultValue = "20") long size,
@@ -178,6 +181,7 @@ public class ResponseController {
     }
 
     @Operation(summary = "联动总览")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/summary")
     public Result<Map<String, Object>> summary() {
         Map<String, Object> m = new LinkedHashMap<>();

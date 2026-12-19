@@ -26,15 +26,17 @@ public class PasswordPolicyService {
 
     public static final String CONFIG_KEY = "security.password.policy";
 
-    /** 默认策略：最小 8 位，含小写+数字 */
+    /** 默认策略：最小 10 位，含大小写+数字+特殊字符；90 天过期；不得复用最近 5 次密码（等保三级） */
     private static final Map<String, Object> DEFAULTS = new LinkedHashMap<>();
 
     static {
-        DEFAULTS.put("minLength", 8);
+        DEFAULTS.put("minLength", 10);
         DEFAULTS.put("requireLowercase", true);
-        DEFAULTS.put("requireUppercase", false);
+        DEFAULTS.put("requireUppercase", true);
         DEFAULTS.put("requireDigit", true);
-        DEFAULTS.put("requireSpecial", false);
+        DEFAULTS.put("requireSpecial", true);
+        DEFAULTS.put("expireDays", 90);
+        DEFAULTS.put("historyCount", 5);
     }
 
     private final SysConfigMapper configMapper;
@@ -110,6 +112,16 @@ public class PasswordPolicyService {
         return null;
     }
 
+    /** 密码有效期（天），0 表示不过期 */
+    public int expireDays() {
+        return intOf(current().get("expireDays"), 90);
+    }
+
+    /** 新密码不得与最近 N 次历史密码相同，0 表示不校验 */
+    public int historyCount() {
+        return intOf(current().get("historyCount"), 5);
+    }
+
     /** 保存策略（SEC_ADMIN / ADMIN）；返回错误描述或 null */
     public String save(Map<String, Object> body, String operator) {
         ObjectNode node = objectMapper.createObjectNode();
@@ -120,11 +132,23 @@ public class PasswordPolicyService {
             }
             Object v = merged.get(k);
             if (k.equals("minLength")) {
-                int min = intOf(v, 8);
+                int min = intOf(v, 10);
                 if (min < 8 || min > 64) {
                     return "minLength 仅允许 8-64";
                 }
                 node.put(k, min);
+            } else if (k.equals("expireDays")) {
+                int days = intOf(v, 90);
+                if (days < 0 || days > 3650) {
+                    return "expireDays 仅允许 0-3650（0 表示永不过期）";
+                }
+                node.put(k, days);
+            } else if (k.equals("historyCount")) {
+                int count = intOf(v, 5);
+                if (count < 0 || count > 24) {
+                    return "historyCount 仅允许 0-24（0 表示不校验历史密码）";
+                }
+                node.put(k, count);
             } else {
                 node.put(k, boolOf(v));
             }

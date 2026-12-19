@@ -30,6 +30,7 @@ public class ReportCatalogController {
     private final WordReportGenerator wordGenerator;
 
     @Operation(summary = "模板筛选维度")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping("/facets")
     public Result<Map<String, Object>> facets() {
         return Result.ok(Map.of(
@@ -40,6 +41,7 @@ public class ReportCatalogController {
     }
 
     @Operation(summary = "分页检索模板")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping
     public Result<PageResult<?>> catalog(@RequestParam(defaultValue = "1") long page,
                                          @RequestParam(defaultValue = "20") long size,
@@ -108,6 +110,7 @@ public class ReportCatalogController {
     }
 
     @Operation(summary = "报表生成/导出历史")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping("/records")
     public Result<PageResult<ReportRecord>> records(@RequestParam(defaultValue = "1") long page,
                                                @RequestParam(defaultValue = "20") long size) {

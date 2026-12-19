@@ -41,6 +41,7 @@ const routes = [
       { path: 'gov', name: 'AuditSupervision', component: () => import('@/views/AuditSupervision.vue'), meta: { title: '审计监督', icon: 'View', perm: 'audit:manage' } },
       { path: 'access', name: 'AccessControl', component: () => import('@/views/AccessControl.vue'), meta: { title: '分级分权', icon: 'Lock', perm: 'access:manage' } },
       { path: 'cluster', name: 'ClusterNodes', component: () => import('@/views/ClusterNodes.vue'), meta: { title: '分布式节点', icon: 'Platform', perm: 'cluster:manage' } },
+      { path: 'mfa-settings', name: 'MfaSettings', component: () => import('@/views/MfaSettings.vue'), meta: { title: '双因素认证', icon: 'Key' } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/Settings.vue'), meta: { title: '系统设置', icon: 'Setting', perm: 'system:settings' } }
     ]
   }

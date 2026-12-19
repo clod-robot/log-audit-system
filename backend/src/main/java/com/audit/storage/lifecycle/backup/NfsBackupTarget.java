@@ -37,9 +37,15 @@ public final class NfsBackupTarget implements BackupTarget {
         if (config.getNfsPath() == null || config.getNfsPath().isBlank()) {
             throw new IOException("NFS 挂载点未配置");
         }
+        if (remoteName == null || !remoteName.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) {
+            throw new IOException("NFS 备份文件名非法（仅允许字母/数字/._-，且不能包含路径分隔符）");
+        }
         Path dir = Paths.get(config.getNfsPath()).toAbsolutePath().normalize();
         Files.createDirectories(dir);
-        Path target = dir.resolve(remoteName);
+        Path target = dir.resolve(remoteName).normalize();
+        if (!target.startsWith(dir) || Files.isSymbolicLink(target)) {
+            throw new IOException("NFS 备份路径越界或目标为符号链接");
+        }
         Files.copy(local, target, StandardCopyOption.REPLACE_EXISTING);
         if (config.isVerifyChecksum()) {
             String copied = HashChain.sha256(target);

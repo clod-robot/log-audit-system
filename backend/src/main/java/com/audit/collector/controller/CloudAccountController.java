@@ -38,13 +38,14 @@ public class CloudAccountController {
     private final CloudAccountMapper accountMapper;
 
     @Operation(summary = "云账号列表（密钥脱敏）")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
     @GetMapping("/accounts")
     public Result<List<CloudAccount>> accounts() {
         return Result.ok(accountService.listMasked());
     }
 
     @Operation(summary = "保存云账号")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/accounts/save")
     public Result<CloudAccount> save(@RequestBody CloudAccount account) {
         String error = validate(account);
@@ -98,6 +99,7 @@ public class CloudAccountController {
     }
 
     @Operation(summary = "云资源分页")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
     @GetMapping("/resources/page")
     public Result<PageResult<CloudResource>> resources(@RequestParam(defaultValue = "1") long page,
                                                        @RequestParam(defaultValue = "20") long size,

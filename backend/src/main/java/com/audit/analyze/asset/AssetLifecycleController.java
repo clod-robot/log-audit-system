@@ -52,12 +52,14 @@ public class AssetLifecycleController {
     }
 
     @Operation(summary = "资产画像（风险TOP + 最近发现）")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','SYS_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/profile")
     public Result<Map<String, Object>> profile() {
         return Result.ok(service.profile());
     }
 
     @Operation(summary = "资产详情与生命周期留痕")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','SYS_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/{id}/detail")
     public Result<Map<String, Object>> detail(@PathVariable Long id) {
         Map<String, Object> detail = service.detail(id);

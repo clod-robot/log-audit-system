@@ -9,11 +9,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
-import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -164,33 +163,31 @@ public class ResponseOrchestrator {
         long start = System.currentTimeMillis();
         for (int i = 0; i < attempts; i++) {
             try {
-                RestTemplate rest = new RestTemplate();
-                NoRedirectFactory factory = new NoRedirectFactory();
                 int timeout = action.getTimeoutMs() == null ? 5000 : Math.max(500, Math.min(30000, action.getTimeoutMs()));
-                factory.setConnectTimeout(timeout);
-                factory.setReadTimeout(timeout);
-                rest.setRequestFactory(factory);
-                HttpHeaders headers = new HttpHeaders();
-                headers.setContentType(MediaType.APPLICATION_JSON);
+                Map<String, String> headers = new LinkedHashMap<>();
+                headers.put(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
                 Map<String, Object> customHeaders = parseMap(action.getHeadersJson());
                 for (Map.Entry<String, Object> e : customHeaders.entrySet()) {
                     String key = sanitizeHeader(e.getKey());
                     String value = sanitizeHeader(String.valueOf(e.getValue()));
-                    if (!key.isBlank()) headers.set(key, value);
+                    if (!key.isBlank()) headers.put(key, value);
                 }
                 if (action.getAuthToken() != null && !action.getAuthToken().isBlank()) {
-                    headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + sanitizeHeader(action.getAuthToken()));
+                    headers.put(HttpHeaders.AUTHORIZATION, "Bearer " + sanitizeHeader(action.getAuthToken()));
                 }
-                ResponseEntity<String> resp = rest.exchange(url, HttpMethod.valueOf(method),
-                        new HttpEntity<>(body, headers), String.class);
-                exec.setHttpCode(resp.getStatusCode().value());
-                if (resp.getStatusCode().is2xxSuccessful()) {
+                // 安全出站：自定义 DNS 解析器防 DNS rebinding，禁止重定向
+                com.audit.security.SsrfSafeHttpClient.HttpResult resp =
+                        com.audit.security.SsrfSafeHttpClient.request(url, method, body, headers, timeout);
+                exec.setHttpCode(resp.statusCode());
+                if (resp.statusCode() >= 200 && resp.statusCode() < 300) {
                     exec.setStatus(1);
+                    exec.setResponseBody(resp.body() == null ? "" :
+                            (resp.body().length() > 2000 ? resp.body().substring(0, 2000) : resp.body()));
                     exec.setErrorMsg(null);
                     lastError = null;
                     break;
                 }
-                lastError = new IllegalStateException("HTTP " + resp.getStatusCode());
+                lastError = new IllegalStateException("HTTP " + resp.statusCode());
             } catch (Exception e) {
                 lastError = e;
             }
@@ -253,14 +250,6 @@ public class ResponseOrchestrator {
             return quoted.substring(1, quoted.length() - 1);
         } catch (Exception e) {
             return s.replace("\\", "\\\\").replace("\"", "\\\"");
-        }
-    }
-
-    private static class NoRedirectFactory extends org.springframework.http.client.SimpleClientHttpRequestFactory {
-        @Override
-        protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws java.io.IOException {
-            super.prepareConnection(connection, httpMethod);
-            connection.setInstanceFollowRedirects(false);
         }
     }
 

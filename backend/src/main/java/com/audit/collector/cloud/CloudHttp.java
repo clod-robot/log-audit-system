@@ -1,13 +1,8 @@
 package com.audit.collector.cloud;
 
-import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -19,11 +14,6 @@ import java.util.Map;
  */
 public final class CloudHttp {
 
-    private static final HttpClient CLIENT = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
-
     private static final DateTimeFormatter RFC1123 =
             DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", java.util.Locale.US);
 
@@ -31,36 +21,22 @@ public final class CloudHttp {
     }
 
     public static String get(String url, Map<String, String> headers) {
-        com.audit.security.OutboundUrlGuard.assertAllowed(url);
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(20)).GET();
-        headers.forEach(b::header);
-        return send(b.build());
+        // 走安全出站客户端：自定义 DNS 解析器防 DNS rebinding（SSRF），保留 20s 超时语义
+        return require2xx(com.audit.security.SsrfSafeHttpClient.request(url, "GET", null, headers, 20_000));
     }
 
     public static String post(String url, String body, Map<String, String> headers) {
-        com.audit.security.OutboundUrlGuard.assertAllowed(url);
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(20))
-                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
-        headers.forEach(b::header);
-        return send(b.build());
+        return require2xx(com.audit.security.SsrfSafeHttpClient.post(url, body, headers, 20_000));
     }
 
-    private static String send(HttpRequest request) {
-        try {
-            HttpResponse<String> resp = CLIENT.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (resp.statusCode() >= 400) {
-                String body = resp.body() == null ? "" : resp.body();
-                throw new IllegalStateException("云 API 返回 " + resp.statusCode() + ": "
-                        + (body.length() > 400 ? body.substring(0, 400) : body));
-            }
-            return resp.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("云 API 请求被中断");
-        } catch (java.io.IOException e) {
-            throw new IllegalStateException("云 API 网络异常: " + e.getMessage(), e);
+    private static String require2xx(com.audit.security.SsrfSafeHttpClient.HttpResult resp) {
+        int status = resp.statusCode();
+        String body = resp.body() == null ? "" : resp.body();
+        if (status >= 400) {
+            throw new IllegalStateException("云 API 返回 " + status + ": "
+                    + (body.length() > 400 ? body.substring(0, 400) : body));
         }
+        return body;
     }
 
     /** RFC3986 百分号编码（阿里云/华为云规范：空格为 %20，~ 不转义） */

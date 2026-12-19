@@ -33,6 +33,7 @@ public class ReportController {
     private final PdfReportGenerator pdfReportGenerator;
 
     @Operation(summary = "报表模板列表")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','AUDIT_ADMIN')")
     @GetMapping("/templates")
     public Result<List<Map<String, Object>>> templates() {
         return Result.ok(reportService.templates());

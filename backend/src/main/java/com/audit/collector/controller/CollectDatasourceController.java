@@ -1,9 +1,12 @@
 package com.audit.collector.controller;
 
 import com.audit.collector.adapter.SyslogTlsServer;
+import com.audit.collector.adapter.SyslogTlsKeystoreSupport;
 import com.audit.collector.adapter.TcpSyslogServer;
 import com.audit.collector.catalog.DeviceProfileCatalog;
+import com.audit.collector.core.DatasourceConfigParser;
 import com.audit.collector.core.DatasourceLifecycleManager;
+import com.audit.collector.core.JdbcConfigGuard;
 import com.audit.collector.core.ReceiverPortResolver;
 import com.audit.collector.core.SyslogAutoRegistrationService;
 import com.audit.collector.entity.CollectDatasource;
@@ -11,13 +14,11 @@ import com.audit.collector.mapper.CollectDatasourceMapper;
 import com.audit.collector.model.CollectProtocol;
 import com.audit.collector.spi.AdapterRegistry;
 import com.audit.common.PageResult;
+import com.audit.common.SecretJsonMasker;
 import com.audit.entity.SysConfig;
 import com.audit.mapper.SysConfigMapper;
 import com.audit.common.Result;
 import com.audit.netty.NettySyslogServer;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -48,43 +49,10 @@ public class CollectDatasourceController {
 
     private static final long MAX_PAGE_SIZE = 200;
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-    /** 需要在 configJson 中脱敏的敏感键（小写匹配） */
-    private static final java.util.Set<String> SECRET_KEYS = java.util.Set.of(
-            "password", "passwd", "pwd", "secret", "token", "accesskey", "secretkey",
-            "accesskeyid", "accesskeysecret", "privatekey", "apikey", "apisecret", "clientsecret");
-
-    /** 结构感知脱敏：解析 configJson，递归将敏感键的值替换为 ******；非 JSON 则整体打码 */
-    private static String maskConfig(String configJson) {
-        if (configJson == null || configJson.isBlank()) return configJson;
-        try {
-            JsonNode root = MAPPER.readTree(configJson);
-            maskNode(root);
-            return MAPPER.writeValueAsString(root);
-        } catch (Exception e) {
-            return "******";
-        }
-    }
-
-    private static void maskNode(JsonNode node) {
-        if (node instanceof ObjectNode obj) {
-            java.util.Iterator<java.util.Map.Entry<String, JsonNode>> it = obj.fields();
-            while (it.hasNext()) {
-                java.util.Map.Entry<String, JsonNode> e = it.next();
-                JsonNode v = e.getValue();
-                if (v.isObject() || v.isArray()) {
-                    maskNode(v);
-                } else if (SECRET_KEYS.contains(e.getKey().toLowerCase(java.util.Locale.ROOT))) {
-                    obj.put(e.getKey(), "******");
-                }
-            }
-        } else if (node.isArray()) {
-            node.forEach(CollectDatasourceController::maskNode);
-        }
-    }
 
     private final CollectDatasourceMapper datasourceMapper;
     private final DatasourceLifecycleManager lifecycleManager;
+    private final DatasourceConfigParser configParser;
     private final AdapterRegistry adapterRegistry;
     private final DeviceProfileCatalog deviceCatalog;
     private final SysConfigMapper configMapper;
@@ -122,7 +90,7 @@ public class CollectDatasourceController {
                 : datasourceMapper.searchPage(kw, proto, enabled, offset, safeSize);
         records.forEach(ds -> {
             ds.setAccessTokenHash(ds.getAccessTokenHash() == null ? null : "******");
-            ds.setConfigJson(maskConfig(ds.getConfigJson()));
+            ds.setConfigJson(SecretJsonMasker.mask(ds.getConfigJson()));
         });
         return Result.ok(PageResult.of(records, total, safePage, safeSize));
     }
@@ -136,12 +104,12 @@ public class CollectDatasourceController {
             return Result.fail(404, "数据源不存在");
         }
         ds.setAccessTokenHash(ds.getAccessTokenHash() == null ? null : "******");
-        ds.setConfigJson(maskConfig(ds.getConfigJson()));
+        ds.setConfigJson(SecretJsonMasker.mask(ds.getConfigJson()));
         return Result.ok(ds);
     }
 
     @Operation(summary = "保存数据源")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/save")
     public Result<CollectDatasource> save(@RequestBody CollectDatasource ds) {
         String error = validate(ds);
@@ -163,15 +131,23 @@ public class CollectDatasourceController {
             ds.setAccessTokenHash(existing.getAccessTokenHash());
             ds.setCollectedCount(null);
             ds.setErrorCount(null);
+            // 详情接口返回的是 ****** 脱敏值：编辑保存时回填旧密钥，避免把真实密码/密钥覆盖为星号
+            ds.setConfigJson(SecretJsonMasker.mergeSecrets(existing.getConfigJson(), ds.getConfigJson()));
             datasourceMapper.updateById(ds);
         }
         CollectDatasource saved = datasourceMapper.selectById(ds.getId());
+        if (saved == null) {
+            return Result.fail(500, "数据源保存后读取失败");
+        }
         if (saved.getEnabled() != null && saved.getEnabled() == 1) {
             lifecycleManager.startOne(saved);
         } else {
             lifecycleManager.stopOne(saved.getId());
         }
         invalidateIngestCache();
+        // 写接口同样不得回传令牌摘要与明文敏感配置
+        saved.setAccessTokenHash(saved.getAccessTokenHash() == null ? null : "******");
+        saved.setConfigJson(SecretJsonMasker.mask(saved.getConfigJson()));
         return Result.ok(saved);
     }
 
@@ -191,7 +167,7 @@ public class CollectDatasourceController {
     }
 
     @Operation(summary = "立即启动采集通道")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/{id}/start")
     public Result<Map<String, Object>> start(@PathVariable Long id) {
         CollectDatasource ds = datasourceMapper.selectById(id);
@@ -207,7 +183,7 @@ public class CollectDatasourceController {
     }
 
     @Operation(summary = "停止采集通道")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/{id}/stop")
     public Result<Void> stop(@PathVariable Long id) {
         lifecycleManager.stopOne(id);
@@ -216,7 +192,7 @@ public class CollectDatasourceController {
     }
 
     @Operation(summary = "重新加载全部采集通道")
-    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SYS_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
     @PostMapping("/reload")
     public Result<Map<String, Object>> reload() {
         int started = lifecycleManager.reloadAll();
@@ -371,15 +347,17 @@ public class CollectDatasourceController {
         try {
             String path = env.getProperty("netty.syslog.tls.keystore",
                     "/opt/log-audit/backend/syslog-tls.p12");
-            String password = env.getProperty("netty.syslog.tls.password", "AuditTls@2026");
             String alias = env.getProperty("netty.syslog.tls.alias", "syslogtls");
             java.nio.file.Path p = java.nio.file.Path.of(path);
             if (!java.nio.file.Files.exists(p)) {
                 return ResponseEntity.status(404).body("证书尚未生成（服务启动后自动生成）".getBytes(StandardCharsets.UTF_8));
             }
+            // 密码不再硬编码：优先环境变量，其次服务自动生成的属主只读密码文件
+            char[] password = SyslogTlsKeystoreSupport.resolvePassword(
+                    env.getProperty("netty.syslog.tls.password", ""), p);
             KeyStore ks = KeyStore.getInstance("PKCS12");
             try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
-                ks.load(in, password.toCharArray());
+                ks.load(in, password);
             }
             java.security.cert.Certificate cert = ks.getCertificate(alias);
             if (cert == null) {
@@ -435,6 +413,16 @@ public class CollectDatasourceController {
         }
         if (ds.getConfigJson() != null && ds.getConfigJson().length() > 20000) {
             return "协议参数过长";
+        }
+        if (p == CollectProtocol.JDBC) {
+            com.fasterxml.jackson.databind.JsonNode cfg = configParser.parse(ds);
+            String url = DatasourceConfigParser.text(cfg, "url", null);
+            String driver = DatasourceConfigParser.text(cfg, "driver", null);
+            try {
+                JdbcConfigGuard.validate(url, driver);
+            } catch (IllegalArgumentException e) {
+                return e.getMessage();
+            }
         }
         return null;
     }

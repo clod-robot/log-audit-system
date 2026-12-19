@@ -13,13 +13,16 @@
     <result column="node_code" property="nodeCode"/>
     <result column="data_scope_override" property="dataScopeOverride"/>
     <result column="status" property="status"/>
+    <result column="mfa_enabled" property="mfaEnabled"/>
+    <result column="password_update_time" property="passwordUpdateTime"/>
+    <result column="password_must_change" property="passwordMustChange"/>
     <result column="last_login_time" property="lastLoginTime"/>
     <result column="create_time" property="createTime"/>
     <result column="deleted" property="deleted"/>
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, username, password, real_name, email, phone, role, node_code, data_scope_override, status, last_login_time, create_time, deleted
+    id, username, password, real_name, email, phone, role, node_code, data_scope_override, status, mfa_enabled, password_update_time, password_must_change, last_login_time, create_time, deleted
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.SysUser">
@@ -35,6 +38,8 @@
       <if test="nodeCode != null">node_code,</if>
       <if test="dataScopeOverride != null">data_scope_override,</if>
       <if test="status != null">status,</if>
+      <if test="passwordUpdateTime != null">password_update_time,</if>
+      <if test="passwordMustChange != null">password_must_change,</if>
       <if test="lastLoginTime != null">last_login_time,</if>
       <if test="createTime != null">create_time,</if>
       <if test="deleted != null">deleted,</if>
@@ -50,6 +55,8 @@
       <if test="nodeCode != null">#{nodeCode},</if>
       <if test="dataScopeOverride != null">#{dataScopeOverride},</if>
       <if test="status != null">#{status},</if>
+      <if test="passwordUpdateTime != null">#{passwordUpdateTime},</if>
+      <if test="passwordMustChange != null">#{passwordMustChange},</if>
       <if test="lastLoginTime != null">#{lastLoginTime},</if>
       <if test="createTime != null">#{createTime},</if>
       <if test="deleted != null">#{deleted},</if>
@@ -68,11 +75,21 @@
       <if test="nodeCode != null">node_code = #{nodeCode},</if>
       <if test="dataScopeOverride != null">data_scope_override = #{dataScopeOverride},</if>
       <if test="status != null">status = #{status},</if>
+      <if test="passwordUpdateTime != null">password_update_time = #{passwordUpdateTime},</if>
+      <if test="passwordMustChange != null">password_must_change = #{passwordMustChange},</if>
       <if test="lastLoginTime != null">last_login_time = #{lastLoginTime},</if>
       <if test="createTime != null">create_time = #{createTime},</if>
       <if test="deleted != null">deleted = #{deleted},</if>
     </set>
     <!-- 仅更新未删除记录，避免逻辑删除后的脏更新 -->
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <update id="updatePassword">
+    UPDATE sys_user
+    SET password = #{password},
+        password_must_change = #{mustChange},
+        password_update_time = #{updateTime}
     WHERE id = #{id} AND deleted = 0
   </update>
 
@@ -107,6 +124,42 @@
     WHERE deleted = 0
     ORDER BY username ASC
   </select>
+
+  <!-- ===== MFA 双因素认证（等保三级身份鉴别）敏感字段专用读写 ===== -->
+  <!-- 密钥与恢复码不进 Base_Column_List，仅认证流程内部可见，绝不出现在通用用户列表 -->
+  <resultMap id="MfaResultMap" type="com.audit.entity.SysUser">
+    <id column="id" property="id"/>
+    <result column="username" property="username"/>
+    <result column="password" property="password"/>
+    <result column="status" property="status"/>
+    <result column="mfa_enabled" property="mfaEnabled"/>
+    <result column="mfa_secret" property="mfaSecret"/>
+    <result column="mfa_recovery_hash" property="mfaRecoveryHash"/>
+  </resultMap>
+  <select id="selectMfaByUsername" resultMap="MfaResultMap">
+    SELECT id, username, password, status, mfa_enabled, mfa_secret, mfa_recovery_hash
+    FROM sys_user
+    WHERE username = #{username} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="updateMfa">
+    UPDATE sys_user
+    SET mfa_enabled = #{mfaEnabled},
+        mfa_secret = #{mfaSecret},
+        mfa_recovery_hash = #{mfaRecoveryHash}
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <!-- 原子核销恢复码：JSON_CONTAINS 命中才移除，影响行数=1 表示核销成功；
+       并发重放时第二个请求因摘要已被移除而返回 0，防止一次性恢复码被重复使用 -->
+  <update id="updateRecoveryHash">
+    UPDATE sys_user
+    SET mfa_recovery_hash = JSON_REMOVE(mfa_recovery_hash,
+          JSON_UNQUOTE(JSON_SEARCH(mfa_recovery_hash, 'one', #{hash})))
+    WHERE id = #{id} AND deleted = 0
+      AND JSON_CONTAINS(mfa_recovery_hash, JSON_QUOTE(#{hash}))
+  </update>
 
 
 </mapper>

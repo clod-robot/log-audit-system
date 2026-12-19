@@ -32,6 +32,7 @@ public class AssetController {
     private final JdbcTemplate jdbc;
 
     @Operation(summary = "分页查询资产")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','SYS_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/page")
     public Result<PageResult<Asset>> page(@RequestParam(defaultValue = "1") long page,
                                           @RequestParam(defaultValue = "20") long size,
@@ -105,6 +106,7 @@ public class AssetController {
     }
 
     @Operation(summary = "资产统计")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','OPERATOR','SYS_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/statistics")
     public Result<java.util.Map<String, Object>> statistics() {
         long total = assetMapper.countAll();

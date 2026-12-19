@@ -31,6 +31,7 @@ public class ComplianceController {
     private final ComplianceCheckMapper checkMapper;
 
     @Operation(summary = "合规标准列表")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/standards")
     public Result<List<Map<String, Object>>> standards() {
         List<ComplianceStandard> list = standardMapper.selectAllOrdered();
@@ -49,6 +50,7 @@ public class ComplianceController {
     }
 
     @Operation(summary = "全部标准动态合规态势")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/overview")
     public Result<Map<String, Object>> overview() {
         return Result.ok(evaluator.overview());
@@ -64,6 +66,7 @@ public class ComplianceController {
     }
 
     @Operation(summary = "检查项列表（可分页/按域筛选）")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/checks")
     public Result<PageResult<ComplianceCheck>> checks(@RequestParam(defaultValue = "1") long page,
                                                       @RequestParam(defaultValue = "20") long size,
@@ -83,6 +86,7 @@ public class ComplianceController {
     }
 
     @Operation(summary = "评估历史（合规趋势）")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/history")
     public Result<List<ComplianceAssessment>> history(@RequestParam(required = false) String standardCode,
                                                       @RequestParam(defaultValue = "20") int limit) {
@@ -100,6 +104,7 @@ public class ComplianceController {
     }
 
     @Operation(summary = "合规控制域列表")
+    @PreAuthorize("hasAnyRole('ADMIN','AUDITOR','SEC_ADMIN','AUDIT_ADMIN')")
     @GetMapping("/domains")
     public Result<List<String>> domains(@RequestParam(required = false) String standardCode) {
         String std = standardCode != null && !standardCode.isBlank() && CODES.contains(standardCode)

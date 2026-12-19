@@ -1,5 +1,6 @@
 package com.audit.notify;
 
+import com.audit.collector.cloud.CloudSecretCipher;
 import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.*;
 import com.audit.mapper.AlertPolicyMapper;
@@ -14,13 +15,11 @@ import jakarta.annotation.PreDestroy;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.*;
+import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 
-import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -48,12 +47,11 @@ public class NotificationDispatcher {
     private final NotificationChannelMapper channelMapper;
     private final NotificationMessageMapper messageMapper;
     private final ThreadPoolManager poolManager;
+    /** 通知渠道 configJson 落库加密：调度前解密，历史明文无前缀原样返回 */
+    private final CloudSecretCipher secretCipher;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> VALID_TYPES = Set.of("MESSAGE", "EMAIL", "SMS", "WEBHOOK");
-
-    /** 复用连接池化的 HTTP 客户端（原来每次推送 new RestTemplate，无法复用连接且大量创建对象） */
-    private static final RestTemplate HTTP = buildHttpClient();
 
     /** 策略/渠道配置缓存：告警热路径不再每条告警查 2 张配置表 */
     private static final long CONFIG_TTL_MS = 30_000L;
@@ -136,6 +134,10 @@ public class NotificationDispatcher {
             }
             List<AlertPolicy> policies = policyMapper.selectEnabled();
             List<NotificationChannel> channels = channelMapper.selectEnabled();
+            // 渠道配置静态加密：解密后再进入调度缓存与外部渠道发送流程
+            for (NotificationChannel ch : channels) {
+                ch.setConfigJson(secretCipher.decrypt(ch.getConfigJson()));
+            }
             List<CompiledPolicy> compiled = new ArrayList<>(policies.size());
             for (AlertPolicy p : policies) {
                 Set<String> types = p.getChannelTypes() == null || p.getChannelTypes().isBlank()
@@ -187,7 +189,7 @@ public class NotificationDispatcher {
         }
     }
 
-    /** 测试渠道连通性 */
+    /** 测试渠道连通性（控制器负责先解密 configJson） */
     public String testChannel(NotificationChannel channel) {
         AlertEvent demo = new AlertEvent();
         demo.setEventId("TEST-" + System.currentTimeMillis());
@@ -289,42 +291,34 @@ public class NotificationDispatcher {
         log.info("告警 Webhook 已推送: {}", alert.getAlertTitle());
     }
 
-    /** 通用 JSON POST（5s 超时、不跟随重定向、可选 HMAC 签名） */
+    /** 通用 JSON POST（5s 超时、防 DNS rebinding、不跟随重定向、可选 HMAC 签名） */
     private void postJson(String url, Object body, String secret, String eventId) {
-        // 防 SSRF：禁止把告警回调指向本机、云元数据等敏感地址
+        // 防 SSRF：scheme/userinfo/host 语法校验；IP 安全性由 SsrfSafeHttpClient 的自定义 DNS 在建连时最终把关
         OutboundUrlGuard.assertAllowed(url);
-        // 复用共享 RestTemplate（连接复用、避免每次推送创建请求工厂）
-        RestTemplate rest = HTTP;
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
         String payload;
         try {
             payload = JSON.writeValueAsString(body);
         } catch (Exception e) {
             throw new IllegalStateException("请求体序列化失败", e);
         }
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Content-Type", MediaType.APPLICATION_JSON_VALUE);
         if (secret != null && !secret.isBlank()) {
             // 安全修复：HMAC 签名失败时 fail-closed（跳过本次推送），不再发送未签名请求
             try {
                 javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
                 mac.init(new javax.crypto.spec.SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-                headers.set("X-Audit-Signature", HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8))));
+                headers.put("X-Audit-Signature", HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8))));
             } catch (Exception e) {
                 log.warn("HMAC 签名失败，已跳过本次 Webhook 推送（fail-closed）");
                 throw new IllegalStateException("Webhook 签名失败，已按策略中止推送", e);
             }
         }
-        if (eventId != null) headers.set("X-Event-Id", sanitizeHeader(eventId));
-        ResponseEntity<String> resp = rest.exchange(url, HttpMethod.POST, new HttpEntity<>(payload, headers), String.class);
-        if (!resp.getStatusCode().is2xxSuccessful()) throw new IllegalStateException("HTTP " + resp.getStatusCode());
-    }
-
-    /** 禁止跟随重定向的 HTTP 工厂，避免被回调地址引导访问内网资源 */
-    private static class SimpleFactory extends org.springframework.http.client.SimpleClientHttpRequestFactory {
-        @Override
-        protected void prepareConnection(HttpURLConnection connection, String httpMethod) throws java.io.IOException {
-            super.prepareConnection(connection, httpMethod);
-            connection.setInstanceFollowRedirects(false);
+        if (eventId != null) headers.put("X-Event-Id", sanitizeHeader(eventId));
+        com.audit.security.SsrfSafeHttpClient.HttpResult resp =
+                com.audit.security.SsrfSafeHttpClient.post(url, payload, headers, 5_000);
+        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
+            throw new IllegalStateException("HTTP " + resp.statusCode());
         }
     }
 
@@ -449,15 +443,6 @@ public class NotificationDispatcher {
         } catch (Exception e) {
             log.debug("通知任务提交失败: {}", e.getMessage());
         }
-    }
-
-    private static RestTemplate buildHttpClient() {
-        SimpleFactory factory = new SimpleFactory();
-        factory.setConnectTimeout(5000);
-        factory.setReadTimeout(5000);
-        RestTemplate rest = new RestTemplate();
-        rest.setRequestFactory(factory);
-        return rest;
     }
 
     private static Map<String, Object> parseConfig(String json) {

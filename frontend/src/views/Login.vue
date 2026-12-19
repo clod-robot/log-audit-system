@@ -80,6 +80,57 @@
           登 录
         </el-button>
       </el-form>
+
+      <!-- MFA 双因素二次验证（等保三级身份鉴别）：密码通过后要求动态码/恢复码 -->
+      <div v-if="mfaRequired" class="mfa-panel">
+        <div class="mfa-title">
+          <el-icon :size="20" color="#409eff"><Key /></el-icon>
+          安全验证
+        </div>
+        <div class="mfa-desc">已通过密码校验，请输入验证器中的 6 位动态码或一次性恢复码完成登录</div>
+        <el-input v-model="mfaCode" placeholder="6 位动态码 / 恢复码" maxlength="13"
+                  class="mfa-input" @keyup.enter="handleMfaVerify" />
+        <el-button type="primary" class="mfa-btn" :loading="mfaLoading" @click="handleMfaVerify">
+          验证并登录
+        </el-button>
+        <button class="mfa-cancel" @click="cancelMfa">返回重新登录</button>
+      </div>
+
+      <!-- 强制绑定 MFA（高权限角色未绑定，登录后引导绑定验证器） -->
+      <div v-if="mfaSetupRequired" class="mfa-panel">
+        <div class="mfa-title">
+          <el-icon :size="20" color="#409eff"><Key /></el-icon>
+          绑定双因素认证
+        </div>
+        <div class="mfa-desc">当前账号角色要求启用双因素认证。请在验证器 App 中手动输入以下密钥，再填入 6 位动态码完成绑定。</div>
+        <div v-if="mfaSetup" class="setup-secret">密钥：<code>{{ mfaSetup.secret }}</code></div>
+        <div v-if="mfaSetup" class="mfa-desc">恢复码（仅显示一次，请立即保存）：{{ (mfaSetup.recoveryCodes || []).join('  ') }}</div>
+        <el-input v-model="mfaSetupCode" placeholder="6 位动态码" maxlength="6"
+                  class="mfa-input" @keyup.enter="handleMfaSetup" />
+        <el-button type="primary" class="mfa-btn" :loading="mfaSetupLoading" @click="handleMfaSetup">
+          完成绑定并登录
+        </el-button>
+        <button class="mfa-cancel" @click="cancelMfaSetup">返回重新登录</button>
+      </div>
+
+      <!-- 强制修改密码（密码过期 / 首次登录 / 被管理员重置） -->
+      <div v-if="pwdChangeRequired" class="mfa-panel">
+        <div class="mfa-title">
+          <el-icon :size="20" color="#409eff"><Lock /></el-icon>
+          修改密码
+        </div>
+        <div class="mfa-desc">{{ pwdChangeTip }}</div>
+        <el-input v-model="newPassword" type="password" show-password
+                  placeholder="新密码（至少 10 位，含大小写、数字、特殊字符）"
+                  class="mfa-input" @keyup.enter="handlePasswordChange" />
+        <el-input v-model="confirmPassword" type="password" show-password
+                  placeholder="确认新密码" class="mfa-input" @keyup.enter="handlePasswordChange" />
+        <el-button type="primary" class="mfa-btn" :loading="pwdLoading" @click="handlePasswordChange">
+          确认修改
+        </el-button>
+        <button class="mfa-cancel" @click="cancelPwdChange">返回重新登录</button>
+      </div>
+
       <div class="login-footer" v-if="USE_MOCK">
         <span>演示模式：admin / admin123（数据为模拟数据）</span>
       </div>
@@ -92,7 +143,7 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/api'
-import { USE_MOCK, setToken } from '@/api/request'
+import { USE_MOCK, setToken, removeToken } from '@/api/request'
 import { loadPermissions } from '@/utils/permission'
 
 const router = useRouter()
@@ -106,6 +157,23 @@ let captchaTimer = null
 /** 验证码展示后倒计时（毫秒），与后端 CaptchaService TTL_SECONDS=300 保持一致 */
 const CAPTCHA_TTL_MS = 5 * 60 * 1000
 const form = reactive({ username: '', password: '', captchaCode: '' })
+
+// ================= MFA 双因素二次验证 =================
+const mfaRequired = ref(false)
+const mfaToken = ref('')
+const mfaCode = ref('')
+const mfaLoading = ref(false)
+
+// ================= 强制绑定 MFA / 强制改密 =================
+const mfaSetupRequired = ref(false)
+const mfaSetup = ref(null)
+const mfaSetupCode = ref('')
+const mfaSetupLoading = ref(false)
+const pwdChangeRequired = ref(false)
+const pwdChangeTip = ref('')
+const newPassword = ref('')
+const confirmPassword = ref('')
+const pwdLoading = ref(false)
 
 // ================= 登录锁定全屏阻断 =================
 /** 后端：连续失败 5 次（客户端|账号 双维度）锁定 1 小时 */
@@ -233,6 +301,14 @@ function refreshCaptcha() {
   }
 }
 
+/** 登录成功后的公共处理：写入令牌、加载权限、跳转 */
+async function finishLogin(token) {
+  setToken(token)
+  ElMessage.success('登录成功')
+  try { await loadPermissions(true) } catch (e) { /* 守卫会兜底加载 */ }
+  router.push('/dashboard')
+}
+
 function handleLogin() {
   formRef.value.validate(async valid => {
     if (!valid || blocked.value) return
@@ -244,19 +320,33 @@ function handleLogin() {
           ElMessage.error('用户名或密码错误')
           return
         }
-        setToken('demo-' + btoa(form.username + ':' + Date.now()))
+        await finishLogin('demo-' + btoa(form.username + ':' + Date.now()))
       } else {
         const res = await authApi.login({
           username: form.username, password: form.password,
           captchaId: captcha.id, captchaCode: form.captchaCode
         })
-        const token = res?.data?.token
-        if (!token) throw new Error('登录响应缺少令牌')
-        setToken(token)
+        const data = res?.data
+        if (data?.mfaRequired) {
+          // 密码因子通过，进入第二因子（动态码）校验
+          mfaToken.value = data.mfaToken
+          mfaCode.value = ''
+          mfaRequired.value = true
+          return
+        }
+        if (data?.mfaSetupRequired) {
+          // 高权限角色未绑定 MFA：登录后强制引导绑定
+          await startMfaSetup(data.mfaSetupToken)
+          return
+        }
+        if (data?.passwordChangeRequired) {
+          // 首次登录 / 管理员重置 / 密码过期：强制改密后才能进入系统
+          startPwdChange(data.changeToken, '为了账号安全，首次登录、密码被重置或密码已过期时，需先修改密码。')
+          return
+        }
+        if (!data?.token) throw new Error('登录响应缺少令牌')
+        await finishLogin(data.token)
       }
-      ElMessage.success('登录成功')
-      try { await loadPermissions(true) } catch (e) { /* 守卫会兜底加载 */ }
-      router.push('/dashboard')
     } catch (err) {
       if (!err?.response) ElMessage.error(err?.message || '登录失败')
       // 无论 401 还是 429，登录失败后立即核对锁定状态：达到 5 次即切全屏阻断页
@@ -266,6 +356,130 @@ function handleLogin() {
       loading.value = false
     }
   })
+}
+
+/** MFA 第二因子校验 */
+async function handleMfaVerify() {
+  if (!mfaCode.value.trim()) {
+    ElMessage.warning('请输入动态码或恢复码')
+    return
+  }
+  mfaLoading.value = true
+  try {
+    const res = await authApi.mfaVerify({ mfaToken: mfaToken.value, code: mfaCode.value.trim() })
+    const token = res?.data?.token
+    if (!token) throw new Error('二次验证未返回令牌')
+    mfaRequired.value = false
+    await finishLogin(token)
+  } catch (err) {
+    ElMessage.error(err?.response?.data?.message || err?.message || '验证失败，请重试')
+    mfaCode.value = ''
+  } finally {
+    mfaLoading.value = false
+  }
+}
+
+/** 取消二次验证，回到登录表单重新输入 */
+function cancelMfa() {
+  mfaRequired.value = false
+  mfaToken.value = ''
+  mfaCode.value = ''
+  fetchCaptcha()
+}
+
+/** 开始强制绑定 MFA：用受限令牌换取绑定密钥 */
+async function startMfaSetup(setupToken) {
+  setToken(setupToken)
+  mfaSetupRequired.value = true
+  mfaSetup.value = null
+  mfaSetupCode.value = ''
+  try {
+    const res = await authApi.mfaSetup()
+    mfaSetup.value = res?.data || null
+  } catch (e) {
+    mfaSetupRequired.value = false
+    removeToken()
+    throw e
+  }
+}
+
+/** 提交动态码完成 MFA 绑定并继续登录 */
+async function handleMfaSetup() {
+  if (!/^\d{6}$/.test(mfaSetupCode.value.trim())) {
+    ElMessage.warning('请输入 6 位动态码')
+    return
+  }
+  mfaSetupLoading.value = true
+  try {
+    const res = await authApi.mfaEnable(mfaSetupCode.value.trim())
+    const data = res?.data
+    if (data?.passwordChangeRequired) {
+      mfaSetupRequired.value = false
+      mfaSetup.value = null
+      startPwdChange(data.changeToken, '双因素认证已绑定。请修改初始密码后继续使用。')
+      return
+    }
+    if (data?.mfaSetupRequired) throw new Error('绑定未生效，请重试')
+    if (!data?.token) throw new Error('绑定成功但未返回令牌')
+    mfaSetupRequired.value = false
+    mfaSetup.value = null
+    await finishLogin(data.token)
+  } catch (err) {
+    ElMessage.error(err?.response?.data?.message || err?.message || '绑定失败，请重试')
+    mfaSetupCode.value = ''
+  } finally {
+    mfaSetupLoading.value = false
+  }
+}
+
+function cancelMfaSetup() {
+  mfaSetupRequired.value = false
+  mfaSetup.value = null
+  mfaSetupCode.value = ''
+  removeToken()
+  fetchCaptcha()
+}
+
+/** 进入强制改密流程：用受限令牌作为当前凭证 */
+function startPwdChange(changeToken, tip) {
+  setToken(changeToken)
+  pwdChangeTip.value = tip || '请先修改密码后继续使用'
+  pwdChangeRequired.value = true
+  newPassword.value = ''
+  confirmPassword.value = ''
+}
+
+async function handlePasswordChange() {
+  if (!newPassword.value) {
+    ElMessage.warning('请输入新密码')
+    return
+  }
+  if (newPassword.value !== confirmPassword.value) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  pwdLoading.value = true
+  try {
+    const res = await authApi.changePassword({ newPassword: newPassword.value })
+    const token = res?.data?.token
+    if (!token) throw new Error('改密成功但未返回令牌')
+    pwdChangeRequired.value = false
+    newPassword.value = ''
+    confirmPassword.value = ''
+    await finishLogin(token)
+  } catch (err) {
+    ElMessage.error(err?.response?.data?.message || err?.message || '修改失败，请重试')
+  } finally {
+    pwdLoading.value = false
+  }
+}
+
+function cancelPwdChange() {
+  pwdChangeRequired.value = false
+  newPassword.value = ''
+  confirmPassword.value = ''
+  removeToken()
+  fetchCaptcha()
 }
 
 onMounted(() => {
@@ -336,6 +550,27 @@ onUnmounted(() => {
 }
 .captcha-mask span { font-size: 11px; letter-spacing: 0.3px; }
 .login-footer { text-align: center; margin-top: 20px; color: #a0a8b8; font-size: 12px; }
+
+/* ============ MFA 双因素二次验证 ============ */
+.mfa-panel {
+  border-top: 1px solid #ebeef5;
+  padding-top: 20px;
+  text-align: center;
+}
+.mfa-title {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 16px; font-weight: 600; color: #1a2b4a; margin-bottom: 8px;
+}
+.mfa-desc { font-size: 12px; color: #909399; line-height: 1.6; margin-bottom: 16px; }
+.mfa-input { margin-bottom: 14px; }
+.mfa-btn { width: 100%; height: 42px; letter-spacing: 2px; }
+.mfa-cancel {
+  display: block; margin: 12px auto 0; background: none; border: none;
+  color: #409eff; font-size: 13px; cursor: pointer;
+}
+.mfa-cancel:hover { text-decoration: underline; }
+.setup-secret { font-size: 13px; color: #303133; margin-bottom: 10px; word-break: break-all; }
+.setup-secret code { background: #f4f4f5; padding: 2px 8px; border-radius: 4px; word-break: break-all; }
 
 /* ============ 启动加载动画 ============ */
 .boot-cover {

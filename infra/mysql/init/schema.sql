@@ -157,6 +157,11 @@ CREATE TABLE IF NOT EXISTS sys_user (
   phone          VARCHAR(32)  COMMENT '手机',
   role           VARCHAR(32)  COMMENT '角色 ADMIN/AUDITOR/OPERATOR',
   status         TINYINT      DEFAULT 1 COMMENT '状态1启用0禁用',
+  mfa_enabled    TINYINT      DEFAULT 0 COMMENT 'MFA双因素认证开关 1启用0未启用(等保三级身份鉴别)',
+  mfa_secret     VARCHAR(128) COMMENT 'TOTP密钥(Base32),后端持有绝不下发前端',
+  mfa_recovery_hash JSON      COMMENT '一次性恢复码SHA-256摘要数组,用后即销',
+  password_update_time  DATETIME COMMENT '最近一次设置/修改密码时间(用于定期更换判定)',
+  password_must_change  TINYINT DEFAULT 0 COMMENT '下次登录必须修改密码 1是0否',
   last_login_time DATETIME    COMMENT '最后登录时间',
   create_time    DATETIME     DEFAULT CURRENT_TIMESTAMP,
   deleted        BIGINT NOT NULL      DEFAULT 0,
@@ -164,12 +169,22 @@ CREATE TABLE IF NOT EXISTS sys_user (
   UNIQUE KEY uk_username (username, deleted)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统用户表';
 
+-- ---------------- 用户历史密码表（防密码复用） ----------------
+CREATE TABLE IF NOT EXISTS sys_user_password_history (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  user_id       BIGINT       NOT NULL COMMENT '用户ID',
+  password_hash VARCHAR(200) NOT NULL COMMENT '历史密码哈希(BCrypt)',
+  create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pwd_hist_user (user_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户历史密码哈希表';
+
 -- ---------------- 初始管理员账号 ----------------
 -- 安全修复：初始口令已改为 CSPRNG 随机强口令（见 infra/.env 的 INIT_ADMIN_PASSWORD）。
 -- 下方哈希对应该随机口令，不再使用弱口令 admin123；首次登录后必须强制修改。
 -- 生产环境应通过 Secret 注入初始口令哈希，或首次登录强制改密后再启用账号。
-INSERT INTO sys_user (id, username, password, real_name, role, status)
-VALUES (1, 'admin', '$2b$10$eBgOe8tbju0bns0DBorzo.TNNHJo7hQ0P1aRRe/AcZdlMDdx/1qBK', '系统管理员', 'ADMIN', 1)
+INSERT INTO sys_user (id, username, password, real_name, role, status, password_update_time, password_must_change)
+VALUES (1, 'admin', '$2b$10$eBgOe8tbju0bns0DBorzo.TNNHJo7hQ0P1aRRe/AcZdlMDdx/1qBK', '系统管理员', 'ADMIN', 1, NOW(), 1)
 ON DUPLICATE KEY UPDATE username = username;
 
 -- ---------------- 事件保留策略说明 ----------------

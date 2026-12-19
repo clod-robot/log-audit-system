@@ -8,7 +8,15 @@ export const authApi = {
   /** 管理员解锁：清除指定账号的登录失败计数与锁定 */
   unlock: (username) => request.delete(`/auth/lock/${encodeURIComponent(username)}`),
   info: () => request.get('/auth/info'),
-  logout: () => request.post('/auth/logout')
+  logout: () => request.post('/auth/logout'),
+  /** MFA 双因素（等保三级身份鉴别） */
+  mfaVerify: (data) => request.post('/auth/mfa/verify', data),
+  mfaStatus: () => request.get('/auth/mfa/status'),
+  mfaSetup: () => request.post('/auth/mfa/setup'),
+  mfaEnable: (code) => request.post('/auth/mfa/enable', { code }),
+  mfaDisable: (code) => request.post('/auth/mfa/disable', { code }),
+  /** 修改密码：登录后自助改密（传 oldPassword）或强制改密（pwd-change 令牌） */
+  changePassword: (data) => request.post('/auth/password/change', data)
 }
 
 export const dashboardApi = {

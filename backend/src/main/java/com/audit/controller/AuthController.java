@@ -7,6 +7,8 @@ import com.audit.entity.SysUser;
 import com.audit.mapper.SysUserMapper;
 import com.audit.security.CaptchaService;
 import com.audit.security.ClientIpResolver;
+import com.audit.security.MfaService;
+import com.audit.security.PasswordLifecycleService;
 import com.audit.security.SessionIdleService;
 import com.audit.security.TokenBlacklistService;
 import com.audit.service.AlertService;
@@ -65,6 +67,10 @@ public class AuthController {
     private final StringRedisTemplate redis;
     /** JSON 序列化：FailCounter <-> Redis 值 */
     private final ObjectMapper objectMapper;
+    /** MFA 双因素认证（等保三级身份鉴别） */
+    private final MfaService mfaService;
+    /** 密码生命周期（过期/首登强制改密/历史密码/会话吊销） */
+    private final PasswordLifecycleService passwordLifecycleService;
 
     /**
      * 登录失败计数：key = "ip|用户名" / "用户:用户名" / "ip:x.x.x.x"。
@@ -173,21 +179,224 @@ public class AuthController {
             return Result.fail(403, "账号已被禁用");
         }
 
-        // 登录成功，清除客户端/账号维度计数（内存 + Redis 同步）。
+        // 密码校验通过，清除客户端/账号维度计数（内存 + Redis 同步）。
         // 注意：不能清除 ipKey —— 否则攻击者用自己掌握的合法账号登录一次即可重置 IP 全局配额。
         removeFail(clientKey);
         removeFail(userKey);
         String role = user.getRole() == null || user.getRole().isBlank() ? "VIEWER" : user.getRole();
-        String token = jwtUtil.generateToken(user.getUsername(), role);
+
+        // 等保三级双因素：账号启用了 MFA 时，第一因子（密码）通过后不下发正式令牌，
+        // 只发短时效 pending 令牌，要求第二因子（动态码）校验通过后才签发正式令牌。
+        if (user.getMfaEnabled() != null && user.getMfaEnabled() == 1) {
+            String pending = jwtUtil.generateMfaPendingToken(user.getUsername(), role);
+            Map<String, Object> mfaData = new HashMap<>();
+            mfaData.put("mfaRequired", true);
+            mfaData.put("mfaToken", pending);
+            log.info("用户密码校验通过，等待 MFA 二次校验: {} from {}", username, clientIp);
+            return Result.ok(mfaData);
+        }
+
+        log.info("用户密码校验通过: {} from {}", username, clientIp);
+        return Result.ok(gateAfterFirstFactor(user));
+    }
+
+    /**
+     * 第一因子（密码，及必要时的 MFA）通过后的统一闸门：
+     * <ol>
+     *   <li>角色要求强制 MFA 但尚未绑定 → 仅下发 mfa-setup 受限令牌，引导绑定；</li>
+     *   <li>密码已过期或首次登录/被重置 → 仅下发 pwd-change 受限令牌，引导改密；</li>
+     *   <li>否则签发正式登录令牌。</li>
+     * </ol>
+     */
+    private Map<String, Object> gateAfterFirstFactor(SysUser user) {
+        String username = user.getUsername();
+        String role = user.getRole() == null || user.getRole().isBlank() ? "VIEWER" : user.getRole();
+        boolean mfaBound = user.getMfaEnabled() != null && user.getMfaEnabled() == 1;
+        if (!mfaBound && isMfaEnforced(role)) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("mfaSetupRequired", true);
+            data.put("mfaSetupToken", jwtUtil.generateMfaSetupToken(username, role));
+            log.info("账号角色 {} 要求强制 MFA 但未绑定，引导绑定: {}", role, username);
+            return data;
+        }
+        if (passwordLifecycleService.mustChangePassword(user)) {
+            Map<String, Object> data = new HashMap<>();
+            data.put("passwordChangeRequired", true);
+            data.put("changeToken", jwtUtil.generatePasswordChangeToken(username, role));
+            log.info("账号 {} 需要强制修改密码（过期/首次登录/被重置）", username);
+            return data;
+        }
+        log.info("用户登录成功: {} role={}", username, role);
+        return buildLoginData(username, user.getRealName(), role);
+    }
+
+    /**
+     * 角色是否要求强制绑定 MFA。
+     * 运行时配置项 audit.security.mfa-enforce-roles（逗号分隔角色，默认高权限四角色）；
+     * 设为 NONE 或空可关闭（不建议）。
+     */
+    private boolean isMfaEnforced(String role) {
+        String cfg = runtimeSettings.get("audit.security.mfa-enforce-roles",
+                "ADMIN,SYS_ADMIN,SEC_ADMIN,AUDIT_ADMIN");
+        if (cfg == null || cfg.isBlank()) {
+            return false;
+        }
+        String r = role == null ? "" : role.trim();
+        for (String item : cfg.split(",")) {
+            String s = item.trim();
+            if (!s.isEmpty() && s.equalsIgnoreCase(r)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 当前请求 Authorization 中令牌的 purpose（正式令牌/缺失/非法均返回 null） */
+    private String currentTokenPurpose(HttpServletRequest request) {
+        String auth = request.getHeader("Authorization");
+        if (auth == null || !auth.startsWith("Bearer ")) {
+            return null;
+        }
+        Claims claims = jwtUtil.parseOrNull(auth.substring(7).trim());
+        return jwtUtil.purposeOf(claims);
+    }
+
+    /** 签发正式登录令牌并开始空闲计时（普通登录与 MFA 二次校验通过共用） */
+    private Map<String, Object> buildLoginData(String username, String realName, String role) {
+        String token = jwtUtil.generateToken(username, role);
         Claims claims = jwtUtil.parseOrNull(token);
-        sessionIdleService.touch(tokenBlacklistService.keyOf(token, claims)); // 登录即开始空闲计时
+        sessionIdleService.touch(tokenBlacklistService.keyOf(token, claims));
         Map<String, Object> data = new HashMap<>();
         data.put("token", token);
-        data.put("username", user.getUsername());
-        data.put("realName", user.getRealName());
+        data.put("username", username);
+        data.put("realName", realName);
         data.put("role", role);
-        log.info("用户登录成功: {} from {}", username, clientIp);
-        return Result.ok(data);
+        return data;
+    }
+
+    /**
+     * MFA 二次校验（第二因子）。凭第一步下发的 pending 令牌 + 动态码/恢复码完成登录。
+     * pending 令牌 3 分钟有效，且只能访问本接口（安全过滤器已拦截其访问业务接口）。
+     */
+    @Operation(summary = "MFA 二次校验")
+    @PostMapping("/mfa/verify")
+    public Result<Map<String, Object>> mfaVerify(@RequestBody Map<String, String> body) {
+        String pending = body.get("mfaToken");
+        String code = body.get("code");
+        if (pending == null || pending.isBlank() || code == null || code.isBlank()) {
+            return Result.fail(400, "令牌或动态码不能为空");
+        }
+        Claims claims = jwtUtil.parseMfaPendingOrNull(pending);
+        if (claims == null || claims.getSubject() == null) {
+            return Result.fail(401, "二次验证已过期，请重新登录");
+        }
+        String username = claims.getSubject();
+        SysUser user = userMapper.selectByUsername(username);
+        if (user == null || (user.getStatus() != null && user.getStatus() == 0)) {
+            return Result.fail(403, "账号不可用");
+        }
+        try {
+            mfaService.verifyForLogin(username, code.trim());
+        } catch (com.audit.common.BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
+        log.info("用户 MFA 二次校验通过: {}", username);
+        return Result.ok(gateAfterFirstFactor(user));
+    }
+
+    /**
+     * 修改密码（两种入口）：
+     * <ul>
+     *   <li>自助改密：携带正式令牌 + 原密码；</li>
+     *   <li>强制改密：登录后携带 pwd-change 受限令牌（原密码已由登录流程校验，无需重复提交）。</li>
+     * </ul>
+     * 成功后该用户全部旧令牌立即失效，并返回新令牌让当前会话继续。
+     */
+    @Operation(summary = "修改密码")
+    @PostMapping("/password/change")
+    public Result<Map<String, Object>> changePassword(@RequestBody Map<String, String> body,
+                                                      HttpServletRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return Result.fail(401, "未认证");
+        String username = auth.getName();
+        boolean forceFlow = "pwd-change".equals(currentTokenPurpose(request));
+        String err = passwordLifecycleService.changePassword(
+                username, body.get("oldPassword"), body.get("newPassword"), !forceFlow);
+        if (err != null) return Result.fail(400, err);
+        SysUser user = userMapper.selectByUsername(username);
+        if (user == null) return Result.fail(401, "用户不存在");
+        String role = user.getRole() == null || user.getRole().isBlank() ? "VIEWER" : user.getRole();
+        log.info("密码修改完成（{}），签发新令牌: {}", forceFlow ? "强制改密" : "自助改密", username);
+        // 旧令牌已被用户级吊销；签发新令牌保证当前会话平滑衔接
+        return Result.ok(buildLoginData(username, user.getRealName(), role));
+    }
+
+    /** 当前用户 MFA 状态（需认证） */
+    @Operation(summary = "查询 MFA 状态")
+    @GetMapping("/mfa/status")
+    public Result<Map<String, Object>> mfaStatus() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return Result.fail(401, "未认证");
+        return Result.ok(mfaService.status(auth.getName()));
+    }
+
+    /** 初始化 MFA 绑定：生成密钥与恢复码（需认证，返回明文仅一次） */
+    @Operation(summary = "初始化 MFA 绑定")
+    @PostMapping("/mfa/setup")
+    public Result<Map<String, Object>> mfaSetup() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return Result.fail(401, "未认证");
+        try {
+            return Result.ok(mfaService.setup(auth.getName(), "LogAudit") );
+        } catch (com.audit.common.BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
+    }
+
+    /** 确认启用 MFA（需认证，提交验证器动态码） */
+    @Operation(summary = "启用 MFA")
+    @PostMapping("/mfa/enable")
+    public Result<Map<String, Object>> mfaEnable(@RequestBody Map<String, String> body, HttpServletRequest request) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return Result.fail(401, "未认证");
+        String code = body.get("code");
+        if (code == null || code.isBlank()) return Result.fail(400, "动态码不能为空");
+        try {
+            mfaService.enable(auth.getName(), code.trim());
+        } catch (com.audit.common.BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
+        // MFA 状态变更后立即吊销此前签发的全部令牌：
+        // 防止开启 MFA 前窃取的旧会话继续免二次因子访问，也防止解绑后旧会话沿用。
+        passwordLifecycleService.revokeSessions(auth.getName(), "启用 MFA");
+        // 登录流程中的强制绑定（mfa-setup 受限令牌）：绑定完成后继续登录，
+        // 以下新签发的令牌 iat_ms 晚于吊销时刻，不受本次吊销影响，签发正式令牌或进入下一步（强制改密）
+        if ("mfa-setup".equals(currentTokenPurpose(request))) {
+            SysUser user = userMapper.selectByUsername(auth.getName());
+            if (user != null) {
+                log.info("强制 MFA 绑定完成，继续登录流程: {}", auth.getName());
+                return Result.ok(gateAfterFirstFactor(user));
+            }
+        }
+        return Result.ok(null);
+    }
+
+    /** 解绑 MFA（需认证，提交动态码或恢复码二次确认） */
+    @Operation(summary = "解绑 MFA")
+    @PostMapping("/mfa/disable")
+    public Result<Void> mfaDisable(@RequestBody Map<String, String> body) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return Result.fail(401, "未认证");
+        String code = body.get("code");
+        if (code == null || code.isBlank()) return Result.fail(400, "动态码或恢复码不能为空");
+        try {
+            mfaService.disable(auth.getName(), code.trim());
+            // 解绑后强制所有旧会话重新登录（重新经过用户名口令校验）
+            passwordLifecycleService.revokeSessions(auth.getName(), "解绑 MFA");
+            return Result.ok();
+        } catch (com.audit.common.BusinessException e) {
+            return Result.fail(e.getCode(), e.getMessage());
+        }
     }
 
     /**

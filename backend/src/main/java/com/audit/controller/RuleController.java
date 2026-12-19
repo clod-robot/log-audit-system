@@ -30,6 +30,7 @@ public class RuleController {
     private final RuleEngine ruleEngine;
 
     @Operation(summary = "分页查询规则")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/page")
     public Result<PageResult<SecurityRule>> page(@RequestParam(defaultValue = "1") long page,
                                                  @RequestParam(defaultValue = "20") long size,
@@ -56,6 +57,7 @@ public class RuleController {
     }
 
     @Operation(summary = "规则统计")
+    @PreAuthorize("hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')")
     @GetMapping("/statistics")
     public Result<java.util.Map<String, Object>> statistics() {
         long total = ruleMapper.countAll();

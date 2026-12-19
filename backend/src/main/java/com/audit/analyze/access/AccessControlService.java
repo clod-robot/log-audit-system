@@ -1,10 +1,13 @@
 package com.audit.analyze.access;
 
+import com.audit.common.BusinessException;
 import com.audit.entity.*;
 import com.audit.mapper.*;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +55,8 @@ public class AccessControlService {
     private final BCryptPasswordEncoder encoder;
     /** 密码策略（三权分立-安全管理员职责），创建/重置密码时强制校验 */
     private final com.audit.gov.PasswordPolicyService passwordPolicy;
+    /** 密码生命周期：强制改密标记、历史密码、会话吊销 */
+    private final com.audit.security.PasswordLifecycleService passwordLifecycle;
 
     /** 首次启动注入内置角色（幂等）。三权分立：SYS/SEC/AUDIT 三权互相制衡，ADMIN 为引导超管 */
     @PostConstruct
@@ -125,12 +130,48 @@ public class AccessControlService {
         if (!StringUtils.hasText(username) || username.length() > 64) return "用户名非法";
         SysUser exist = userMapper.selectByUsername(username);
         SysUser u = exist == null ? new SysUser() : exist;
+
+        // 主角色与附加角色：显式传 roles 才更新关联表，避免未传字段时误清空角色
+        String role = trim(str(body.get("role"))).toUpperCase(Locale.ROOT);
+        if (!StringUtils.hasText(role)) {
+            role = exist != null && StringUtils.hasText(exist.getRole())
+                    ? exist.getRole().toUpperCase(Locale.ROOT) : "VIEWER";
+        }
+        Object rolesRaw = body.get("roles");
+        List<String> requestedRoles = rolesRaw == null ? null : parseRoleCodes(String.valueOf(rolesRaw));
+
+        // 防提权 / 三权分立：SEC_ADMIN（非 ADMIN）不得授予 ADMIN、不得修改 ADMIN 账号或自己的角色
+        boolean callerAdmin = callerHasRole("ADMIN");
+        String caller = callerName();
+        if (!callerAdmin) {
+            boolean grantsAdmin = "ADMIN".equals(role)
+                    || (requestedRoles != null && requestedRoles.contains("ADMIN"));
+            if (grantsAdmin) return "仅超级管理员可授予 ADMIN 角色";
+            if (exist != null) {
+                if (isAdminUser(exist)) return "仅超级管理员可修改 ADMIN 账号";
+                if (username.equals(caller)) {
+                    String existingRole = StringUtils.hasText(exist.getRole())
+                            ? exist.getRole().toUpperCase(Locale.ROOT) : "";
+                    if (!role.equals(existingRole)) return "安全管理员不能修改自己的角色";
+                    if (requestedRoles != null && !new HashSet<>(requestedRoles).equals(existingRoleCodes(exist))) {
+                        return "安全管理员不能修改自己的角色";
+                    }
+                }
+            }
+        }
+        if ("ADMIN".equals(role) && roleMapper.selectByRoleCode("ADMIN") == null) return "角色不存在: ADMIN";
+        if (!"ADMIN".equals(role) && roleMapper.selectByRoleCode(role) == null) return "角色不存在: " + role;
+        if (requestedRoles != null) {
+            for (String code : requestedRoles) {
+                if (roleMapper.selectByRoleCode(code) == null) return "角色不存在: " + code;
+            }
+        }
+
         u.setUsername(username);
         u.setRealName(limit(trim(str(body.get("realName"))), 64));
         u.setEmail(limit(trim(str(body.get("email"))), 128));
         u.setPhone(limit(trim(str(body.get("phone"))), 32));
-        String role = trim(str(body.get("role")));
-        u.setRole(StringUtils.hasText(role) ? role.toUpperCase() : "VIEWER");
+        u.setRole(role);
         u.setNodeCode(limit(trim(str(body.get("nodeCode"))), 64));
         String scope = trim(str(body.get("dataScopeOverride")));
         if (StringUtils.hasText(scope) && !VALID_SCOPES.contains(scope.toUpperCase())) return "数据范围非法";
@@ -143,19 +184,75 @@ public class AccessControlService {
             if (policyErr != null) return policyErr;
             u.setPassword(encoder.encode(pwd));
             u.setDeleted(0L);
+            // 新建账号首次登录必须修改初始密码（等保三级）
+            passwordLifecycle.markMustChange(u);
             userMapper.insert(u);
         } else {
             if (StringUtils.hasText(pwd)) {
                 String policyErr = passwordPolicy.validate(pwd);
                 if (policyErr != null) return policyErr;
+                String oldHash = exist.getPassword();
                 u.setPassword(encoder.encode(pwd));
+                passwordLifecycle.markMustChange(u);
+                userMapper.updateById(u);
+                passwordLifecycle.recordHistory(u.getId(), oldHash);
+                // 管理员重置密码后，该用户此前签发的全部令牌立即失效
+                passwordLifecycle.revokeSessions(u.getUsername(), "管理员重置密码");
+            } else {
+                userMapper.updateById(u);
             }
-            userMapper.updateById(u);
         }
-        String rolesStr = str(body.get("roles"));
-        if (rolesStr != null) assignRoles(u.getId(), Arrays.stream(rolesStr.split(","))
-                .map(String::trim).filter(s -> !s.isEmpty()).toList());
+        if (requestedRoles != null) assignRoles(u.getId(), requestedRoles);
         return null;
+    }
+
+    private static List<String> parseRoleCodes(String raw) {
+        if (raw == null) return List.of();
+        return Arrays.stream(raw.split(","))
+                .map(s -> s.trim().toUpperCase(Locale.ROOT))
+                .filter(s -> !s.isEmpty())
+                .distinct().limit(10).toList();
+    }
+
+    /** 当前登录者是否具备指定角色（无认证上下文时按非管理员处理，失败关闭） */
+    private static boolean callerHasRole(String role) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) return false;
+        String target = "ROLE_" + role;
+        return auth.getAuthorities() != null
+                && auth.getAuthorities().stream().anyMatch(a -> target.equals(a.getAuthority()));
+    }
+
+    private static String callerName() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth == null ? "" : auth.getName();
+    }
+
+    /** 目标账号是否拥有 ADMIN 角色（主角色或关联表任一命中） */
+    private boolean isAdminUser(SysUser u) {
+        if (u == null) return false;
+        if ("ADMIN".equalsIgnoreCase(u.getRole())) return true;
+        if (u.getId() == null) return false;
+        List<SysUserRole> links = userRoleMapper.selectByUserId(u.getId());
+        return links != null && links.stream()
+                .anyMatch(l -> l.getRoleCode() != null && "ADMIN".equalsIgnoreCase(l.getRoleCode()));
+    }
+
+    private Set<String> existingRoleCodes(SysUser u) {
+        Set<String> out = new HashSet<>();
+        if (u == null) return out;
+        if (u.getId() != null) {
+            List<SysUserRole> links = userRoleMapper.selectByUserId(u.getId());
+            if (links != null) {
+                for (SysUserRole l : links) {
+                    if (l.getRoleCode() != null) out.add(l.getRoleCode().toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        if (out.isEmpty() && StringUtils.hasText(u.getRole())) {
+            out.add(u.getRole().toUpperCase(Locale.ROOT));
+        }
+        return out;
     }
 
     /** 分配角色：同步 sys_user_role 与主角色字段（先删后插必须在同一事务内） */
@@ -184,8 +281,16 @@ public class AccessControlService {
     public boolean toggleUser(Long id, int status) {
         SysUser u = userMapper.selectById(id);
         if (u == null) return false;
+        // 非超管（安全管理员）不得停用/启用 ADMIN 账号，避免通过停用超管实现越权
+        if (!callerHasRole("ADMIN") && isAdminUser(u)) {
+            throw new BusinessException(403, "仅超级管理员可修改 ADMIN 账号状态");
+        }
         u.setStatus(status == 1 ? 1 : 0);
         userMapper.updateById(u);
+        if (status != 1) {
+            // 账号停用后立即吊销该用户全部已签发令牌，避免旧会话在有效期内继续访问
+            passwordLifecycle.revokeSessions(u.getUsername(), "管理员停用账号");
+        }
         return true;
     }
 
@@ -198,6 +303,10 @@ public class AccessControlService {
         if (role.getDataScope() != null && !VALID_SCOPES.contains(role.getDataScope())) return "数据范围非法";
         if (role.getPermissions() != null && role.getPermissions().length() > 2000) return "权限列表过长";
         SysRole exist = roleMapper.selectByRoleCode(role.getRoleCode());
+        // 内置 ADMIN 角色仅超管可调整，防止安全管理员改写超管角色定义
+        if (exist != null && "ADMIN".equalsIgnoreCase(exist.getRoleCode()) && !callerHasRole("ADMIN")) {
+            return "仅超级管理员可修改 ADMIN 角色";
+        }
         if (exist == null) {
             role.setBuiltin(0);
             role.setEnabled(1);

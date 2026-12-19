@@ -69,7 +69,8 @@ public class RetentionPolicyService {
             }
             long size = manifest.getCompressedBytes() == null ? 0 : manifest.getCompressedBytes();
             try {
-                Path file = Paths.get(manifest.getFilePath());
+                // 仅允许删除归档存储卷内的文件，防止篡改清单路径触发任意文件删除
+                Path file = properties.requireStorageFile(manifest.getFilePath());
                 if (Files.deleteIfExists(file)) {
                     freedBytes += size;
                 } else {
