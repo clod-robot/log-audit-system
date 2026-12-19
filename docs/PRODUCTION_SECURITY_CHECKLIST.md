@@ -25,13 +25,27 @@
 | `SYSLOG_TLS_ENABLED` | `true` | 保持开启（RFC 5425） |
 | `SYSLOG_TLS_PASSWORD` | 空（首次随机生成 `.pwd`） | 用密钥管理注入，勿落盘明文 |
 
-## 三、网络层纵深防御（代码层防护的兜底）
+## 三、网络层纵深防御（代码层防护的兜底）— 已提供方案
 
-出站 HTTP 已改用 `SsrfSafeHttpClient`（自定义 DNS 解析器防 DNS rebinding），但仍建议在边界防火墙加出站白名单：
+出站 HTTP 已改用 `SsrfSafeHttpClient`（自定义 DNS 解析器防 DNS rebinding）。网络层兜底方案已落地在
+`deploy/security/egress/`，详见该目录 `README.md`。核心要点：
 
-- 云 API：仅放通所用云厂商的 official endpoint 域名/IP
-- Webhook / 短信网关：仅放通业务需要的目标地址
-- 全量拒绝：访问云元数据 `169.254.169.254`、RFC1918 中非业务网段
+- **直接阻断**：云元数据 `169.254.169.254/16`、保留段、组播（任何模式生效）
+- **出站白名单**：仅放通云 API / Webhook / 短信 / SMTP 目标（域名通过 `refresh-egress-domains.sh` 定期解析入 ipset）
+- **三种模式**：`monitor`（观察，仅记录）→ `baseline`（默认兜底，阻断危险目标）→ `whitelist`（默认拒绝，严格）
+- **不误伤**：本机组件（127.0.0.1）、DNS、NTP、Docker 网桥全部放通
+
+部署三步：
+```bash
+cd /opt/log-audit/deploy/security/egress
+vi egress-whitelist.conf                                   # 填 ALLOWED_DOMAINS 等，先设 EGRESS_MODE=monitor
+./apply-egress-whitelist.sh --dry-run                      # 预演
+./apply-egress-whitelist.sh --apply --allow-ssh <运维源IP>  # 下发（远程必加保命规则）
+./apply-egress-whitelist.sh --verify                       # 校验
+# 观察期无遗漏后，把 EGRESS_MODE 改为 whitelist 重新 --apply 收紧
+```
+
+配套 systemd 单元：`audit-egress-whitelist.service`（开机加载）、`audit-egress-refresh.timer`（每 10 分钟刷新域名 IP）。
 
 ## 四、启动自检命令
 

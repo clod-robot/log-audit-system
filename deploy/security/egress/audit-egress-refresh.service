@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh egress whitelist domain -> ipset mappings
+After=network-online.target audit-egress-whitelist.service
+
+[Service]
+Type=oneshot
+User=root
+Environment="EGRESS_CONF=/opt/log-audit/deploy/security/egress/egress-whitelist.conf"
+ExecStart=/opt/log-audit/deploy/security/egress/refresh-egress-domains.sh --quiet

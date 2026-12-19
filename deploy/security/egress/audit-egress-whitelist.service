@@ -1,0 +1,20 @@
+[Unit]
+Description=Log Audit System - Network-layer Egress Whitelist (iptables + ipset)
+Documentation=file:/opt/log-audit/deploy/security/egress/README.md
+# 必须在网络与 Docker 之后启动：Docker 会在 FORWARD 里重建 DOCKER-USER 链，
+# 我们的 DOCKER-USER 引用要在那之后挂上，否则会被 Docker 覆盖。
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+Environment="EGRESS_CONF=/opt/log-audit/deploy/security/egress/egress-whitelist.conf"
+ExecStart=/opt/log-audit/deploy/security/egress/apply-egress-whitelist.sh --apply
+# 停止时撤销规则，避免服务停用后仍残留 DROP 规则影响排障
+ExecStop=/opt/log-audit/deploy/security/egress/apply-egress-whitelist.sh --flush
+
+[Install]
+WantedBy=multi-user.target
