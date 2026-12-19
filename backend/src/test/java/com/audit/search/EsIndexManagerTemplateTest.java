@@ -1,0 +1,119 @@
+package com.audit.search;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * 索引模板与分词器识别相关纯函数测试：
+ * 保证 ngram 与 IK 模式只切换文本分析器，结构化字段/数据范围字段映射完全一致，
+ * 且模板始终是合法 JSON。
+ */
+@SuppressWarnings("unchecked")
+class EsIndexManagerTemplateTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static Map<String, Object> parse(String json) throws Exception {
+        return JSON.readValue(json, Map.class);
+    }
+
+    private static Map<String, Object> map(Object o) {
+        return (Map<String, Object>) o;
+    }
+
+    @Test
+    void ngramTemplateDefinesCustomAnalyzerAndBindsTextFields() throws Exception {
+        Map<String, Object> t = parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false));
+        Map<String, Object> settings = map(t.get("settings"));
+        assertEquals("1s", settings.get("refresh_interval"));
+        assertEquals(Boolean.TRUE, settings.containsKey("analysis"));
+
+        Map<String, Object> analysis = map(settings.get("analysis"));
+        Map<String, Object> analyzer = map(map(analysis.get("analyzer")).get("audit_text"));
+        assertEquals("custom", analyzer.get("type"));
+        assertEquals("audit_ngram_tok", analyzer.get("tokenizer"));
+        Map<String, Object> tokenizer = map(map(analysis.get("tokenizer")).get("audit_ngram_tok"));
+        assertEquals("ngram", tokenizer.get("type"));
+        assertEquals(1, tokenizer.get("min_gram"));
+        assertEquals(2, tokenizer.get("max_gram"));
+
+        Map<String, Object> props = map(map(t.get("mappings")).get("properties"));
+        assertEquals("audit_text", map(props.get("rawMessage")).get("analyzer"));
+        assertEquals("audit_text", map(map(map(props.get("eventName")).get("fields")).get("text")).get("analyzer"));
+        assertEquals("audit_text", map(props.get("extraJson")).get("analyzer"));
+    }
+
+    @Test
+    void bulkBuildDisablesRefresh() throws Exception {
+        Map<String, Object> settings = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, true)).get("settings"));
+        assertEquals("-1", settings.get("refresh_interval"));
+    }
+
+    @Test
+    void ikTemplatesUseBuiltinAnalyzerWithoutNgramBlocks() throws Exception {
+        for (EsAnalyzer ik : List.of(EsAnalyzer.IK_SMART, EsAnalyzer.IK_MAX_WORD)) {
+            Map<String, Object> t = parse(EsIndexManager.buildIndexTemplate(ik, false));
+            Map<String, Object> settings = map(t.get("settings"));
+            assertNull(settings.get("analysis"), "IK 模式不应再定义 ngram 自定义分析器");
+            assertFalse(settings.containsKey("index.max_ngram_diff"));
+
+            Map<String, Object> props = map(map(t.get("mappings")).get("properties"));
+            assertEquals(ik.code(), map(props.get("rawMessage")).get("analyzer"));
+            assertEquals(ik.code(), map(map(map(props.get("eventName")).get("fields")).get("text")).get("analyzer"));
+            assertEquals(ik.code(), map(props.get("extraJson")).get("analyzer"));
+
+            // 结构化与数据范围字段必须与 ngram 模式完全一致（权限过滤语义不变）
+            assertEquals("keyword", map(props.get("nodeCode")).get("type"));
+            assertEquals("keyword", map(props.get("userName")).get("type"));
+            assertEquals("keyword", map(props.get("sourceIp")).get("type"));
+            assertEquals("integer", map(props.get("deleted")).get("type"));
+            assertEquals("long", map(props.get("id")).get("type"));
+        }
+    }
+
+    @Test
+    void physicalIndexNameEncodesAnalyzerAndAlias() {
+        String n = EsIndexManager.newPhysicalIndexName("audit-log-fulltext", EsAnalyzer.IK_SMART);
+        assertTrue(n.startsWith("audit-log-fulltext-ik_smart-"));
+        assertEquals(EsAnalyzer.IK_SMART, EsAnalyzer.fromIndexName(n));
+    }
+
+    @Test
+    void pluginNamesExtractedFromNodesPluginsResponse() {
+        Map<String, Object> resp = Map.of("nodes", Map.of("n1", Map.of("plugins", List.of(
+                Map.of("name", "analysis-ik", "version", "8.12.2"),
+                Map.of("name", "repository-s3")))));
+        assertEquals(List.of("analysis-ik", "repository-s3"), EsIndexManager.pluginNames(resp));
+        assertTrue(EsIndexManager.pluginNames(null).isEmpty());
+        assertTrue(EsIndexManager.pluginNames(Map.of()).isEmpty());
+    }
+
+    @Test
+    void analyzerDetectedFromSettings() {
+        Map<String, Object> ngramSettings = map(Map.of("analysis", Map.of("analyzer", Map.of("audit_text",
+                Map.of("type", "custom", "tokenizer", "audit_ngram_tok")))));
+        assertEquals(EsAnalyzer.NGRAM, EsIndexManager.analyzerFromSettings(ngramSettings));
+
+        Map<String, Object> ikSettings = map(Map.of("analysis", Map.of("analyzer", Map.of("audit_text",
+                Map.of("type", "ik_smart")))));
+        assertEquals(EsAnalyzer.IK_SMART, EsIndexManager.analyzerFromSettings(ikSettings));
+
+        assertNull(EsIndexManager.analyzerFromSettings(Map.of()));
+        assertNull(EsIndexManager.analyzerFromSettings(null));
+    }
+
+    @Test
+    void indexSettingsUnwrapsNestedResponse() {
+        Map<String, Object> resp = map(Map.of("audit-log-fulltext-ngram-1", Map.of("settings",
+                Map.of("index", Map.of("number_of_shards", "1", "analysis", Map.of("analyzer", Map.of()))))));
+        Map<String, Object> s = EsIndexManager.indexSettings(resp);
+        assertEquals("1", s.get("number_of_shards"));
+        assertTrue(EsIndexManager.indexSettings(Map.of()).isEmpty());
+        assertTrue(EsIndexManager.indexSettings(null).isEmpty());
+    }
+}

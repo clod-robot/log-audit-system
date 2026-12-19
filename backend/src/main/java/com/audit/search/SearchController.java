@@ -8,11 +8,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * 检索引擎管理接口：查看当前引擎、健康状态；版本B额外提供 ES 索引重建。
+ * 检索引擎管理接口：查看当前引擎、健康状态；版本B额外提供 ES 索引/分词器管理与蓝绿重建。
  */
 @Tag(name = "检索引擎", description = "检索引擎状态与索引管理")
 @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
@@ -36,13 +38,14 @@ public class SearchController {
         if (props.isElasticsearch()) {
             m.put("index", props.getEsIndex());
             m.put("esHosts", props.getEsHosts());
+            m.put("analyzer", props.getEsAnalyzer());
         } else {
             m.put("note", "版本A：纯 MySQL 检索，未部署 ES/Logstash/ClickHouse/MinIO");
         }
         return Result.ok(m);
     }
 
-    /** ES 重建控制器：仅版本B注入 */
+    /** ES 索引/分词器管理控制器：仅版本B注入 */
     @RestController
     @RequestMapping("/search/es")
     @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
@@ -51,28 +54,68 @@ public class SearchController {
 
         private final EsReindexService reindexService;
         private final EsLogIndexWriter indexWriter;
+        private final EsIndexManager indexManager;
 
-        public EsAdminController(EsReindexService reindexService, EsLogIndexWriter indexWriter) {
+        public EsAdminController(EsReindexService reindexService, EsLogIndexWriter indexWriter,
+                                 EsIndexManager indexManager) {
             this.reindexService = reindexService;
             this.indexWriter = indexWriter;
+            this.indexManager = indexManager;
         }
 
-        @Operation(summary = "ES 索引状态")
+        @Operation(summary = "ES 索引与分词器状态（含重建进度与可选分词器）")
         @GetMapping("/status")
         public Result<Map<String, Object>> esStatus() {
-            Map<String, Object> m = new LinkedHashMap<>(reindexService.status());
+            Map<String, Object> idx = indexManager.status();
+            Map<String, Object> m = new LinkedHashMap<>(idx);
+            m.putAll(reindexService.status());
             m.put("writer", indexWriter.stats());
+            boolean ik = Boolean.TRUE.equals(idx.get("ikInstalled"));
+            List<Map<String, Object>> options = new ArrayList<>();
+            for (EsAnalyzer a : EsAnalyzer.values()) {
+                Map<String, Object> o = new LinkedHashMap<>();
+                o.put("value", a.code());
+                o.put("label", a.label());
+                o.put("requiresIkPlugin", a.requiresIkPlugin());
+                o.put("available", !a.requiresIkPlugin() || ik);
+                options.add(o);
+            }
+            m.put("analyzers", options);
             return Result.ok(m);
         }
 
-        @Operation(summary = "从 MySQL 全量重建 ES 索引")
+        @Operation(summary = "从 MySQL 全量重建 ES 索引（沿用当前生效分词器，异步执行）")
         @PostMapping("/reindex")
         public Result<Map<String, Object>> reindex() {
+            return startRebuild(indexManager.effectiveAnalyzer().code());
+        }
+
+        @Operation(summary = "切换分词器：新建物理索引全量回灌后原子切换别名（异步、不停服务）")
+        @PostMapping("/reanalyze")
+        public Result<Map<String, Object>> reanalyze(@RequestParam(required = false) String analyzer) {
+            String target = (analyzer == null || analyzer.isBlank())
+                    ? indexManager.effectiveAnalyzer().code() : analyzer;
+            return startRebuild(target);
+        }
+
+        private Result<Map<String, Object>> startRebuild(String analyzer) {
             if (reindexService.isRunning()) {
-                return Result.fail(409, "已有重建任务在执行中");
+                return Result.fail(409, "已有重建任务在执行中，请等待完成");
             }
-            long count = reindexService.reindex();
-            return Result.ok(Map.of("reindexed", count));
+            try {
+                EsAnalyzer target = EsAnalyzer.parse(analyzer);
+                String physical = reindexService.startRebuild(target.code());
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("accepted", true);
+                m.put("targetIndex", physical);
+                m.put("targetAnalyzer", target.code());
+                m.put("message", "重建任务已提交，切换前旧索引持续可用；可通过 GET /api/search/es/status 查看进度");
+                return Result.ok(m);
+            } catch (IllegalArgumentException e) {
+                return Result.fail(400, e.getMessage());
+            } catch (IllegalStateException e) {
+                return Result.fail(409, e.getMessage());
+            }
         }
     }
 }

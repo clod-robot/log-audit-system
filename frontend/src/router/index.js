@@ -35,6 +35,7 @@ const routes = [
       { path: 'protocols', name: 'ProtocolSettings', component: () => import('@/views/ProtocolSettings.vue'), meta: { title: '接入协议', icon: 'Link', perm: 'system:manage' } },
       { path: 'collector', name: 'CollectorManage', component: () => import('@/views/CollectorManage.vue'), meta: { title: '采集管理', icon: 'Connection', perm: 'system:manage' } },
       { path: 'storage', name: 'StorageLifecycle', component: () => import('@/views/StorageLifecycle.vue'), meta: { title: '存储生命周期', icon: 'Files', perm: 'system:manage' } },
+      { path: 'search-engine', name: 'SearchEngine', component: () => import('@/views/SearchEngine.vue'), meta: { title: '检索引擎', icon: 'Cpu', perm: 'system:manage' } },
       { path: 'compliance', name: 'ComplianceCenter', component: () => import('@/views/ComplianceCenter.vue'), meta: { title: '合规管理', icon: 'CircleCheck', perm: 'compliance:view' } },
       { path: 'reports', name: 'ReportCenter', component: () => import('@/views/ReportCenter.vue'), meta: { title: '报表中心', icon: 'Document', perm: 'report:view' } },
       { path: 'custom-reports', name: 'CustomReportDesigner', component: () => import('@/views/CustomReportDesigner.vue'), meta: { title: '自定义报表', icon: 'EditPen', perm: 'report:view' } },

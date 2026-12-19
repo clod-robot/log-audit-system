@@ -408,4 +408,9 @@
     LIMIT #{limit}
   </select>
 
+  <!-- 重建固定上界：扫描到该 id 即停止，新增日志由追平/在线双写覆盖，避免持续写入导致不收敛 -->
+  <select id="selectMaxId" resultType="java.lang.Long">
+    SELECT MAX(id) FROM audit_log WHERE deleted = 0
+  </select>
+
 </mapper>

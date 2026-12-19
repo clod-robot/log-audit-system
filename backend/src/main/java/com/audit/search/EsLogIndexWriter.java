@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
  *   <li>bulk 批次由 {@code audit.search.es-bulk-size} 控制，与 MySQL 批量落库解耦；</li>
  *   <li>失败默认仅计数告警（esFailFast=false），MySQL 是权威源，ES 可随时重建；</li>
  *   <li>用 event_id 作为 ES 文档 _id，天然幂等，Kafka 重放不会产生重复 ES 文档。</li>
+ *   <li>写入目标为稳定<b>别名</b>：蓝绿重建/换分词器期间写入自动跟随别名指向；切换后写入落到新索引。</li>
  * </ul>
  */
 @Slf4j

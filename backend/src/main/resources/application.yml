@@ -139,6 +139,9 @@ audit:
     es-username: ${AUDIT_ES_USERNAME:}
     es-password: ${AUDIT_ES_PASSWORD:}
     es-index: ${AUDIT_ES_INDEX:audit-log-fulltext}
+    # 中文分词器：ngram（默认，无需插件）/ ik_smart / ik_max_word（需 ES 安装 analysis-ik）
+    # 切换分词器请用管理接口 POST /api/search/es/reanalyze?analyzer=xxx（自动重建 + 原子切别名，不停服务）
+    es-analyzer: ${AUDIT_ES_ANALYZER:ngram}
     es-bulk-size: ${AUDIT_ES_BULK_SIZE:500}
     es-timeout-ms: ${AUDIT_ES_TIMEOUT_MS:5000}
     # 生产建议 false：ES 故障时不影响 MySQL 主流程（ES 可重建）

@@ -21,8 +21,12 @@ import java.util.Map;
 /**
  * 版本B检索引擎：Elasticsearch 全文检索。
  *
- * <p>把 {@link AuditLogQuery} 翻译为 ES bool query：keyword 用 multi_match 走 ngram 中文分词，
+ * <p>把 {@link AuditLogQuery} 翻译为 ES bool query：keyword 用 multi_match 走索引映射配置的中文分词器
+ * （ngram / ik_smart / ik_max_word 由别名指向的物理索引决定），
  * 结构化字段用 term/range，数据范围（SELF/NODE）下推为 filter 保证不越权，按 log_time 排序分页。</p>
+ *
+ * <p>检索统一走稳定别名（{@code audit.search.es-index}），分词器切换/索引重建期间由别名原子切换，
+ * 查询代码无需感知。</p>
  *
  * <p>ES 存全文档，命中结果直接从 source 反序列化，无需二次查库。ES 不可达时抛出明确异常，
  * 由上层决定是否降级——但数据范围过滤绝不放宽。</p>

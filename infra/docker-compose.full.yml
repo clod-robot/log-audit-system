@@ -3,9 +3,10 @@ version: "3.8"
 # ============================================================================
 # 版本B · 全文检索版
 # 组件：MySQL + Kafka + Redis + Elasticsearch
-# 检索：ES 全文检索（内置 ngram 中文分词，无需 IK 插件）+ MySQL 结构化
-# 双写：MySQL 落库成功后异步 bulk 写 ES；ES 全文档存储，检索直接回填
-# 兜底：ES 数据损坏可从 MySQL 一键重建（POST /api/search/es/reindex）
+# 检索：ES 全文检索（别名 + 物理索引；默认 ngram 分词无需插件，可选 IK）
+# 双写：MySQL 落库成功后异步 bulk 写 ES 别名；ES 全文档存储，检索直接回填
+# 兜底：ES 数据损坏/换分词器可一键蓝绿重建 + 原子切别名（POST /api/search/es/reanalyze）
+# 装 IK 分词插件：docker compose -f docker-compose.full.yml -f docker-compose.ik.yml up -d --build
 #
 # 相对原编排的降本：去掉 ClickHouse / MinIO / Filebeat / Logstash / Kibana
 # （这几个此前要么完全没用，要么只是给"写了没人读"的 ES 服务，现由 Java 双写替代）

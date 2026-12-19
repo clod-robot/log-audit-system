@@ -24,8 +24,10 @@ public class SearchProperties {
     private String esUsername = "";
     /** ES 密码 */
     private String esPassword = "";
-    /** ES 索引名 */
+    /** ES 索引名（别名）：检索/写入统一走该别名，物理索引命名为 {别名}-{analyzer}-{时间戳} */
     private String esIndex = "audit-log-fulltext";
+    /** ES 中文分词器：ngram（默认，无需插件）/ ik_smart / ik_max_word（后两者需 ES 安装 analysis-ik） */
+    private String esAnalyzer = "ngram";
     /** ES 批量写批次大小 */
     private int esBulkSize = 500;
     /** ES 连接/ socket 超时（毫秒） */
@@ -90,6 +92,14 @@ public class SearchProperties {
 
     public void setEsIndex(String esIndex) {
         this.esIndex = esIndex;
+    }
+
+    public String getEsAnalyzer() {
+        return esAnalyzer;
+    }
+
+    public void setEsAnalyzer(String esAnalyzer) {
+        this.esAnalyzer = esAnalyzer;
     }
 
     public int getEsBulkSize() {

@@ -1,0 +1,17 @@
+# ============================================================================
+# 可选覆盖文件：为 ES 安装 IK 中文分词插件（analysis-ik）
+# 仅当要使用 ik_smart / ik_max_word 分词器时需要；默认 ngram 无需本文件。
+#
+# 用法：
+#   docker compose -f docker-compose.full.yml -f docker-compose.ik.yml up -d --build
+#
+# 注意：安装后重启 ES 容器会保留插件（已在镜像层）；IK 版本须与 ES 版本一致。
+# ============================================================================
+services:
+  elasticsearch:
+    build:
+      context: ./es
+      args:
+        ES_VERSION: 8.12.2
+        IK_VERSION: 8.12.2
+    image: audit-elasticsearch-ik:8.12.2

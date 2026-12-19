@@ -148,6 +148,14 @@ export const networkApi = {
   traceroute: (target) => request.post('/network/diag/traceroute', null, { params: { target } })
 }
 
+/** 检索引擎：状态 / 索引与分词器管理（ES 版：蓝绿重建 + 原子切别名） */
+export const searchApi = {
+  status: () => request.get('/search/status'),
+  esStatus: () => request.get('/search/es/status'),
+  reindex: () => request.post('/search/es/reindex'),
+  reanalyze: (analyzer) => request.post('/search/es/reanalyze', null, { params: { analyzer } })
+}
+
 /** 多维度关联分析：跨设备事件链还原 */
 export const correlationApi = {
   chains: (params) => request.get('/correlation/chains', { params }),
