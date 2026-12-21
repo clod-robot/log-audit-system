@@ -140,6 +140,8 @@ class EsLiveSwitchIntegrationTest {
         props.setEsAnalyzer("ngram");
         props.setEsBulkSize(40); // 小于数据量，强制走多批游标回灌
         props.setEsTimeoutMs(15000);
+        // 本集成测试只验证 MySQL 回灌 + 分词器切换；归档回灌由 ArchiveReplayServiceTest 单独覆盖
+        props.setEsReplayArchives(false);
 
         this.docMapper = new EsDocumentMapper();
         AuditLogMapper mapper = mock(AuditLogMapper.class);
@@ -156,7 +158,8 @@ class EsLiveSwitchIntegrationTest {
                 rows.stream().mapToLong(AuditLog::getId).max().orElse(0L));
 
         this.indexManager = new EsIndexManager(client, props);
-        this.reindexService = new EsReindexService(mapper, docMapper, indexManager, client, props);
+        this.reindexService = new EsReindexService(mapper, docMapper, indexManager, client, props,
+                mock(ArchiveReplayService.class));
         this.engine = new ElasticsearchSearchEngine(client, props, docMapper, indexManager);
         this.controller = new SearchController.EsAdminController(
                 reindexService, mock(EsLogIndexWriter.class), indexManager);

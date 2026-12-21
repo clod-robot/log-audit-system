@@ -18,7 +18,8 @@ class EsReindexServiceTest {
 
     private EsReindexService service(EsIndexManager indexManager) {
         return new EsReindexService(mock(AuditLogMapper.class), new EsDocumentMapper(),
-                indexManager, mock(RestClient.class), new SearchProperties());
+                indexManager, mock(RestClient.class), new SearchProperties(),
+                mock(ArchiveReplayService.class));
     }
 
     @Test

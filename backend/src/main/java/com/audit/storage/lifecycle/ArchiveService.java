@@ -407,6 +407,9 @@ public class ArchiveService {
     private static Map<String, Object> toArchiveMap(AuditLog log) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", log.getId());
+        // 归档 NDJSON 补 eventId：ES 重建/回灌时用它作 _id 与在线写入保持一致（幂等）。
+        // 历史归档无此字段，回灌服务按主键 id 兜底，向后兼容。
+        map.put("eventId", log.getEventId());
         map.put("logTime", log.getLogTime() == null ? null : log.getLogTime().toString());
         map.put("logType", log.getLogType());
         map.put("eventName", log.getEventName());

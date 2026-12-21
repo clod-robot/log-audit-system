@@ -47,6 +47,7 @@ public class EsReindexService {
     private final EsIndexManager indexManager;
     private final RestClient restClient;
     private final SearchProperties props;
+    private final ArchiveReplayService archiveReplayService;
 
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
@@ -67,6 +68,10 @@ public class EsReindexService {
     private volatile long startedAt = 0;
     private volatile long finishedAt = 0;
     private volatile long lastCount = -1;
+    // 归档回灌统计（本次重建）
+    private volatile long archiveRecords = 0;
+    private volatile int archiveArchivesScanned = 0;
+    private volatile int archiveArchivesSkipped = 0;
 
     @PreDestroy
     public void shutdown() {
@@ -97,6 +102,9 @@ public class EsReindexService {
             this.processed = 0;
             this.lastId = 0;
             this.catchupProcessed = 0;
+            this.archiveRecords = 0;
+            this.archiveArchivesScanned = 0;
+            this.archiveArchivesSkipped = 0;
             this.targetIndex = physical;
             this.targetAnalyzer = target.code();
             this.previousIndex = null;
@@ -129,11 +137,21 @@ public class EsReindexService {
             legacyMigration = alias.equals(previous);
             indexManager.createPhysicalIndex(physical, target, true);
 
-            this.phase = "BUILDING";
-            this.message = "全量回灌 MySQL -> " + physical;
             int batch = Math.max(100, props.getEsBulkSize());
+            // 阶段 1：归档回灌历史（MySQL 短留期外的历史）。归档按 id 全部覆盖，
+            // 返回其最大 id 作为 MySQL 补尾起点，两段按 id 切分、天然不重叠。
+            long archiveMaxId = 0L;
+            if (props.isEsReplayArchives()) {
+                this.phase = "REPLAY_ARCHIVES";
+                this.message = "归档回灌历史 -> " + physical;
+                archiveMaxId = replayArchives(physical, batch);
+            }
+
+            // 阶段 2：MySQL 从归档最大 id 之后补尾（近期未归档 / 尚未归档的数据）
+            this.phase = "BUILDING";
+            this.message = "MySQL 补尾回灌 -> " + physical;
             // 抓取固定上界，避免高写入速率下“边写边扫”导致本阶段不收敛
-            long cursor = drain(physical, 0L, currentMaxId(), batch, false);
+            long cursor = drain(physical, archiveMaxId, currentMaxId(), batch, false);
 
             // 追平构建期间仍写入旧索引的增量（多轮直到稳定，最多 5 轮）
             this.phase = "CATCHUP";
@@ -244,6 +262,29 @@ public class EsReindexService {
         return max == null ? 0L : max;
     }
 
+    /**
+     * 从归档回灌历史到目标索引。归档按 id 覆盖历史区间，返回覆盖到的最大主键 id，
+     * 供 MySQL 补尾从该 id 之后开始，避免同一条日志在归档与 MySQL 各写一次（重叠）。
+     * 归档 _id 用 eventId（新归档）或主键 id（老归档兜底），与在线写入保持一致，重复写入幂等。
+     */
+    private long replayArchives(String target, int batch) throws Exception {
+        ArchiveReplayService.ReplayStats stats = archiveReplayService.replayAll(batch, rows -> {
+            try {
+                bulkInsert(target, rows);
+            } catch (Exception e) {
+                throw new IllegalStateException("归档回灌 bulk 写入失败", e);
+            }
+        });
+        this.archiveRecords = stats.records;
+        this.archiveArchivesScanned = stats.archivesScanned;
+        this.archiveArchivesSkipped = stats.archivesSkipped;
+        this.processed += stats.records;
+        log.info("[ES重建] 归档回灌完成：归档 {}/{} 个，还原 {} 条，最大 id={}",
+                stats.archivesScanned, stats.archivesScanned + stats.archivesSkipped,
+                stats.records, stats.maxId);
+        return stats.maxId;
+    }
+
     private void bulkInsert(String target, List<AuditLog> rows) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] nl = "\n".getBytes(StandardCharsets.UTF_8);
@@ -284,6 +325,10 @@ public class EsReindexService {
         m.put("lastCount", lastCount);
         m.put("lastResult", lastResult);
         m.put("index", props.getEsIndex());
+        m.put("replayArchivesEnabled", props.isEsReplayArchives());
+        m.put("archiveRecords", archiveRecords);
+        m.put("archiveArchivesScanned", archiveArchivesScanned);
+        m.put("archiveArchivesSkipped", archiveArchivesSkipped);
         return m;
     }
 

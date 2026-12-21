@@ -50,6 +50,18 @@ public class SearchProperties {
     /** 是否创建并绑定 ILM 生命周期策略（hot + delete 两阶段，单节点不做跨介质 allocate） */
     private boolean esIlmEnabled = true;
 
+    /** 全量重建（/reindex）时是否从归档回灌历史数据：默认 true。
+     *  关闭则只从 MySQL 短留期回灌（历史归档数据不会进入新索引）。 */
+    private boolean esReplayArchives = true;
+
+    public boolean isEsReplayArchives() {
+        return esReplayArchives;
+    }
+
+    public void setEsReplayArchives(boolean esReplayArchives) {
+        this.esReplayArchives = esReplayArchives;
+    }
+
     public boolean isRawChannelEnabled() {
         return rawChannelEnabled;
     }

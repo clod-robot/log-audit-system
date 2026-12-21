@@ -84,7 +84,8 @@ public class SearchController {
             return Result.ok(m);
         }
 
-        @Operation(summary = "【可选修复】从 MySQL 全量重建 ES 索引（异步）。注意：MySQL 短留存，仅能恢复近期数据；"
+        @Operation(summary = "【可选修复】从归档历史 + MySQL 近期全量重建 ES 索引（异步）。"
+                + "归档回灌历史（365天），MySQL 补尾近期；仍属高成本运维手段，"
                 + "正常情况下分词器切换请用 /reanalyze，无需全量重建")
         @PostMapping("/reindex")
         public Result<Map<String, Object>> reindex() {

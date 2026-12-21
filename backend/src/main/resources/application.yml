@@ -163,6 +163,9 @@ audit:
     # 按周滚动检查 / ILM 关闭时兜底清理的定时表达式（默认每天凌晨）
     es-rollover-cron: ${AUDIT_ES_ROLLOVER_CRON:0 5 1 * * ?}
     es-cleanup-cron: ${AUDIT_ES_CLEANUP_CRON:0 35 1 * * ?}
+    # 全量重建（/reindex）是否从归档回灌历史：默认 true，恢复 MySQL 短留期外的一年历史
+    # 关闭则只从 MySQL 短留期回灌（历史归档不进新索引）
+    es-replay-archives: ${AUDIT_ES_REPLAY_ARCHIVES:true}
   # ============ 威胁情报（P0）============
   # 默认全部关闭：生产需先确认出站白名单放通情报源域名，再显式开启
   threat-intel:

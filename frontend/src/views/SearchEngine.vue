@@ -67,7 +67,7 @@
         <p class="panel-desc">
           分词器是索引级设置，Elasticsearch 不支持原地修改。提交后将更新目标分词器并立即滚动一个新周索引，
           新数据用新分词器；<b>历史索引保留原分词器、仍可检索</b>，全程不重建、不停服务。
-          如需让历史数据也换分词器，只能走全量重建（从 MySQL 短留期恢复，成本高，不推荐）。
+          如需让历史数据也换分词器，只能走下方全量重建（归档回灌 + MySQL 补尾，成本高，不推荐）。
         </p>
         <el-radio-group v-model="selectedAnalyzer" class="analyzer-group">
           <el-radio v-for="a in es.analyzers || []" :key="a.value" :label="a.value"
@@ -84,6 +84,32 @@
           </el-button>
           <span class="hint">切换只影响新索引，历史数据与检索不中断；无需全量回灌 MySQL。</span>
         </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">全量重建（归档回灌 + MySQL 补尾）</div>
+        <p class="panel-desc">
+          应急修复手段：新建物理索引，先从<b>归档历史</b>流式回灌（SHA-256 校验，损坏归档自动跳过），
+          再从<b>MySQL 近期</b>补尾，完成后原子切换别名。可恢复 MySQL 短留期外的历史数据（最长按归档留存）。
+          <b>36.5 亿条规模下耗时数小时且需双倍磁盘</b>，正常分词器切换请用上方「切换并滚动新索引」，不要用全量重建。
+        </p>
+        <div class="actions">
+          <el-button type="danger" plain :loading="reindexing || es.running" :disabled="reindexing || es.running" @click="submitReindex">
+            {{ es.running ? '重建进行中…' : '从归档 + MySQL 全量重建' }}
+          </el-button>
+          <span class="hint">
+            {{ es.replayArchivesEnabled === false ? '归档回灌已关闭（仅 MySQL 短留期）' : '已启用归档回灌' }}
+          </span>
+        </div>
+        <el-descriptions v-if="es.running || es.phase === 'DONE' || es.phase === 'FAILED'" :column="3" border size="small" style="margin-top:14px">
+          <el-descriptions-item label="阶段">{{ es.phase || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="信息" :span="2">{{ es.message || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="已处理">{{ es.processed ?? 0 }}</el-descriptions-item>
+          <el-descriptions-item label="归档回灌条数">{{ es.archiveRecords ?? 0 }}</el-descriptions-item>
+          <el-descriptions-item label="归档 扫描/跳过">{{ es.archiveArchivesScanned ?? 0 }} / {{ es.archiveArchivesSkipped ?? 0 }}</el-descriptions-item>
+          <el-descriptions-item label="目标索引" :span="2"><span class="mono">{{ es.targetIndex || '-' }}</span></el-descriptions-item>
+          <el-descriptions-item label="最近结果">{{ es.lastResult || '-' }}</el-descriptions-item>
+        </el-descriptions>
       </div>
 
       <div class="panel">
@@ -111,7 +137,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { searchApi } from '@/api'
@@ -124,12 +150,31 @@ const ANALYZER_NAMES = {
 
 const loading = ref(false)
 const submitting = ref(false)
+const reindexing = ref(false)
 const loaded = ref(false)
 const selectedAnalyzer = ref('')
 const status = reactive({ engine: '', engineName: '', available: false })
 const es = ref({ analyzers: [], writer: {} })
+let reindexTimer = null
 
 const isEs = computed(() => status.engine === 'elasticsearch')
+
+function clearReindexPoll() {
+  if (reindexTimer) {
+    clearInterval(reindexTimer)
+    reindexTimer = null
+  }
+}
+function startReindexPoll() {
+  if (reindexTimer) return
+  reindexTimer = setInterval(async () => {
+    await loadEs()
+    if (!es.value.running) {
+      clearReindexPoll()
+      reindexing.value = false
+    }
+  }, 3000)
+}
 
 function analyzerLabel(code) {
   return ANALYZER_NAMES[code] || code || '-'
@@ -144,6 +189,13 @@ async function loadEs() {
       const active = d.activeAnalyzer || d.configuredAnalyzer || 'ngram'
       const opt = (d.analyzers || []).find(a => a.value === active && a.available)
       selectedAnalyzer.value = opt ? opt.value : ((d.analyzers || []).find(a => a.available)?.value || active)
+    }
+    // 重建进行中则保持轮询，直到结束
+    if (d.running) {
+      reindexing.value = true
+      startReindexPoll()
+    } else {
+      clearReindexPoll()
     }
   } catch (e) {
     /* 具体错误由请求拦截器提示 */
@@ -193,7 +245,30 @@ async function submitSwitch() {
   }
 }
 
+async function submitReindex() {
+  try {
+    await ElMessageBox.confirm(
+      '全量重建将新建物理索引，从归档历史（SHA-256 校验）+ MySQL 近期补尾全量回灌，完成后原子切换别名。36.5 亿条规模耗时数小时且需双倍磁盘。是否继续？',
+      '全量重建（归档回灌）',
+      { confirmButtonText: '开始重建', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  reindexing.value = true
+  try {
+    const res = await searchApi.reindex()
+    ElMessage.success(res.data?.message || '重建任务已提交')
+    await loadEs()
+    startReindexPoll()
+  } catch (e) {
+    reindexing.value = false
+    // 请求拦截器已提示（409 等）
+  }
+}
+
 onMounted(load)
+onUnmounted(clearReindexPoll)
 </script>
 
 <style scoped>
