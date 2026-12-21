@@ -19,11 +19,12 @@
 | 手动运行（支持 dry-run 覆盖） | `POST /api/soar/playbooks/{id}/run?alertId=&dryRun=` | 剧本编排 → 运行/演练 | ADMIN / SEC_ADMIN |
 | 执行记录分页 / 详情（含节点轨迹与审批） | `GET /api/soar/executions`、`GET /api/soar/executions/{id}` | 执行记录、执行轨迹抽屉 | 同读权限 |
 | 取消执行 | `POST /api/soar/executions/{id}/cancel` | 执行记录 → 取消 | ADMIN / SEC_ADMIN |
+| 清理过期执行记录（保留期见 §4.8） | `POST /api/soar/executions/cleanup` | 执行记录 → 清理过期 | ADMIN / SEC_ADMIN |
 | 导出执行记录 CSV | `GET /api/soar/executions/export` | 执行记录 → 导出 CSV | 同读权限 |
 | 审批记录分页 / 决定 / 导出 | `GET /api/soar/approvals`、`POST /api/soar/approvals/{id}/decide`、`GET /api/soar/approvals/export` | 人工审批 tab（通过/驳回、导出 CSV） | 读：四角色；决定：ADMIN / SEC_ADMIN |
 | 概览统计 | `GET /api/soar/summary?days=` | 页面顶部标签 | 同读权限 |
 
-新增代码包：`com.audit.soar`（`SoarProperties`、`PlaybookGraph`、`ConditionEvaluator`、`PlaybookValidator`、`PlaybookEngine`、`PlaybookService`、`SoarController`）与 `com.audit.soar.action`（动作适配 SPI：`SoarActionAdapter`、`SoarActionRegistry`、`ActionDef`、`ActionContext`、`ActionResult`、`ActionTargets`、`TemplateRenderer`、`OutboundActions` 及 6 个适配器）。
+新增代码包：`com.audit.soar`（`SoarProperties`、`PlaybookGraph`、`ConditionEvaluator`、`PlaybookValidator`、`PlaybookEngine`、`PlaybookService`、`SoarRetentionService`、`SoarController`）与 `com.audit.soar.action`（动作适配 SPI：`SoarActionAdapter`、`SoarActionRegistry`、`ActionDef`、`ActionContext`、`ActionResult`、`ActionTargets`、`TemplateRenderer`、`OutboundActions` 及 6 个适配器）。
 新增表：`soar_playbook`、`soar_execution`、`soar_node_run`、`soar_approval`；`response_action` 幂等加列 `action_type`（默认 `WEBHOOK`）、`risk_level`（默认 `LOW`）、`params_json`。
 告警联动：`AlertServiceImpl.createAlert` 在原有 `ResponseOrchestrator.onAlert` 之后调用 `playbookEngine.onAlert(alert)`（异常隔离，不影响告警落库）。
 
@@ -40,7 +41,7 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | `soar_node_run` | `execution_id`、`node_key`、`node_type`、`node_name`、`status`、`attempt`、`input_json`、`output_json`、`error_msg`、`resume_at`、`started_at`、`finished_at`、`duration_ms` | 每个节点每次尝试的状态轨迹；`input/output` 截断 6000 字符、`error_msg` 截断 500；`idx_node_exec(execution_id,create_time)` 保序输出 |
 | `soar_approval` | `execution_id`、`node_run_id`、`node_key`、`playbook_code`、`action_name`、`target`、`reason`、`risk_level`、`status`（PENDING/APPROVED/REJECTED/EXPIRED/CANCELLED）、`requested_by`、`decided_by`、`decide_remark`、`decide_time`、`expire_time` | 审批单。Mapper `updateById` 带 `WHERE status='PENDING'` 条件更新，防止并发重复决定；`idx_appr_expire(status,expire_time)` 支撑自动过期 |
 
-删除均为逻辑删除（`deleted = id`）。
+删除均为逻辑删除（`deleted = id`）。终态执行超过保留期（默认 180 天）由 `SoarRetentionService` 定时或手动清理，级联逻辑删除其 `soar_node_run` 与 `soar_approval`；活跃执行（RUNNING / WAITING / WAITING_APPROVAL）不参与清理（见 §4.8）。
 
 ---
 
@@ -174,6 +175,17 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 - 取 `selectAutoEnabled()`（`enabled=1 AND auto_execute=1`），按 `triggerMinLevel`（空=不限；否则 `alert.threatLevel >= triggerMinLevel`）与 `triggerAlertType`（空=全部；否则告警 `alertType` 等于其中之一，逗号分隔）匹配；
 - 每条命中的剧本创建一次 `triggerType=AUTO`、`operator=SYSTEM`、`dryRun=剧本.dryRun` 的执行，并提交到 `ThreadPoolManager.getAlertPool()` 异步推进（不阻塞告警落库链路）。
 
+### 4.8 执行记录保留与清理（`SoarRetentionService`）
+
+- 只清理**已终态**（`SUCCEEDED / FAILED / CANCELLED`）且 `update_time` 早于 `now - retention-days` 的执行；活跃执行（`RUNNING / WAITING / WAITING_APPROVAL`）即使超过保留期也不会被清理，由执行超时 / 审批过期 / 人工取消收口。
+- 每条执行级联逻辑删除其 `soar_node_run` 与 `soar_approval`（`deleted = id`），三张表按同一批 id 处理。
+- 分批执行：每批 `cleanup-batch-size`（默认 500，夹取 1–2000）条，单轮最多 200 批（≤10 万条），避免单条长事务 / 锁表；不足一批即结束。
+- 定时入口 `@Scheduled(fixedDelayString = "${audit.soar.cleanup-interval-ms:3600000}")`，仅 `RoleGuard.isWeb()` 进程执行；`retention-days <= 0` 关闭自动清理。
+- 手动入口 `POST /api/soar/executions/cleanup`（ADMIN / SEC_ADMIN），返回 `{cleaned, retentionDays}`；前端「执行记录」筛选栏「清理过期」按钮（仅写权限可见，二次确认）。
+- 清理为逻辑删除：被清理记录在列表、统计与导出中不再出现，但物理空间不会立即释放（InnoDB 新插入会复用页）；需要回收磁盘时由运维在低峰执行 `OPTIMIZE TABLE soar_execution, soar_node_run, soar_approval`。不提供恢复接口。
+
+索引支撑：`idx_exec_status(deleted, status, update_time)` 直接服务清理查询（`deleted = 0 AND status IN (终态) AND update_time < cutoff ORDER BY update_time`），`idx_node_exec(execution_id, …)` 与 `idx_appr_exec(execution_id)` 服务级联删除，无新增索引。
+
 ---
 
 ## 5. 配置项
@@ -188,6 +200,9 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | `audit.soar.approval-timeout-seconds` | `AUDIT_SOAR_APPROVAL_TIMEOUT_SECONDS` | `86400` | 审批单默认过期时间 |
 | `audit.soar.wait-max-seconds` | `AUDIT_SOAR_WAIT_MAX_SECONDS` | `3600` | WAIT 节点单次等待上限 |
 | `audit.soar.reaper-interval-ms` | `AUDIT_SOAR_REAPER_INTERVAL_MS` | `5000` | 定时恢复扫描间隔 |
+| `audit.soar.retention-days` | `AUDIT_SOAR_RETENTION_DAYS` | `180` | 终态执行记录保留天数；`<=0` 关闭自动与手动清理 |
+| `audit.soar.cleanup-interval-ms` | `AUDIT_SOAR_CLEANUP_INTERVAL_MS` | `3600000` | 清理任务扫描间隔（毫秒） |
+| `audit.soar.cleanup-batch-size` | `AUDIT_SOAR_CLEANUP_BATCH_SIZE` | `500` | 单批清理条数（夹取 1–2000，单轮最多 200 批） |
 
 ---
 
@@ -200,7 +215,9 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
   3. **人工审批**：状态 / 执行 ID 过滤、分页、导出 CSV；`PENDING` 记录可「通过 / 驳回」（弹窗填写意见，驳回必填原因）；
   4. **动作目录**：六个动作类型的目录维护（新增/编辑/启停/删除，支持 `paramsJson` 参数模板）。
 - 手动运行/演练弹窗：输入已存在的告警 ID，并选择「按剧本配置 / 演练 / 真实执行」。
-- API 封装：`frontend/src/api/index.js` 新增 `soarApi`（导出接口 `responseType: 'blob'` 直接下载 CSV）。
+- API 封装：`frontend/src/api/index.js` 新增 `soarApi`（导出接口 `responseType: 'blob'` 直接下载 CSV；`cleanupExecutions` 对应 `POST /soar/executions/cleanup`）。
+- 执行记录筛选栏新增「清理过期」按钮（仅 ADMIN/SEC_ADMIN 可见）：二次确认后调用清理接口，提示本次清理条数与保留天数，并刷新执行 / 审批 / 概览。
+- **顺带修复既有页面取数反模式（6 个页面）**：`BehaviorAnalysis / CorrelationAnalysis / ForensicSearch / NotificationCenter / ResponseAutomation / ScenarioCenter` 原先 `const { data } = await api()` 解构到的是响应壳里的业务数据，再判断 `data.code === 200` 恒为 false（列表永远为空）；错误提示读 `data.msg` 而 `Result` 字段是 `message`；`ForensicSearch` 导出把 Blob 当 `res.data` 取，下载内容变成 "undefined"。已统一改为直接接收响应体 `const data = await api()`（`Promise.all` 场景取 `a?.code` / `a.data`）、提示改 `data?.message`、Blob 判断改 `res instanceof Blob`；新页面统一遵循 `const res = await api(); res?.data` 约定。
 
 ---
 
@@ -213,10 +230,13 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | `SoarActionAdaptersTest` | 11 | 6 个适配器参数校验、模板渲染、出站请求封装、dry-run 不写库、工单 SLA、隔离主机预留适配器 |
 | `PlaybookEngineTest` | 24 | 条件分支、高危审批门控（通过/驳回/职责分离/过期）、显式审批、重试、失败分支、节点补偿、栈式逆序回滚与补偿失败续滚、WAIT 恢复、执行/审批/并行超时、并行成功与失败、子流程成功/失败/深度限制、取消、告警自动触发（等级+类型匹配）、dry-run 全程不产生外部调用、步数上限 |
 | `PlaybookServiceTest` | 10 | 保存字段/标志/超时校验、编码唯一、版本递增与编码不可变、DAG 引用与停用动作/环/表达式非法拒绝、启停删除、运行校验与 dryRun 缺省/覆盖、执行详情、统计聚合与成功率 |
-| `SoarControllerTest` | 13 | 动作目录保存校验与归一化、更新不存在的 404、分页夹取、审批决定解析（缺失/字符串 false/非法值）、**CSV 导出 BOM/表头/特殊字符转义**、概览委托 |
-| `ControllerAuthorizationTest`（追加） | 1 | SOAR 读接口四角色、写接口仅 ADMIN/SEC_ADMIN 且不得放给只读角色 |
+| `SoarControllerTest` | 15 | 动作目录保存校验与归一化、更新不存在的 404、分页夹取、审批决定解析（缺失/字符串 false/非法值）、**CSV 导出 BOM/表头/特殊字符转义**、概览委托、**清理过期接口委托与 0 条返回** |
+| `SoarRetentionServiceTest` | 8 | 只清理过期终态（活跃 RUNNING/WAITING/WAITING_APPROVAL 与未到期保留）、级联逻辑删除轨迹与审批、保留期<=0 关闭、多批循环、保留期边界、批大小夹取、定时入口与幂等 |
+| `ControllerAuthorizationTest`（追加） | 1 | SOAR 读接口四角色、写接口（含 `cleanupExecutions`）仅 ADMIN/SEC_ADMIN 且不得放给只读角色 |
 
-构建结果：`mvn -o test` 全量 **347 用例，0 失败，0 错误，2 跳过**（ES 实机集成测试默认跳过）；`mvn -o -DskipTests package` 产出 `backend/target/log-audit-system-1.0.0.jar`（约 106.6 MB）；`npm run build` 成功（新增 `SoarAutomation` 分包约 37.9 kB / gzip 10.2 kB）。
+构建结果：`mvn -o test` 全量 **357 用例，0 失败，0 错误，2 跳过**（ES 实机集成测试默认跳过；SOAR 新增测试合计 85 个）；`mvn -o -DskipTests package` 产出 `backend/target/log-audit-system-1.0.0.jar`（106,633,127 字节，约 106.6 MB）；`npm run build` 成功（`SoarAutomation` 分包 38.02 kB / gzip 10.28 kB）。
+
+冒烟脚本：`infra/scripts/soar_smoke.py`（标准库 urllib，无第三方依赖；用法见 §9 前言）。
 
 ---
 
@@ -224,20 +244,25 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 
 假设日均 1000 次执行、平均每次 8 个节点记录：
 
-| 表 | 单行估算 | 日增行数 | 日增空间 | 年增空间 |
+| 表 | 单行估算 | 日增行数 | 日增空间 | 保留期内稳态（180 天） |
 |---|---|---|---|---|
-| `soar_execution` | context/runtime JSON 约 1-3 KB（平均 2 KB） | 1,000 | 约 2 MB | 约 0.7 GB |
-| `soar_node_run` | input/output 各 ≤6 KB 截断、典型 0.5-1 KB | 8,000 | 约 4-8 MB | 约 1.5-3 GB |
-| `soar_approval` | 约 0.5 KB | 按高危节点占比，通常 <1,000 | <0.5 MB | <0.2 GB |
-| 索引与行开销（约 30-50%） | — | — | 约 3-5 MB | 约 1-2 GB |
-| **合计** | — | — | **约 10-15 MB/日** | **约 4-7 GB/年** |
+| `soar_execution` | context/runtime JSON 约 1-3 KB（平均 2 KB） | 1,000 | 约 2 MB | 约 0.36 GB |
+| `soar_node_run` | input/output 各 ≤6 KB 截断、典型 0.5-1 KB | 8,000 | 约 4-8 MB | 约 0.72-1.44 GB |
+| `soar_approval` | 约 0.5 KB | 按高危节点占比，通常 <1,000 | <0.5 MB | <0.1 GB |
+| 索引与行开销（约 30-50%） | — | — | 约 3-5 MB | 约 0.55-0.9 GB |
+| **合计** | — | — | **约 10-15 MB/日** | **约 1.7-2.8 GB（稳态上限）** |
 
 - `context_json / runtime_json` 为 TEXT（MySQL 64KB 上限），在节点数 ≤100、上下文为告警字段与少量输出键时远低于上限。
-- 单节点每日 1000 次执行、8000 条节点记录的写入量远低于既有日志表量级（日增 1000 万条），对 MySQL 压力可忽略；`soar_execution` 的 5 个二级索引中 `idx_exec_status / idx_exec_playbook` 随表增大，建议按季度清理 6 个月前的历史执行（目前**未实现自动清理任务**，见第 10 节）。
+- 单节点每日 1000 次执行、8000 条节点记录的写入量远低于既有日志表量级（日增 1000 万条），对 MySQL 压力可忽略。
+- 有了 `SoarRetentionService`（默认保留 180 天，见 §4.8），三张表与索引随清理保持有界，稳态空间即上表最后一列（约 1.7-2.8 GB）；不再线性增长。
+- 清理是逻辑删除，InnoDB 不立即回收磁盘而是复用页，所以磁盘高水位取决于清理前峰值与批次；长期运行若需压回高水位，可在低峰执行 `OPTIMIZE TABLE soar_execution, soar_node_run, soar_approval`（会重建表，需评估窗口）。单轮清理上限 10 万条，按当前日增（约 9,000 行/日）远高于每小时需清理量，不会积压。
+- 保留期调小（如 90 天）只会加速清理；调大（如 365 天）稳态空间约线性放大到 3.5-5.5 GB，仍在单节点可接受范围。
 
 ---
 
 ## 9. 动态验证清单（本机无 MySQL / ES / Docker，以下需在测试环境执行）
+
+> 自动冒烟：部署后执行 `BASE_URL=http://127.0.0.1:8080 TOKEN=<audit_token> python infra/scripts/soar_smoke.py`（可选 `ALERT_ID=<告警ID>`、`--keep`），脚本会自动完成「建剧本 → dry-run 运行 → 轮询轨迹断言 cond/block/notify 均 SUCCEEDED 且摘要含 dry-run → 校验执行/审批导出 CSV 的 BOM 与表头 → 清理测试剧本」，输出逐项 PASS/FAIL 并以退出码反映结果，覆盖下表的剧本校验（部分）、#4、#13；脚本需要 ADMIN/SEC_ADMIN 的 Token，只看演练路径、不会发起真实封禁。其余各项仍需按下表逐项人工验证。
 
 | # | 场景 | 步骤 | 期望 |
 |---|---|---|---|
@@ -257,14 +282,17 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | 14 | 权限 | 用 AUDITOR 调 `POST /soar/playbooks/save`；用 VIEWER 调 `GET /soar/playbooks` | 前者 403，后者 403；AUDITOR/SEC_ADMIN 可正常查询与导出 |
 | 15 | 多实例 reaper | 部署两个节点（一 Web 一非 Web）观察 WAIT/过期审批 | 仅 Web 进程执行扫描；`soar_execution.resume_at` 到点后被清空且不重复推进 |
 | 16 | 出站安全 | 将动作 url 指向 `http://127.0.0.1:8080`、`http://169.254.169.254` 或白名单外域名 | 真实执行失败且不产生出站连接；演练模式仅记录计划调用 |
+| 17 | 过期清理（定时 + 手动） | 将 `AUDIT_SOAR_RETENTION_DAYS` 设为 1 重启（或把若干已终态执行的 `update_time` 改到保留期之前），等待 `cleanup-interval-ms` 触发，或调 `POST /api/soar/executions/cleanup` | 返回 `cleaned=N`（只计过期的 SUCCEEDED/FAILED/CANCELLED）；其 `soar_node_run` 与 `soar_approval` 被级联逻辑删除，执行列表/详情/导出不再出现；未到期或 RUNNING/WAITING/WAITING_APPROVAL 保留；间隔内再次调用 `cleaned=0`；`retention-days=0` 时定时与手动均不删除 |
+| 18 | 历史页面取数修复 | 逐页打开「行为分析 / 关联分析 / 取证检索 / 消息中心 / 响应联动 / 场景中心」并操作分页、查询、导出 | 列表与概览有数据；失败提示显示后端 `message`；取证 CSV 导出为正常表格文件（首字节含 BOM，不再是 "undefined"） |
 
 ---
 
 ## 10. 已知限制与后续
 
-- **历史执行清理未自动化**：目前无定时归档/清理任务，长期运行需按季度手工清理（或后续补充按 `create_time` 的清理任务）。
+- **过期清理为逻辑删除**：终态执行超过 `retention-days`（默认 180 天）由 `SoarRetentionService` 自动清理（也可手动 `POST /soar/executions/cleanup` 或前端按钮），级联逻辑删除轨迹与审批；不提供恢复接口，物理磁盘需运维在低峰 `OPTIMIZE TABLE` 回收；如需更长期留痕，应把执行记录归档到外部存储而不是调大保留期。
 - **`ISOLATE_HOST` 为预留适配器**：真实隔离需为目标 EDR/主机安全平台填写接口地址与参数模板（保存与审批/回滚链路已就绪，真实调用复用 `OutboundActions`）。
 - **并行节点为单机临时线程池**：分支仅支持 ACTION/CONDITION，不支持分支内等待/审批/子流程（校验期拒绝）；`parallel-threads` 控制并发上限，避免耗尽线程。
 - **补偿栈为线性逆序**：对并行节点内的动作不参与补偿栈回滚（校验期已禁止并行分支配置补偿）；补偿动作失败不会中断其余回滚，但会使执行 `error_msg` 记录失败项。
 - **审批人范围**：任意具备 `ADMIN / SEC_ADMIN` 写权限且非发起人的用户可审批；未按组织结构做更细粒度的审批组隔离。
-- **动态验证受限**：本机无 MySQL、Elasticsearch、Docker，以上第 9 节 16 项需在测试环境逐项验证；自动触发、reaper 恢复、多实例行为、真实出站调用与前端交互均未在本机实跑。
+- **前端取数约定**：`request.js` 拦截器直接返回响应体 `{code, message, data}`，正确写法是 `const res = await api(); res?.data`；`Result` 提示字段为 `message`（不是 `msg`）。本次已修复 6 个旧页面，后续新增页面沿用此约定。
+- **动态验证受限**：本机无 MySQL、Elasticsearch、Docker，第 9 节 18 项中除冒烟脚本可自动覆盖的部分外仍需测试环境逐项验证；自动触发、reaper 恢复、多实例行为、真实出站调用、前端交互与清理任务的实际调度均未在本机实跑（清理核心逻辑由 `SoarRetentionServiceTest` 用内存 Mapper 覆盖，调度入口依赖现有 `@Scheduled` 机制）。

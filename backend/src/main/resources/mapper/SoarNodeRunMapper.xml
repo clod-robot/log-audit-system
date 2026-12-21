@@ -126,4 +126,10 @@
     ORDER BY id ASC
   </select>
 
+  <update id="logicalDeleteByExecutionIds">
+    UPDATE soar_node_run SET deleted = id
+    WHERE deleted = 0 AND execution_id IN
+    <foreach collection="executionIds" item="eid" open="(" separator="," close=")">#{eid}</foreach>
+  </update>
+
 </mapper>

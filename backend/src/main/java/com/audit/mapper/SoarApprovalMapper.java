@@ -26,4 +26,7 @@ public interface SoarApprovalMapper extends BaseMapper<SoarApproval> {
     long countPending();
 
     List<Map<String, Object>> statusStats(@Param("from") LocalDateTime from);
+
+    /** 批量逻辑删除某批执行下的审批记录（执行清理级联） */
+    int logicalDeleteByExecutionIds(@Param("executionIds") List<Long> executionIds);
 }

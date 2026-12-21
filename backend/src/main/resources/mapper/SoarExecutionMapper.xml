@@ -172,4 +172,19 @@
     WHERE deleted = 0 AND status IN ('RUNNING', 'WAITING', 'WAITING_APPROVAL')
   </select>
 
+  <select id="selectTerminalIdsBefore" resultType="java.lang.Long">
+    SELECT id FROM soar_execution
+    WHERE deleted = 0
+      AND status IN ('SUCCEEDED', 'FAILED', 'CANCELLED')
+      AND update_time IS NOT NULL AND update_time &lt; #{cutoff}
+    ORDER BY update_time ASC, id ASC
+    LIMIT #{limit}
+  </select>
+
+  <update id="logicalDeleteByIds">
+    UPDATE soar_execution SET deleted = id
+    WHERE deleted = 0 AND id IN
+    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </update>
+
 </mapper>

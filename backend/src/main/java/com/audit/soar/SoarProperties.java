@@ -27,4 +27,13 @@ public class SoarProperties {
 
     /** 定时恢复扫描间隔毫秒 */
     private long reaperIntervalMs = 5000;
+
+    /** 执行记录保留天数：终态执行超过该天数由清理任务逻辑删除（<=0 关闭自动清理） */
+    private int retentionDays = 180;
+
+    /** 清理任务扫描间隔毫秒 */
+    private long cleanupIntervalMs = 3600000;
+
+    /** 单批清理条数（1-2000） */
+    private int cleanupBatchSize = 500;
 }

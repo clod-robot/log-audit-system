@@ -22,4 +22,7 @@ public interface SoarNodeRunMapper extends BaseMapper<SoarNodeRun> {
 
     /** 某节点所有成功/完成记录（回滚补偿判断已执行节点） */
     List<SoarNodeRun> listByExecutionAndKey(@Param("executionId") Long executionId, @Param("nodeKey") String nodeKey);
+
+    /** 批量逻辑删除某批执行下的节点轨迹（执行清理级联） */
+    int logicalDeleteByExecutionIds(@Param("executionIds") List<Long> executionIds);
 }

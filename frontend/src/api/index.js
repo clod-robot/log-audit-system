@@ -369,6 +369,7 @@ export const soarApi = {
   executions: (params) => request.get('/soar/executions', { params }),
   executionDetail: (id) => request.get(`/soar/executions/${id}`),
   cancelExecution: (id) => request.post(`/soar/executions/${id}/cancel`),
+  cleanupExecutions: () => request.post('/soar/executions/cleanup'),
   exportExecutions: (params) => request.get('/soar/executions/export', { params, responseType: 'blob', timeout: 60000 }),
   approvals: (params) => request.get('/soar/approvals', { params }),
   decide: (id, data) => request.post(`/soar/approvals/${id}/decide`, data),

@@ -224,6 +224,32 @@ public class InMemorySoarStore {
             }
             return out;
         }
+
+        @Override
+        public List<Long> selectTerminalIdsBefore(LocalDateTime cutoff, int limit) {
+            return executions.values().stream()
+                    .filter(e -> alive(e.getDeleted())
+                            && (SoarExecution.STATUS_SUCCEEDED.equals(e.getStatus())
+                            || SoarExecution.STATUS_FAILED.equals(e.getStatus())
+                            || SoarExecution.STATUS_CANCELLED.equals(e.getStatus()))
+                            && e.getUpdateTime() != null && e.getUpdateTime().isBefore(cutoff))
+                    .sorted(Comparator.comparing(SoarExecution::getUpdateTime).thenComparing(SoarExecution::getId))
+                    .limit(limit).map(SoarExecution::getId).collect(Collectors.toList());
+        }
+
+        @Override
+        public int logicalDeleteByIds(List<Long> ids) {
+            if (ids == null) return 0;
+            int n = 0;
+            for (Long id : ids) {
+                SoarExecution e = executions.get(id);
+                if (e != null && alive(e.getDeleted())) {
+                    setField(e, "deleted", id);
+                    n++;
+                }
+            }
+            return n;
+        }
     };
 
     private final SoarNodeRunMapper nodeRunMapper = new SoarNodeRunMapper() {
@@ -299,6 +325,20 @@ public class InMemorySoarStore {
                 if (r != null) out.add(r);
             }
             return out;
+        }
+
+        @Override
+        public int logicalDeleteByExecutionIds(List<Long> executionIds) {
+            if (executionIds == null || executionIds.isEmpty()) return 0;
+            Set<Long> set = new HashSet<>(executionIds);
+            int n = 0;
+            for (SoarNodeRun r : nodeRuns.values()) {
+                if (alive(r.getDeleted()) && r.getExecutionId() != null && set.contains(r.getExecutionId())) {
+                    setField(r, "deleted", r.getId());
+                    n++;
+                }
+            }
+            return n;
         }
     };
 
@@ -408,6 +448,20 @@ public class InMemorySoarStore {
                 if (a != null) out.add(a);
             }
             return out;
+        }
+
+        @Override
+        public int logicalDeleteByExecutionIds(List<Long> executionIds) {
+            if (executionIds == null || executionIds.isEmpty()) return 0;
+            Set<Long> set = new HashSet<>(executionIds);
+            int n = 0;
+            for (SoarApproval a : approvals.values()) {
+                if (alive(a.getDeleted()) && a.getExecutionId() != null && set.contains(a.getExecutionId())) {
+                    setField(a, "deleted", a.getId());
+                    n++;
+                }
+            }
+            return n;
         }
     };
 

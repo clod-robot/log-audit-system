@@ -167,42 +167,42 @@ const channelTag = (t) => ({ MESSAGE: 'info', EMAIL: 'primary', SMS: 'warning', 
 const rowClass = ({ row }) => row.status === 0 ? 'unread-row' : ''
 
 async function loadSummary() {
-  const { data } = await notificationApi.summary()
+  const data = await notificationApi.summary()
   if (data?.code === 200) summary.value = data.data
 }
 async function loadMessages() {
   mLoading.value = true
   try {
-    const { data } = await notificationApi.messages({ ...mQuery, page: mPage.value, size: mSize.value })
+    const data = await notificationApi.messages({ ...mQuery, page: mPage.value, size: mSize.value })
     if (data?.code === 200) { messages.value = data.data.list; mTotal.value = data.data.total }
   } finally { mLoading.value = false }
 }
 async function loadConfig() {
   const [c, p] = await Promise.all([notificationApi.channels(), notificationApi.policies()])
-  if (c.data?.code === 200) channels.value = c.data.data
-  if (p.data?.code === 200) policies.value = p.data.data
+  if (c?.code === 200) channels.value = c.data
+  if (p?.code === 200) policies.value = p.data
 }
 async function markRead(row) {
-  const { data } = await notificationApi.markRead(row.id)
+  const data = await notificationApi.markRead(row.id)
   if (data?.code === 200) { row.status = 1; loadSummary() }
 }
 async function readAll() {
-  const { data } = await notificationApi.readAll()
+  const data = await notificationApi.readAll()
   if (data?.code === 200) { ElMessage.success(`已标记 ${data.data} 条为已读`); loadMessages(); loadSummary() }
 }
 async function toggleChannel(row, v) {
-  const { data } = await notificationApi.toggleChannel(row.id, v ? 1 : 0)
+  const data = await notificationApi.toggleChannel(row.id, v ? 1 : 0)
   if (data?.code === 200) row.enabled = v ? 1 : 0
-  else ElMessage.error(data?.msg || '操作失败')
+  else ElMessage.error(data?.message || '操作失败')
 }
 async function togglePolicy(row, v) {
-  const { data } = await notificationApi.togglePolicy(row.id, v ? 1 : 0)
+  const data = await notificationApi.togglePolicy(row.id, v ? 1 : 0)
   if (data?.code === 200) row.enabled = v ? 1 : 0
-  else ElMessage.error(data?.msg || '操作失败')
+  else ElMessage.error(data?.message || '操作失败')
 }
 async function testChannel(row) {
-  const { data } = await notificationApi.testChannel(row.id)
-  ElMessage[data?.code === 200 ? 'success' : 'error'](data?.data || data?.msg || '测试完成')
+  const data = await notificationApi.testChannel(row.id)
+  ElMessage[data?.code === 200 ? 'success' : 'error'](data?.data || data?.message || '测试完成')
 }
 function editChannel(row) {
   Object.assign(channelForm, { id: row.id, channelName: row.channelName, channelType: row.channelType,
@@ -210,9 +210,9 @@ function editChannel(row) {
   channelDialog.value = true
 }
 async function saveChannel() {
-  const { data } = await notificationApi.saveChannel({ ...channelForm })
+  const data = await notificationApi.saveChannel({ ...channelForm })
   if (data?.code === 200) { ElMessage.success('渠道已保存'); channelDialog.value = false; loadConfig(); loadSummary() }
-  else ElMessage.error(data?.msg || '保存失败')
+  else ElMessage.error(data?.message || '保存失败')
 }
 onMounted(() => { loadSummary(); loadMessages(); loadConfig() })
 </script>

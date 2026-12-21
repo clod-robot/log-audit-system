@@ -122,7 +122,7 @@ function pickCategory(name) {
 
 async function loadOverview() {
   try {
-    const { data } = await scenarioApi.overview()
+    const data = await scenarioApi.overview()
     if (data?.code === 200) overview.value = data.data
   } catch (e) { /* 静默 */ }
 }
@@ -130,7 +130,7 @@ async function loadOverview() {
 async function loadScenarios() {
   loading.value = true
   try {
-    const { data } = await scenarioApi.list({ ...query, page: page.value, size: size.value })
+    const data = await scenarioApi.list({ ...query, page: page.value, size: size.value })
     if (data?.code === 200) {
       tableData.value = data.data.list
       total.value = data.data.total
@@ -143,7 +143,7 @@ async function loadScenarios() {
 async function loadCis() {
   cisLoading.value = true
   try {
-    const { data } = await scenarioApi.cisRules({ page: cisPage.value, size: cisSize.value })
+    const data = await scenarioApi.cisRules({ page: cisPage.value, size: cisSize.value })
     if (data?.code === 200) {
       cisData.value = data.data.list
       cisTotal.value = data.data.total
@@ -159,24 +159,24 @@ async function toggleScenario(row, v) {
       `场景「${row.scenarioName}」${v ? '启用' : '停用'}将联动${v ? '启用' : '停用'}其映射的 ${ruleCount(row.ruleCodes)} 条检测规则，是否继续？`,
       '场景启停确认', { type: 'warning' })
   } catch (e) { return }
-  const { data } = await scenarioApi.toggle(row.scenarioCode, v ? 1 : 0)
+  const data = await scenarioApi.toggle(row.scenarioCode, v ? 1 : 0)
   if (data?.code === 200) {
     ElMessage.success('已更新并重载规则引擎')
     row.enabled = v ? 1 : 0
     loadOverview()
   } else {
-    ElMessage.error(data?.msg || '操作失败')
+    ElMessage.error(data?.message || '操作失败')
     loadScenarios()
   }
 }
 
 async function reloadScenarios() {
-  const { data } = await scenarioApi.reload()
+  const data = await scenarioApi.reload()
   if (data?.code === 200) {
     ElMessage.success('预置场景与 CIS 规则已重新加载（幂等）')
     await Promise.all([loadOverview(), loadScenarios(), loadCis()])
   } else {
-    ElMessage.error(data?.msg || '重载失败')
+    ElMessage.error(data?.message || '重载失败')
   }
 }
 

@@ -196,39 +196,39 @@ const triggerText = (t) => ({ AUTO: '自动', MANUAL: '手动', TEST: '测试' }
 const actionNames = (ids) => !ids ? '-' : ids.split(',').map(id => actions.value.find(a => String(a.id) === id.trim())?.actionName || `动作#${id}`).join('、')
 
 async function loadSummary() {
-  const { data } = await responseApi.summary()
+  const data = await responseApi.summary()
   if (data?.code === 200) summary.value = data.data
 }
 async function loadConfig() {
   const [a, r] = await Promise.all([responseApi.actions(), responseApi.rules()])
-  if (a.data?.code === 200) actions.value = a.data.data
-  if (r.data?.code === 200) rules.value = r.data.data
+  if (a?.code === 200) actions.value = a.data
+  if (r?.code === 200) rules.value = r.data
 }
 async function loadExecutions() {
   eLoading.value = true
   try {
-    const { data } = await responseApi.executions({ ...eQuery, page: ePage.value, size: eSize.value })
+    const data = await responseApi.executions({ ...eQuery, page: ePage.value, size: eSize.value })
     if (data?.code === 200) { executions.value = data.data.list; eTotal.value = data.data.total }
   } finally { eLoading.value = false }
 }
 async function toggleAction(row, v) {
-  const { data } = await responseApi.toggleAction(row.id, v ? 1 : 0)
+  const data = await responseApi.toggleAction(row.id, v ? 1 : 0)
   if (data?.code === 200) row.enabled = v ? 1 : 0
-  else ElMessage.error(data?.msg || '操作失败')
+  else ElMessage.error(data?.message || '操作失败')
 }
 async function toggleRule(row, v) {
-  const { data } = await responseApi.toggleRule(row.id, v ? 1 : 0)
+  const data = await responseApi.toggleRule(row.id, v ? 1 : 0)
   if (data?.code === 200) row.enabled = v ? 1 : 0
-  else ElMessage.error(data?.msg || '操作失败')
+  else ElMessage.error(data?.message || '操作失败')
 }
 async function testAction(row) {
-  const { data } = await responseApi.testAction(row.id)
+  const data = await responseApi.testAction(row.id)
   if (data?.code === 200) {
     ElMessage[data.data.status ? 'success' : 'warning'](data.data.status
       ? `测试成功（HTTP ${data.data.httpCode}，${data.data.durationMs}ms）`
       : `测试失败：${data.data.errorMsg || '请检查地址与网络'}`)
     loadExecutions(); loadSummary()
-  } else ElMessage.error(data?.msg || '测试失败')
+  } else ElMessage.error(data?.message || '测试失败')
 }
 function editAction(row) {
   Object.assign(actionForm, { id: row.id, actionName: row.actionName, targetType: row.targetType,
@@ -238,9 +238,9 @@ function editAction(row) {
   actionDialog.value = true
 }
 async function saveAction() {
-  const { data } = await responseApi.saveAction({ ...actionForm })
+  const data = await responseApi.saveAction({ ...actionForm })
   if (data?.code === 200) { ElMessage.success('动作已保存'); actionDialog.value = false; loadConfig(); loadSummary() }
-  else ElMessage.error(data?.msg || '保存失败')
+  else ElMessage.error(data?.message || '保存失败')
 }
 function showExec(row) { execRow.value = row; execDialog.value = true }
 onMounted(() => { loadSummary(); loadConfig(); loadExecutions() })

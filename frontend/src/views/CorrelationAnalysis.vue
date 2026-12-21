@@ -128,7 +128,7 @@ const levelText = (l) => ({ 5: '严重', 4: '高危', 3: '中危', 2: '低危', 
 
 async function loadStats() {
   try {
-    const { data } = await correlationApi.statistics()
+    const data = await correlationApi.statistics()
     if (data?.code === 200) stats.value = data.data
   } catch (e) { /* 静默 */ }
 }
@@ -136,7 +136,7 @@ async function loadStats() {
 async function loadChains() {
   loading.value = true
   try {
-    const { data } = await correlationApi.chains({ ...query, page: page.value, size: size.value })
+    const data = await correlationApi.chains({ ...query, page: page.value, size: size.value })
     if (data?.code === 200) {
       tableData.value = data.data.list
       total.value = data.data.total
@@ -149,13 +149,13 @@ async function loadChains() {
 async function analyzeNow() {
   analyzing.value = true
   try {
-    const { data } = await correlationApi.analyze(1)
+    const data = await correlationApi.analyze(1)
     if (data?.code === 200) {
       ElMessage.success(`分析完成，新增事件链 ${data.data} 条`)
       page.value = 1
       await Promise.all([loadChains(), loadStats()])
     } else {
-      ElMessage.error(data?.msg || '分析失败')
+      ElMessage.error(data?.message || '分析失败')
     }
   } finally {
     analyzing.value = false
@@ -165,7 +165,7 @@ async function analyzeNow() {
 async function showDetail(row) {
   detailVisible.value = true
   try {
-    const { data } = await correlationApi.detail(row.id)
+    const data = await correlationApi.detail(row.id)
     if (data?.code === 200) detail.value = data.data
   } catch (e) {
     ElMessage.error('加载明细失败')

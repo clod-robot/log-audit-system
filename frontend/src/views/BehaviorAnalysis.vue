@@ -422,7 +422,7 @@ const fmtTime = (s) => (s ? String(s).replace('T', ' ').slice(0, 19) : '-')
 
 async function loadRiskSummary() {
   try {
-    const { data } = await uebaApi.summary()
+    const data = await uebaApi.summary()
     if (data?.code === 200 && data.data) riskSummary.value = data.data
   } catch (e) { /* 静默，页面其余部分可用 */ }
 }
@@ -434,7 +434,7 @@ async function loadRisk() {
     if (rQuery.entityType) params.entityType = rQuery.entityType
     if (rQuery.minScore !== null && rQuery.minScore !== undefined && rQuery.minScore !== '') params.minScore = rQuery.minScore
     if (rQuery.keyword && rQuery.keyword.trim()) params.keyword = rQuery.keyword.trim()
-    const { data } = await uebaApi.entities(params)
+    const data = await uebaApi.entities(params)
     if (data?.code === 200) { riskData.value = data.data.list || []; rTotal.value = data.data.total || 0 }
   } finally { rLoading.value = false }
 }
@@ -450,23 +450,23 @@ async function recalcRisk() {
   } catch (e) { return }
   recalcing.value = true
   try {
-    const { data } = await uebaApi.recalc()
+    const data = await uebaApi.recalc()
     if (data?.code === 200) {
       const d = data.data || {}
       ElMessage.success(`重算完成：实体 ${d.entities ?? 0} 个，传播 ${d.propagatedTargets ?? 0} 个，耗时 ${d.durationMs ?? 0}ms`)
       await Promise.all([loadRiskSummary(), loadRisk()])
-    } else ElMessage.error(data?.msg || '重算失败')
+    } else ElMessage.error(data?.message || '重算失败')
   } finally { recalcing.value = false }
 }
 
 async function showRiskDetail(row) {
   try {
-    const { data } = await uebaApi.entity({ entityType: row.entityType, entityValue: row.entityValue })
+    const data = await uebaApi.entity({ entityType: row.entityType, entityValue: row.entityValue })
     if (data?.code === 200 && data.data) {
       riskDetail.value = data.data
       explain.value = data.data.explain || { items: [], weights: {}, halfLifeHours: null }
       riskVisible.value = true
-    } else ElMessage.error(data?.msg || '加载因子明细失败')
+    } else ElMessage.error(data?.message || '加载因子明细失败')
   } catch (e) { /* 拦截器提示 */ }
 }
 
@@ -489,7 +489,7 @@ const modelStatusTag = (s) => ({ READY: 'success', COLD_START: 'warning', UNTRAI
 async function loadModels() {
   mLoading.value = true
   try {
-    const { data } = await uebaApi.models()
+    const data = await uebaApi.models()
     if (data?.code === 200) models.value = data.data || []
   } finally { mLoading.value = false }
 }
@@ -497,23 +497,23 @@ async function loadModels() {
 async function trainUeba() {
   uebaTraining.value = true
   try {
-    const { data } = await uebaApi.train()
+    const data = await uebaApi.train()
     if (data?.code === 200) {
       const list = data.data || []
       const ready = list.filter(x => x.status === 'READY').length
       ElMessage.success(`UEBA 模型训练完成：${ready}/${list.length} 可检测，其余进入冷启动`)
       await loadModels()
-    } else ElMessage.error(data?.msg || '训练失败')
+    } else ElMessage.error(data?.message || '训练失败')
   } finally { uebaTraining.value = false }
 }
 
 async function toggleModel(row, enabled) {
   try {
-    const { data } = await uebaApi.toggle(row.modelCode, enabled)
+    const data = await uebaApi.toggle(row.modelCode, enabled)
     if (data?.code === 200) {
       row.enabled = enabled ? 1 : 0
       ElMessage.success(enabled ? `已启用 ${row.modelCode}` : `已停用 ${row.modelCode}`)
-    } else ElMessage.error(data?.msg || '操作失败')
+    } else ElMessage.error(data?.message || '操作失败')
   } catch (e) { /* 拦截器提示 */ }
 }
 
@@ -531,7 +531,7 @@ async function loadStates(p) {
   try {
     const params = { page: statesPage.value, size: statesSize.value }
     if (statesKeyword.value && statesKeyword.value.trim()) params.keyword = statesKeyword.value.trim()
-    const { data } = await uebaApi.states(statesCode.value, params)
+    const data = await uebaApi.states(statesCode.value, params)
     if (data?.code === 200) { statesData.value = data.data.list || []; statesTotal.value = data.data.total || 0 }
   } finally { statesLoading.value = false }
 }
@@ -539,7 +539,7 @@ const pretty = (s) => { try { return JSON.stringify(JSON.parse(s || '{}'), null,
 
 async function loadSummary() {
   try {
-    const { data } = await behaviorApi.summary()
+    const data = await behaviorApi.summary()
     if (data?.code === 200) summary.value = data.data
   } catch (e) { /* 静默 */ }
 }
@@ -547,7 +547,7 @@ async function loadSummary() {
 async function loadAnomalies() {
   aLoading.value = true
   try {
-    const { data } = await behaviorApi.anomalies({ ...aQuery, page: aPage.value, size: aSize.value })
+    const data = await behaviorApi.anomalies({ ...aQuery, page: aPage.value, size: aSize.value })
     if (data?.code === 200) { anomalyData.value = data.data.list; aTotal.value = data.data.total }
   } finally { aLoading.value = false }
 }
@@ -555,7 +555,7 @@ async function loadAnomalies() {
 async function loadBaselines() {
   bLoading.value = true
   try {
-    const { data } = await behaviorApi.baselines({ ...bQuery, page: bPage.value, size: bSize.value })
+    const data = await behaviorApi.baselines({ ...bQuery, page: bPage.value, size: bSize.value })
     if (data?.code === 200) { baselineData.value = data.data.list; bTotal.value = data.data.total }
   } finally { bLoading.value = false }
 }
@@ -563,11 +563,11 @@ async function loadBaselines() {
 async function trainNow() {
   training.value = true
   try {
-    const { data } = await behaviorApi.train()
+    const data = await behaviorApi.train()
     if (data?.code === 200) {
       ElMessage.success(`基线训练完成，更新 ${data.data} 条`)
       await Promise.all([loadSummary(), loadBaselines()])
-    } else ElMessage.error(data?.msg || '训练失败')
+    } else ElMessage.error(data?.message || '训练失败')
   } finally { training.value = false }
 }
 
@@ -576,17 +576,17 @@ async function handleAnomaly(row, status) {
   try {
     await ElMessageBox.confirm(`${action}？`, '异常处置', { type: 'warning' })
   } catch (e) { return }
-  const { data } = await behaviorApi.handle(row.id, status)
+  const data = await behaviorApi.handle(row.id, status)
   if (data?.code === 200) {
     ElMessage.success('处置完成')
     row.status = status
     loadSummary()
-  } else ElMessage.error(data?.msg || '处置失败')
+  } else ElMessage.error(data?.message || '处置失败')
 }
 
 async function showBaseline(row) {
   try {
-    const { data } = await behaviorApi.baselineDetail(row.id)
+    const data = await behaviorApi.baselineDetail(row.id)
     if (data?.code === 200) { baseDetail.value = data.data; baseVisible.value = true }
   } catch (e) { ElMessage.error('加载基线明细失败') }
 }

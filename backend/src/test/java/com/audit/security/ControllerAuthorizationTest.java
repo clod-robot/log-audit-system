@@ -107,9 +107,10 @@ class ControllerAuthorizationTest {
             assertPreAuth(com.audit.soar.SoarController.class, m,
                     "hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')");
         }
-        // 写：仅 ADMIN / SEC_ADMIN（含动作目录、剧本编辑、手动运行、取消、审批决定），只读角色不得写入
+        // 写：仅 ADMIN / SEC_ADMIN（含动作目录、剧本编辑、手动运行、取消、审批决定、过期清理），只读角色不得写入
         for (String m : new String[]{"saveAction", "toggleAction", "deleteAction", "savePlaybook",
-                "togglePlaybook", "deletePlaybook", "runPlaybook", "cancelExecution", "decide"}) {
+                "togglePlaybook", "deletePlaybook", "runPlaybook", "cancelExecution", "decide",
+                "cleanupExecutions"}) {
             assertPreAuth(com.audit.soar.SoarController.class, m, "hasAnyRole('ADMIN','SEC_ADMIN')");
             Method method = Arrays.stream(com.audit.soar.SoarController.class.getDeclaredMethods())
                     .filter(x -> x.getName().equals(m)).findFirst().orElseThrow();

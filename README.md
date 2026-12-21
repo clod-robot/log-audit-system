@@ -75,7 +75,9 @@
   - 高危审批：类型属 `BLOCK_IP / DISABLE_ACCOUNT / ISOLATE_HOST` 或 `riskLevel=HIGH` 的真实执行必须人工审批（`soar_approval` 记录申请人/审批人/意见/时间/过期时间，职责分离、并发决定受 `status='PENDING'` 条件更新保护、超时自动过期）；显式 `APPROVAL` 节点支持任意流程卡点；审批记录与执行记录均可导出 CSV（UTF-8 BOM + 转义）；
   - dry-run 演练模式：剧本级默认或运行级覆盖；跳过审批、HTTP 动作仅记录计划调用、通知/工单不写库，全程留节点轨迹；等待/审批/子流程挂起后由 `PlaybookEngine.reap` 定时恢复（仅 Web 进程，游标持久化于 `soar_execution.runtime_json`，单次推进上限 500 步）；
   - 告警自动触发：`AlertServiceImpl.createAlert` 在告警落库后异步评估 `auto_execute=1` 的剧本（按 `trigger_min_level` 与 `trigger_alert_type` 匹配），不阻塞告警主链路；
-  - 接口 `/api/soar/**`（动作目录、剧本管理、手动运行、执行分页/详情/取消、审批分页/决定、CSV 导出、概览统计）；前端新增「自动化响应」页（剧本列表/新建编辑带 DAG 模板与格式化、手动运行/演练、执行轨迹抽屉逐节点状态与输入输出、人工审批通过/驳回、动作目录维护、导出与概览）。
+  - 记录保留与清理：`SoarRetentionService` 定时（默认每小时、仅 Web 进程）逻辑删除超过 `audit.soar.retention-days`（默认 180 天）的终态执行并级联清理节点轨迹与审批记录（分批 500 条、单轮 ≤200 批、活跃执行永不清理），也可通过 `POST /api/soar/executions/cleanup` 或页面「清理过期」按钮手动触发；容量稳态约 1.7-2.8 GB（日增 1000 次执行），不再线性增长；
+  - 接口 `/api/soar/**`（动作目录、剧本管理、手动运行、执行分页/详情/取消、过期清理、审批分页/决定、CSV 导出、概览统计）；前端新增「自动化响应」页（剧本列表/新建编辑带 DAG 模板与格式化、手动运行/演练、执行轨迹抽屉逐节点状态与输入输出、人工审批通过/驳回、动作目录维护、清理过期、导出与概览）；
+  - 端到端冒烟脚本 `infra/scripts/soar_smoke.py`（部署环境执行，演练模式验证 告警→条件→封禁→通知 剧本与轨迹/CSV 导出）。
 
 ### 7. 威胁情报（P0）
 - IOC 指标库（ip/domain/url/md5/sha256）+ 内存匹配引擎（精确 + 域名后缀），命中按置信度/风险分阈值提权告警并留痕。

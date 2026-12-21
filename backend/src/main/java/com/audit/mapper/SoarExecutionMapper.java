@@ -32,4 +32,10 @@ public interface SoarExecutionMapper extends BaseMapper<SoarExecution> {
     List<Map<String, Object>> statusStats(@Param("from") LocalDateTime from);
 
     long countActive();
+
+    /** 已终态且最后更新早于 cutoff 的执行 id（清理用，按更新时间升序） */
+    List<Long> selectTerminalIdsBefore(@Param("cutoff") LocalDateTime cutoff, @Param("limit") int limit);
+
+    /** 批量逻辑删除执行（deleted = id） */
+    int logicalDeleteByIds(@Param("ids") List<Long> ids);
 }

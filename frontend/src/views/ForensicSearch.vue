@@ -201,7 +201,7 @@ function addCond() { conds.value.push({ field: '', op: 'eq', value: '' }) }
 async function doSearch() {
   loading.value = true
   try {
-    const { data } = await forensicApi.search(buildQuery(), page.value, size.value)
+    const data = await forensicApi.search(buildQuery(), page.value, size.value)
     if (data?.code === 200) {
       rows.value = data.data.list
       total.value = data.data.total
@@ -211,22 +211,22 @@ async function doSearch() {
 }
 
 async function showRaw(row) {
-  const { data } = await forensicApi.raw(row.id)
+  const data = await forensicApi.raw(row.id)
   if (data?.code === 200) { rawRow.value = data.data; rawVisible.value = true }
 }
 
 async function loadTimeline() {
-  const { data } = await forensicApi.timeline(buildQuery())
+  const data = await forensicApi.timeline(buildQuery())
   if (data?.code === 200) timelineRows.value = data.data
 }
 
 async function loadHistory() {
-  const { data } = await forensicApi.history({ page: 1, size: 50 })
+  const data = await forensicApi.history({ page: 1, size: 50 })
   if (data?.code === 200) history.value = data.data.list
 }
 
 async function saveQuery() {
-  const { data } = await forensicApi.saveHistory({ queryName: queryName.value || '未命名检索',
+  const data = await forensicApi.saveHistory({ queryName: queryName.value || '未命名检索',
     query: buildQuery(), resultCount: total.value, elapsedMs: elapsedMs.value })
   if (data?.code === 200) { ElMessage.success('检索条件已保存'); loadHistory() }
 }
@@ -246,7 +246,7 @@ function replay(row) {
 
 async function removeHistory(row) {
   try { await ElMessageBox.confirm(`删除检索记录「${row.queryName}」？`, '提示', { type: 'warning' }) } catch (e) { return }
-  const { data } = await forensicApi.removeHistory(row.id)
+  const data = await forensicApi.removeHistory(row.id)
   if (data?.code === 200) { ElMessage.success('已删除'); loadHistory() }
 }
 
@@ -254,7 +254,7 @@ async function exportCsv() {
   exporting.value = true
   try {
     const res = await forensicApi.export({ query: buildQuery(), limit: 10000 })
-    const blob = res.data instanceof Blob ? res.data : new Blob([res.data])
+    const blob = res instanceof Blob ? res : new Blob([res])
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -267,7 +267,7 @@ async function exportCsv() {
 
 async function loadDimFields() {
   try {
-    const { data } = await normalizerApi.dimensions()
+    const data = await normalizerApi.dimensions()
     if (data?.code === 200) {
       dimFields.value = (data.data.dimensions || []).map(d => d.name)
       if (!dimFields.value.length) dimFields.value = ['source.ip', 'destination.ip', 'user.name', 'host.name', 'event.category']

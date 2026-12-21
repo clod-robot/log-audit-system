@@ -34,6 +34,7 @@ class SoarControllerTest {
     private SoarApprovalMapper approvalMapper;
     private PlaybookService service;
     private PlaybookEngine engine;
+    private SoarRetentionService retentionService;
     private SoarController controller;
 
     @BeforeEach
@@ -45,8 +46,9 @@ class SoarControllerTest {
         approvalMapper = mock(SoarApprovalMapper.class);
         service = mock(PlaybookService.class);
         engine = mock(PlaybookEngine.class);
+        retentionService = mock(SoarRetentionService.class);
         controller = new SoarController(actionMapper, playbookMapper, executionMapper, nodeRunMapper,
-                approvalMapper, service, engine);
+                approvalMapper, service, engine, retentionService);
     }
 
     private static Authentication auth(String name) {
@@ -418,5 +420,32 @@ class SoarControllerTest {
         static Object parse(String json) {
             return com.audit.soar.action.ActionDef.parseParams(json);
         }
+    }
+
+    // ==================== 过期清理 ====================
+
+    @Test
+    void cleanupExecutionsDelegatesToRetentionService() {
+        when(retentionService.cleanup()).thenReturn(7);
+        when(retentionService.retentionDays()).thenReturn(180);
+
+        Result<Map<String, Object>> res = controller.cleanupExecutions();
+
+        assertEquals(200, res.getCode());
+        assertEquals(7, res.getData().get("cleaned"));
+        assertEquals(180, res.getData().get("retentionDays"));
+        verify(retentionService).cleanup();
+    }
+
+    @Test
+    void cleanupExecutionsReturnsZeroWhenNothingExpired() {
+        when(retentionService.cleanup()).thenReturn(0);
+        when(retentionService.retentionDays()).thenReturn(30);
+
+        Result<Map<String, Object>> res = controller.cleanupExecutions();
+
+        assertEquals(200, res.getCode());
+        assertEquals(0, res.getData().get("cleaned"));
+        assertEquals(30, res.getData().get("retentionDays"));
     }
 }

@@ -77,6 +77,7 @@
           <el-form-item>
             <el-button icon="Search" @click="reloadExecutions">查询</el-button>
             <el-button icon="Download" @click="exportExecutions">导出 CSV</el-button>
+            <el-button v-if="canWrite" icon="Delete" @click="cleanupExecutions">清理过期</el-button>
           </el-form-item>
         </el-form>
         <el-table :data="executions" border stripe size="small" style="width:100%" v-loading="eLoading">
@@ -734,6 +735,16 @@ async function reloadTrace(id) {
   } catch (e) { /* ignore */ } finally { traceLoading.value = false }
 }
 async function cancelExecution(row) {
+async function cleanupExecutions() {
+  try {
+    await ElMessageBox.confirm('将按后端配置的保留天数（audit.soar.retention-days）逻辑删除已完结（成功/失败/已取消）的过期执行记录，并级联删除其节点轨迹与审批记录；进行中的执行不受影响。是否继续？', '清理过期执行记录', { type: 'warning' })
+  } catch (e) { return }
+  try {
+    const res = await soarApi.cleanupExecutions()
+    ElMessage.success(`已清理 ${res?.data?.cleaned ?? 0} 条过期执行记录（保留 ${res?.data?.retentionDays ?? '-'} 天）`)
+    loadExecutions(); loadApprovals(); loadSummary()
+  } catch (e) { /* ignore */ }
+}
   try {
     await ElMessageBox.confirm(`确认取消执行 ${row.id}？已完成的节点不会回滚。`, '取消执行', { type: 'warning' })
   } catch (e) { return }

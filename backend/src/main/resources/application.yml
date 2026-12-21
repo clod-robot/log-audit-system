@@ -254,6 +254,10 @@ audit:
     wait-max-seconds: ${AUDIT_SOAR_WAIT_MAX_SECONDS:3600}
     # 定时恢复扫描间隔毫秒（WAIT 到期 / 审批过期 / 执行超时），仅 web 进程执行
     reaper-interval-ms: ${AUDIT_SOAR_REAPER_INTERVAL_MS:5000}
+    # 终态执行记录保留天数（<=0 关闭自动清理）；每小时最多清理 cleanup-batch-size × 200 条
+    retention-days: ${AUDIT_SOAR_RETENTION_DAYS:180}
+    cleanup-interval-ms: ${AUDIT_SOAR_CLEANUP_INTERVAL_MS:3600000}
+    cleanup-batch-size: ${AUDIT_SOAR_CLEANUP_BATCH_SIZE:500}
   # ============ R2 检测工程（Sigma 导入 / 规则回测）============
   detection:
     backtest:

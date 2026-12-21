@@ -56,6 +56,7 @@ public class SoarController {
     private final SoarApprovalMapper approvalMapper;
     private final PlaybookService playbookService;
     private final PlaybookEngine engine;
+    private final SoarRetentionService retentionService;
 
     // ==================== 动作目录 ====================
 
@@ -283,6 +284,17 @@ public class SoarController {
         } catch (IllegalArgumentException e) {
             return Result.fail(400, e.getMessage());
         }
+    }
+
+    @Operation(summary = "手动清理过期执行记录（按 audit.soar.retention-days 保留终态执行并级联删除轨迹与审批）")
+    @PreAuthorize(RO_WRITE)
+    @PostMapping("/executions/cleanup")
+    public Result<Map<String, Object>> cleanupExecutions() {
+        int cleaned = retentionService.cleanup();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("cleaned", cleaned);
+        out.put("retentionDays", retentionService.retentionDays());
+        return Result.ok(out);
     }
 
     @Operation(summary = "导出执行记录 CSV")
