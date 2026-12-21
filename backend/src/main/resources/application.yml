@@ -240,6 +240,20 @@ audit:
     train-cron: "${AUDIT_UEBA_TRAIN_CRON:0 20 2 * * ?}"
     # 风险快照重算间隔（秒）
     risk-refresh-seconds: ${AUDIT_UEBA_RISK_REFRESH_SECONDS:300}
+  # ============ R4 SOAR 剧本编排 ============
+  soar:
+    # 总开关：false 时告警不再自动触发剧本（手动运行仍可用）
+    enabled: ${AUDIT_SOAR_ENABLED:true}
+    # 子流程（SUBPLAYBOOK）最大嵌套深度
+    max-depth: ${AUDIT_SOAR_MAX_DEPTH:3}
+    # 单个 PARALLEL 节点的分支并发线程数（同时也是全局并行执行上限）
+    parallel-threads: ${AUDIT_SOAR_PARALLEL_THREADS:4}
+    # 审批默认超时秒（节点未配置 timeoutSeconds 时）
+    approval-timeout-seconds: ${AUDIT_SOAR_APPROVAL_TIMEOUT_SECONDS:86400}
+    # WAIT 节点最大等待秒
+    wait-max-seconds: ${AUDIT_SOAR_WAIT_MAX_SECONDS:3600}
+    # 定时恢复扫描间隔毫秒（WAIT 到期 / 审批过期 / 执行超时），仅 web 进程执行
+    reaper-interval-ms: ${AUDIT_SOAR_REAPER_INTERVAL_MS:5000}
   # ============ R2 检测工程（Sigma 导入 / 规则回测）============
   detection:
     backtest:

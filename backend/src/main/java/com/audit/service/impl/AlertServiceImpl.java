@@ -2,6 +2,7 @@ package com.audit.service.impl;
 
 import com.audit.common.PageResult;
 import com.audit.analyze.response.ResponseOrchestrator;
+import com.audit.soar.PlaybookEngine;
 import com.audit.detection.AlertSuppressionService;
 import com.audit.entity.AlertEvent;
 import com.audit.incident.IncidentService;
@@ -29,6 +30,8 @@ public class AlertServiceImpl implements AlertService {
     private final IncidentService incidentService;
     /** R2 误报治理：生效中的抑制规则计数 */
     private final AlertSuppressionService suppressionService;
+    /** R4 SOAR：告警自动触发剧本（异步执行） */
+    private final PlaybookEngine playbookEngine;
 
     @Override
     public void createAlert(AlertEvent alert) {
@@ -46,6 +49,11 @@ public class AlertServiceImpl implements AlertService {
         // 响应联动：防火墙/EDR 自动处置（策略配置后生效，异步执行）
         try {
             responseOrchestrator.onAlert(alert);
+        } catch (Exception ignored) {
+        }
+        // R4 SOAR：匹配启用且自动执行的剧本（异步执行，失败不影响告警落库）
+        try {
+            playbookEngine.onAlert(alert);
         } catch (Exception ignored) {
         }
     }

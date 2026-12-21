@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SoarApprovalMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SoarApproval">
+    <id column="id" property="id"/>
+    <result column="execution_id" property="executionId"/>
+    <result column="node_run_id" property="nodeRunId"/>
+    <result column="node_key" property="nodeKey"/>
+    <result column="playbook_code" property="playbookCode"/>
+    <result column="action_name" property="actionName"/>
+    <result column="target" property="target"/>
+    <result column="reason" property="reason"/>
+    <result column="risk_level" property="riskLevel"/>
+    <result column="status" property="status"/>
+    <result column="requested_by" property="requestedBy"/>
+    <result column="decided_by" property="decidedBy"/>
+    <result column="decide_remark" property="decideRemark"/>
+    <result column="decide_time" property="decideTime"/>
+    <result column="expire_time" property="expireTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, execution_id, node_run_id, node_key, playbook_code, action_name, target, reason, risk_level,
+    status, requested_by, decided_by, decide_remark, decide_time, expire_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SoarApproval">
+    INSERT INTO soar_approval
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="executionId != null">execution_id,</if>
+      <if test="nodeRunId != null">node_run_id,</if>
+      <if test="nodeKey != null">node_key,</if>
+      <if test="playbookCode != null">playbook_code,</if>
+      <if test="actionName != null">action_name,</if>
+      <if test="target != null">target,</if>
+      <if test="reason != null">reason,</if>
+      <if test="riskLevel != null">risk_level,</if>
+      <if test="status != null">status,</if>
+      <if test="requestedBy != null">requested_by,</if>
+      <if test="decidedBy != null">decided_by,</if>
+      <if test="decideRemark != null">decide_remark,</if>
+      <if test="decideTime != null">decide_time,</if>
+      <if test="expireTime != null">expire_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="executionId != null">#{executionId},</if>
+      <if test="nodeRunId != null">#{nodeRunId},</if>
+      <if test="nodeKey != null">#{nodeKey},</if>
+      <if test="playbookCode != null">#{playbookCode},</if>
+      <if test="actionName != null">#{actionName},</if>
+      <if test="target != null">#{target},</if>
+      <if test="reason != null">#{reason},</if>
+      <if test="riskLevel != null">#{riskLevel},</if>
+      <if test="status != null">#{status},</if>
+      <if test="requestedBy != null">#{requestedBy},</if>
+      <if test="decidedBy != null">#{decidedBy},</if>
+      <if test="decideRemark != null">#{decideRemark},</if>
+      <if test="decideTime != null">#{decideTime},</if>
+      <if test="expireTime != null">#{expireTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SoarApproval">
+    UPDATE soar_approval
+    <set>
+      <if test="status != null">status = #{status},</if>
+      <if test="decidedBy != null">decided_by = #{decidedBy},</if>
+      <if test="decideRemark != null">decide_remark = #{decideRemark},</if>
+      <if test="decideTime != null">decide_time = #{decideTime},</if>
+      <if test="expireTime != null">expire_time = #{expireTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0 AND status = 'PENDING'
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE soar_approval SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <sql id="PageWhere">
+    WHERE deleted = 0
+    <if test="status != null and status != ''">AND status = #{status}</if>
+    <if test="executionId != null">AND execution_id = #{executionId}</if>
+  </sql>
+
+  <select id="page" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval
+    <include refid="PageWhere"/>
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countPage" resultType="long">
+    SELECT COUNT(*) FROM soar_approval
+    <include refid="PageWhere"/>
+  </select>
+
+  <select id="selectExpired" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval
+    WHERE deleted = 0 AND status = 'PENDING' AND expire_time IS NOT NULL AND expire_time &lt;= #{now}
+    ORDER BY expire_time ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectPending" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval
+    WHERE deleted = 0 AND execution_id = #{executionId} AND node_key = #{nodeKey} AND status = 'PENDING'
+    ORDER BY id DESC LIMIT 1
+  </select>
+
+  <select id="countPending" resultType="long">
+    SELECT COUNT(*) FROM soar_approval WHERE deleted = 0 AND status = 'PENDING'
+  </select>
+
+  <select id="statusStats" resultType="java.util.LinkedHashMap">
+    SELECT status AS status, COUNT(*) AS total
+    FROM soar_approval
+    WHERE deleted = 0
+    <if test="from != null">AND create_time &gt;= #{from}</if>
+    GROUP BY status
+  </select>
+
+</mapper>

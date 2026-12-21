@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SoarPlaybookMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SoarPlaybook">
+    <id column="id" property="id"/>
+    <result column="playbook_code" property="playbookCode"/>
+    <result column="name" property="name"/>
+    <result column="description" property="description"/>
+    <result column="graph_json" property="graphJson"/>
+    <result column="trigger_min_level" property="triggerMinLevel"/>
+    <result column="trigger_alert_type" property="triggerAlertType"/>
+    <result column="auto_execute" property="autoExecute"/>
+    <result column="dry_run" property="dryRun"/>
+    <result column="enabled" property="enabled"/>
+    <result column="timeout_seconds" property="timeoutSeconds"/>
+    <result column="version" property="version"/>
+    <result column="created_by" property="createdBy"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, playbook_code, name, description, graph_json, trigger_min_level, trigger_alert_type,
+    auto_execute, dry_run, enabled, timeout_seconds, version, created_by, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SoarPlaybook">
+    INSERT INTO soar_playbook
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="playbookCode != null">playbook_code,</if>
+      <if test="name != null">name,</if>
+      <if test="description != null">description,</if>
+      <if test="graphJson != null">graph_json,</if>
+      <if test="triggerMinLevel != null">trigger_min_level,</if>
+      <if test="triggerAlertType != null">trigger_alert_type,</if>
+      <if test="autoExecute != null">auto_execute,</if>
+      <if test="dryRun != null">dry_run,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="timeoutSeconds != null">timeout_seconds,</if>
+      <if test="version != null">version,</if>
+      <if test="createdBy != null">created_by,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="playbookCode != null">#{playbookCode},</if>
+      <if test="name != null">#{name},</if>
+      <if test="description != null">#{description},</if>
+      <if test="graphJson != null">#{graphJson},</if>
+      <if test="triggerMinLevel != null">#{triggerMinLevel},</if>
+      <if test="triggerAlertType != null">#{triggerAlertType},</if>
+      <if test="autoExecute != null">#{autoExecute},</if>
+      <if test="dryRun != null">#{dryRun},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="timeoutSeconds != null">#{timeoutSeconds},</if>
+      <if test="version != null">#{version},</if>
+      <if test="createdBy != null">#{createdBy},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SoarPlaybook">
+    UPDATE soar_playbook
+    <set>
+      <if test="playbookCode != null">playbook_code = #{playbookCode},</if>
+      <if test="name != null">name = #{name},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="graphJson != null">graph_json = #{graphJson},</if>
+      <if test="triggerMinLevel != null">trigger_min_level = #{triggerMinLevel},</if>
+      <if test="triggerAlertType != null">trigger_alert_type = #{triggerAlertType},</if>
+      <if test="autoExecute != null">auto_execute = #{autoExecute},</if>
+      <if test="dryRun != null">dry_run = #{dryRun},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="timeoutSeconds != null">timeout_seconds = #{timeoutSeconds},</if>
+      <if test="version != null">version = #{version},</if>
+      <if test="createdBy != null">created_by = #{createdBy},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_playbook WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE soar_playbook SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_playbook
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_playbook
+    WHERE playbook_code = #{code} AND deleted = 0 LIMIT 1
+  </select>
+
+  <select id="selectAllOrdered" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_playbook
+    WHERE deleted = 0 ORDER BY create_time DESC, id DESC
+  </select>
+
+  <select id="selectAutoEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_playbook
+    WHERE deleted = 0 AND enabled = 1 AND auto_execute = 1
+    ORDER BY id ASC
+  </select>
+
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM soar_playbook WHERE deleted = 0
+  </select>
+
+  <select id="countEnabled" resultType="long">
+    SELECT COUNT(*) FROM soar_playbook WHERE deleted = 0 AND enabled = 1
+  </select>
+
+</mapper>

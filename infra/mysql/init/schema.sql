@@ -1290,3 +1290,123 @@ CREATE TABLE IF NOT EXISTS entity_risk_snapshot (
   KEY idx_risk_score (deleted, risk_score, calc_time),
   KEY idx_risk_calc (calc_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实体风险快照表';
+
+-- ============ R4 SOAR 剧本编排 ============
+
+-- ---------------- 动作目录扩展：response_action 增加动作类型/风险级别/参数 ----------------
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='response_action' AND COLUMN_NAME='action_type');
+SET @s = IF(@c=0, 'ALTER TABLE response_action ADD COLUMN action_type VARCHAR(32) NOT NULL DEFAULT ''WEBHOOK'' COMMENT ''动作类型 WEBHOOK/BLOCK_IP/DISABLE_ACCOUNT/ISOLATE_HOST/NOTIFY/CREATE_TICKET''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='response_action' AND COLUMN_NAME='risk_level');
+SET @s = IF(@c=0, 'ALTER TABLE response_action ADD COLUMN risk_level VARCHAR(16) NOT NULL DEFAULT ''LOW'' COMMENT ''风险级别 LOW/MEDIUM/HIGH（HIGH 执行前需人工审批）''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='response_action' AND COLUMN_NAME='params_json');
+SET @s = IF(@c=0, 'ALTER TABLE response_action ADD COLUMN params_json VARCHAR(1000) COMMENT ''动作参数 JSON（如封禁时长/通知接收人）''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ---------------- SOAR 剧本定义表 ----------------
+CREATE TABLE IF NOT EXISTS soar_playbook (
+  id                 BIGINT       NOT NULL COMMENT '主键',
+  playbook_code      VARCHAR(64)  NOT NULL COMMENT '剧本编码',
+  name               VARCHAR(128) NOT NULL COMMENT '剧本名称',
+  description        VARCHAR(500) COMMENT '说明',
+  graph_json         MEDIUMTEXT   NOT NULL COMMENT 'DAG 定义 JSON（nodes + start）',
+  trigger_min_level  TINYINT      COMMENT '自动触发最低威胁等级 1-5（空=不自动触发）',
+  trigger_alert_type VARCHAR(200) COMMENT '自动触发事件类型，逗号分隔，空=全部',
+  auto_execute       TINYINT      NOT NULL DEFAULT 0 COMMENT '告警命中后是否自动执行 1是 0否',
+  dry_run            TINYINT      NOT NULL DEFAULT 0 COMMENT '演练模式 1只记录不执行 0真实执行',
+  enabled            TINYINT      NOT NULL DEFAULT 1 COMMENT '是否启用 1/0',
+  timeout_seconds    INT          NOT NULL DEFAULT 3600 COMMENT '执行级超时秒（0=不限）',
+  version            INT          NOT NULL DEFAULT 1 COMMENT '每次保存+1',
+  created_by         VARCHAR(64)  COMMENT '创建人',
+  create_time        DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time        DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted            BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_playbook_code (playbook_code, deleted),
+  KEY idx_playbook_auto (deleted, enabled, auto_execute)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SOAR 剧本定义表';
+
+-- ---------------- SOAR 剧本执行表 ----------------
+CREATE TABLE IF NOT EXISTS soar_execution (
+  id                  BIGINT       NOT NULL COMMENT '主键',
+  playbook_id         BIGINT       COMMENT '剧本ID',
+  playbook_code       VARCHAR(64)  NOT NULL COMMENT '剧本编码（快照）',
+  playbook_name       VARCHAR(128) COMMENT '剧本名称（快照）',
+  alert_id            BIGINT       COMMENT '触发告警ID',
+  trigger_type        VARCHAR(16)  NOT NULL DEFAULT 'MANUAL' COMMENT 'AUTO/MANUAL/SUBPB',
+  status              VARCHAR(24)  NOT NULL DEFAULT 'RUNNING' COMMENT 'RUNNING/WAITING/WAITING_APPROVAL/SUCCEEDED/FAILED/CANCELLED',
+  dry_run             TINYINT      NOT NULL DEFAULT 0 COMMENT '演练模式 1只记录不执行',
+  context_json        TEXT         COMMENT '执行上下文（告警变量与节点输出）',
+  runtime_json        TEXT         COMMENT '引擎游标/已审批节点/补偿栈/子流程状态',
+  error_msg           VARCHAR(500) COMMENT '失败原因',
+  operator            VARCHAR(64)  COMMENT '触发人（SYSTEM=告警自动触发）',
+  parent_execution_id BIGINT       COMMENT '父执行ID（子流程）',
+  parent_node_key     VARCHAR(64)  COMMENT '父执行中调用子流程的节点',
+  depth               INT          NOT NULL DEFAULT 0 COMMENT '嵌套深度（子流程）',
+  resume_at           DATETIME     COMMENT 'WAIT 节点恢复时间',
+  deadline            DATETIME     COMMENT '执行级超时截止时间',
+  started_at          DATETIME     COMMENT '开始时间',
+  finished_at         DATETIME     COMMENT '结束时间',
+  duration_ms         BIGINT       COMMENT '耗时毫秒',
+  create_time         DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time         DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted             BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_exec_status (deleted, status, update_time),
+  KEY idx_exec_playbook (deleted, playbook_code, create_time),
+  KEY idx_exec_alert (alert_id),
+  KEY idx_exec_parent (parent_execution_id),
+  KEY idx_exec_due_wait (status, resume_at),
+  KEY idx_exec_due_timeout (status, deadline)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SOAR 剧本执行表';
+
+-- ---------------- SOAR 节点执行记录表（执行轨迹） ----------------
+CREATE TABLE IF NOT EXISTS soar_node_run (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  execution_id BIGINT       NOT NULL COMMENT '执行ID',
+  node_key     VARCHAR(64)  NOT NULL COMMENT '节点 key',
+  node_type    VARCHAR(24)  NOT NULL COMMENT '节点类型 CONDITION/ACTION/APPROVAL/WAIT/PARALLEL/SUBPLAYBOOK/COMPENSATE',
+  node_name    VARCHAR(128) COMMENT '节点名称',
+  status       VARCHAR(24)  NOT NULL COMMENT 'RUNNING/WAITING/WAITING_APPROVAL/SUCCEEDED/FAILED/SKIPPED/REJECTED/TIMED_OUT/CANCELLED',
+  attempt      INT          NOT NULL DEFAULT 1 COMMENT '动作尝试次数（含重试）',
+  input_json   TEXT         COMMENT '输入（条件表达式/动作类型/计划请求）',
+  output_json  TEXT         COMMENT '输出（分支结果/响应摘要/审批意见）',
+  error_msg    VARCHAR(500) COMMENT '错误信息',
+  resume_at    DATETIME     COMMENT 'WAIT 恢复时间',
+  started_at   DATETIME     COMMENT '节点开始时间',
+  finished_at  DATETIME     COMMENT '节点结束时间',
+  duration_ms  INT          COMMENT '耗时毫秒',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_node_exec (execution_id, create_time),
+  KEY idx_node_exec_key (execution_id, node_key, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SOAR 节点执行记录表';
+
+-- ---------------- SOAR 审批记录表 ----------------
+CREATE TABLE IF NOT EXISTS soar_approval (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  execution_id BIGINT       NOT NULL COMMENT '执行ID',
+  node_run_id  BIGINT       COMMENT '节点执行记录ID',
+  node_key     VARCHAR(64)  NOT NULL COMMENT '审批所在节点 key',
+  playbook_code VARCHAR(64) COMMENT '剧本编码',
+  action_name  VARCHAR(128) COMMENT '待审批动作名称',
+  target       VARCHAR(255) COMMENT '操作对象（IP/账号/主机）',
+  reason       VARCHAR(500) COMMENT '审批说明',
+  risk_level   VARCHAR(16)  COMMENT '风险级别',
+  status       VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/APPROVED/REJECTED/EXPIRED/CANCELLED',
+  requested_by VARCHAR(64)  COMMENT '申请人',
+  decided_by   VARCHAR(64)  COMMENT '审批人',
+  decide_remark VARCHAR(500) COMMENT '审批意见',
+  decide_time  DATETIME     COMMENT '审批时间',
+  expire_time  DATETIME     COMMENT '审批截止时间',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_appr_status (deleted, status, create_time),
+  KEY idx_appr_exec (execution_id),
+  KEY idx_appr_expire (status, expire_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SOAR 审批记录表';

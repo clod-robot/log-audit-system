@@ -33,6 +33,15 @@ public class ResponseAction implements Serializable {
 
     private Integer timeoutMs;
 
+    /** R4 动作目录类型：WEBHOOK / BLOCK_IP / DISABLE_ACCOUNT / ISOLATE_HOST / NOTIFY / CREATE_TICKET */
+    private String actionType;
+
+    /** R4 风险级别：LOW / MEDIUM / HIGH（HIGH 执行前必须人工审批；危险类动作类型最低为 HIGH） */
+    private String riskLevel;
+
+    /** R4 动作参数 JSON（如通知接收人、封禁时长 op 等），键值覆盖/补充上下文变量 */
+    private String paramsJson;
+
     private Integer enabled;
 
     private String remark;

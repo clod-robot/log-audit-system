@@ -98,4 +98,24 @@ class ControllerAuthorizationTest {
             assertPreAuth(com.audit.ueba.UebaController.class, m, "hasAnyRole('ADMIN','SEC_ADMIN')");
         }
     }
+
+    @Test
+    void soarReadsAndWritesUseScopedRoles() {
+        // 读：四类只读/管理角色均可查看剧本、执行轨迹、审批与导出
+        for (String m : new String[]{"actions", "playbooks", "playbook", "executions", "executionDetail",
+                "exportExecutions", "approvals", "exportApprovals", "summary"}) {
+            assertPreAuth(com.audit.soar.SoarController.class, m,
+                    "hasAnyRole('ADMIN','SEC_ADMIN','AUDITOR','AUDIT_ADMIN')");
+        }
+        // 写：仅 ADMIN / SEC_ADMIN（含动作目录、剧本编辑、手动运行、取消、审批决定），只读角色不得写入
+        for (String m : new String[]{"saveAction", "toggleAction", "deleteAction", "savePlaybook",
+                "togglePlaybook", "deletePlaybook", "runPlaybook", "cancelExecution", "decide"}) {
+            assertPreAuth(com.audit.soar.SoarController.class, m, "hasAnyRole('ADMIN','SEC_ADMIN')");
+            Method method = Arrays.stream(com.audit.soar.SoarController.class.getDeclaredMethods())
+                    .filter(x -> x.getName().equals(m)).findFirst().orElseThrow();
+            String expr = method.getAnnotation(PreAuthorize.class).value();
+            assertTrue(!expr.contains("AUDITOR") && !expr.contains("AUDIT_ADMIN"),
+                    "SOAR 写接口 " + m + " 不得放给只读角色，实际: " + expr);
+        }
+    }
 }

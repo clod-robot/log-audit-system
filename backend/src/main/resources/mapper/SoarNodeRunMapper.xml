@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SoarNodeRunMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SoarNodeRun">
+    <id column="id" property="id"/>
+    <result column="execution_id" property="executionId"/>
+    <result column="node_key" property="nodeKey"/>
+    <result column="node_type" property="nodeType"/>
+    <result column="node_name" property="nodeName"/>
+    <result column="status" property="status"/>
+    <result column="attempt" property="attempt"/>
+    <result column="input_json" property="inputJson"/>
+    <result column="output_json" property="outputJson"/>
+    <result column="error_msg" property="errorMsg"/>
+    <result column="resume_at" property="resumeAt"/>
+    <result column="started_at" property="startedAt"/>
+    <result column="finished_at" property="finishedAt"/>
+    <result column="duration_ms" property="durationMs"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, execution_id, node_key, node_type, node_name, status, attempt, input_json, output_json,
+    error_msg, resume_at, started_at, finished_at, duration_ms, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SoarNodeRun">
+    INSERT INTO soar_node_run
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="executionId != null">execution_id,</if>
+      <if test="nodeKey != null">node_key,</if>
+      <if test="nodeType != null">node_type,</if>
+      <if test="nodeName != null">node_name,</if>
+      <if test="status != null">status,</if>
+      <if test="attempt != null">attempt,</if>
+      <if test="inputJson != null">input_json,</if>
+      <if test="outputJson != null">output_json,</if>
+      <if test="errorMsg != null">error_msg,</if>
+      <if test="resumeAt != null">resume_at,</if>
+      <if test="startedAt != null">started_at,</if>
+      <if test="finishedAt != null">finished_at,</if>
+      <if test="durationMs != null">duration_ms,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="executionId != null">#{executionId},</if>
+      <if test="nodeKey != null">#{nodeKey},</if>
+      <if test="nodeType != null">#{nodeType},</if>
+      <if test="nodeName != null">#{nodeName},</if>
+      <if test="status != null">#{status},</if>
+      <if test="attempt != null">#{attempt},</if>
+      <if test="inputJson != null">#{inputJson},</if>
+      <if test="outputJson != null">#{outputJson},</if>
+      <if test="errorMsg != null">#{errorMsg},</if>
+      <if test="resumeAt != null">#{resumeAt},</if>
+      <if test="startedAt != null">#{startedAt},</if>
+      <if test="finishedAt != null">#{finishedAt},</if>
+      <if test="durationMs != null">#{durationMs},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SoarNodeRun">
+    UPDATE soar_node_run
+    <set>
+      <if test="status != null">status = #{status},</if>
+      <if test="attempt != null">attempt = #{attempt},</if>
+      <if test="inputJson != null">input_json = #{inputJson},</if>
+      <if test="outputJson != null">output_json = #{outputJson},</if>
+      <if test="errorMsg != null">error_msg = #{errorMsg},</if>
+      <if test="resumeAt != null">resume_at = #{resumeAt},</if>
+      <if test="startedAt != null">started_at = #{startedAt},</if>
+      <if test="finishedAt != null">finished_at = #{finishedAt},</if>
+      <if test="durationMs != null">duration_ms = #{durationMs},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE soar_node_run SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="listByExecution" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run
+    WHERE execution_id = #{executionId} AND deleted = 0
+    ORDER BY create_time ASC, id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectLatestByStatus" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run
+    WHERE execution_id = #{executionId} AND node_key = #{nodeKey} AND status = #{status} AND deleted = 0
+    ORDER BY id DESC LIMIT 1
+  </select>
+
+  <select id="selectLatest" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run
+    WHERE execution_id = #{executionId} AND node_key = #{nodeKey} AND deleted = 0
+    ORDER BY id DESC LIMIT 1
+  </select>
+
+  <select id="listByExecutionAndKey" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_node_run
+    WHERE execution_id = #{executionId} AND node_key = #{nodeKey} AND deleted = 0
+    ORDER BY id ASC
+  </select>
+
+</mapper>

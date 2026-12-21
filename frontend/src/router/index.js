@@ -28,6 +28,7 @@ const routes = [
       { path: 'notifications', name: 'NotificationCenter', component: () => import('@/views/NotificationCenter.vue'), meta: { title: '通知中心', icon: 'Message', perm: 'system:manage' } },
       { path: 'forensic', name: 'ForensicSearch', component: () => import('@/views/ForensicSearch.vue'), meta: { title: '事件溯源', icon: 'ZoomIn', perm: 'log:view' } },
       { path: 'response', name: 'ResponseAutomation', component: () => import('@/views/ResponseAutomation.vue'), meta: { title: '响应联动', icon: 'Lightning', roles: ['ADMIN'] } },
+      { path: 'soar', name: 'SoarAutomation', component: () => import('@/views/SoarAutomation.vue'), meta: { title: '自动化响应', icon: 'Operation', roles: ['ADMIN', 'SEC_ADMIN', 'AUDITOR', 'AUDIT_ADMIN'] } },
       { path: 'correlation', name: 'CorrelationAnalysis', component: () => import('@/views/CorrelationAnalysis.vue'), meta: { title: '关联分析', icon: 'Share', perm: 'log:view' } },
       { path: 'scenarios', name: 'ScenarioCenter', component: () => import('@/views/ScenarioCenter.vue'), meta: { title: '安全场景', icon: 'Odometer', perm: 'rule:view' } },
       { path: 'behavior', name: 'BehaviorAnalysis', component: () => import('@/views/BehaviorAnalysis.vue'), meta: { title: '行为分析', icon: 'TrendCharts', perm: 'rule:view' } },

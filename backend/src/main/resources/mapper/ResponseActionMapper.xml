@@ -12,6 +12,9 @@
     <result column="body_template" property="bodyTemplate"/>
     <result column="auth_token" property="authToken"/>
     <result column="timeout_ms" property="timeoutMs"/>
+    <result column="action_type" property="actionType"/>
+    <result column="risk_level" property="riskLevel"/>
+    <result column="params_json" property="paramsJson"/>
     <result column="enabled" property="enabled"/>
     <result column="remark" property="remark"/>
     <result column="create_time" property="createTime"/>
@@ -20,7 +23,7 @@
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, action_name, target_type, url, method, headers_json, body_template, auth_token, timeout_ms, enabled, remark, create_time, update_time, deleted
+    id, action_name, target_type, url, method, headers_json, body_template, auth_token, timeout_ms, action_type, risk_level, params_json, enabled, remark, create_time, update_time, deleted
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.ResponseAction">
@@ -35,6 +38,9 @@
       <if test="bodyTemplate != null">body_template,</if>
       <if test="authToken != null">auth_token,</if>
       <if test="timeoutMs != null">timeout_ms,</if>
+      <if test="actionType != null">action_type,</if>
+      <if test="riskLevel != null">risk_level,</if>
+      <if test="paramsJson != null">params_json,</if>
       <if test="enabled != null">enabled,</if>
       <if test="remark != null">remark,</if>
       <if test="createTime != null">create_time,</if>
@@ -51,6 +57,9 @@
       <if test="bodyTemplate != null">#{bodyTemplate},</if>
       <if test="authToken != null">#{authToken},</if>
       <if test="timeoutMs != null">#{timeoutMs},</if>
+      <if test="actionType != null">#{actionType},</if>
+      <if test="riskLevel != null">#{riskLevel},</if>
+      <if test="paramsJson != null">#{paramsJson},</if>
       <if test="enabled != null">#{enabled},</if>
       <if test="remark != null">#{remark},</if>
       <if test="createTime != null">#{createTime},</if>
@@ -70,6 +79,9 @@
       <if test="bodyTemplate != null">body_template = #{bodyTemplate},</if>
       <if test="authToken != null">auth_token = #{authToken},</if>
       <if test="timeoutMs != null">timeout_ms = #{timeoutMs},</if>
+      <if test="actionType != null">action_type = #{actionType},</if>
+      <if test="riskLevel != null">risk_level = #{riskLevel},</if>
+      <if test="paramsJson != null">params_json = #{paramsJson},</if>
       <if test="enabled != null">enabled = #{enabled},</if>
       <if test="remark != null">remark = #{remark},</if>
       <if test="createTime != null">create_time = #{createTime},</if>

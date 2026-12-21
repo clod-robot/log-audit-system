@@ -352,3 +352,25 @@ export const govApi = {
   matrix: () => request.get('/gov/matrix'),
   passwordPolicy: () => request.get('/gov/password-policy')
 }
+
+/** R4 SOAR 剧本编排：动作目录 / 剧本 / 执行轨迹 / 人工审批 / 概览 / CSV 导出 */
+export const soarApi = {
+  summary: (days) => request.get('/soar/summary', { params: { days } }),
+  actions: () => request.get('/soar/actions'),
+  saveAction: (data) => request.post('/soar/actions/save', data),
+  toggleAction: (id, enabled) => request.put(`/soar/actions/${id}/toggle`, null, { params: { enabled } }),
+  deleteAction: (id) => request.delete(`/soar/actions/${id}`),
+  playbooks: () => request.get('/soar/playbooks'),
+  playbook: (id) => request.get(`/soar/playbooks/${id}`),
+  savePlaybook: (data) => request.post('/soar/playbooks/save', data),
+  togglePlaybook: (id, enabled) => request.put(`/soar/playbooks/${id}/toggle`, null, { params: { enabled } }),
+  deletePlaybook: (id) => request.delete(`/soar/playbooks/${id}`),
+  runPlaybook: (id, alertId, dryRun) => request.post(`/soar/playbooks/${id}/run`, null, { params: { alertId, dryRun } }),
+  executions: (params) => request.get('/soar/executions', { params }),
+  executionDetail: (id) => request.get(`/soar/executions/${id}`),
+  cancelExecution: (id) => request.post(`/soar/executions/${id}/cancel`),
+  exportExecutions: (params) => request.get('/soar/executions/export', { params, responseType: 'blob', timeout: 60000 }),
+  approvals: (params) => request.get('/soar/approvals', { params }),
+  decide: (id, data) => request.post(`/soar/approvals/${id}/decide`, data),
+  exportApprovals: (params) => request.get('/soar/approvals/export', { params, responseType: 'blob', timeout: 60000 })
+}

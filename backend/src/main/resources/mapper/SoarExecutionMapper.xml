@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SoarExecutionMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SoarExecution">
+    <id column="id" property="id"/>
+    <result column="playbook_id" property="playbookId"/>
+    <result column="playbook_code" property="playbookCode"/>
+    <result column="playbook_name" property="playbookName"/>
+    <result column="alert_id" property="alertId"/>
+    <result column="trigger_type" property="triggerType"/>
+    <result column="status" property="status"/>
+    <result column="dry_run" property="dryRun"/>
+    <result column="context_json" property="contextJson"/>
+    <result column="runtime_json" property="runtimeJson"/>
+    <result column="error_msg" property="errorMsg"/>
+    <result column="operator" property="operator"/>
+    <result column="parent_execution_id" property="parentExecutionId"/>
+    <result column="parent_node_key" property="parentNodeKey"/>
+    <result column="depth" property="depth"/>
+    <result column="resume_at" property="resumeAt"/>
+    <result column="deadline" property="deadline"/>
+    <result column="started_at" property="startedAt"/>
+    <result column="finished_at" property="finishedAt"/>
+    <result column="duration_ms" property="durationMs"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, playbook_id, playbook_code, playbook_name, alert_id, trigger_type, status, dry_run,
+    context_json, runtime_json, error_msg, operator, parent_execution_id, parent_node_key, depth,
+    resume_at, deadline, started_at, finished_at, duration_ms, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SoarExecution">
+    INSERT INTO soar_execution
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="playbookId != null">playbook_id,</if>
+      <if test="playbookCode != null">playbook_code,</if>
+      <if test="playbookName != null">playbook_name,</if>
+      <if test="alertId != null">alert_id,</if>
+      <if test="triggerType != null">trigger_type,</if>
+      <if test="status != null">status,</if>
+      <if test="dryRun != null">dry_run,</if>
+      <if test="contextJson != null">context_json,</if>
+      <if test="runtimeJson != null">runtime_json,</if>
+      <if test="errorMsg != null">error_msg,</if>
+      <if test="operator != null">operator,</if>
+      <if test="parentExecutionId != null">parent_execution_id,</if>
+      <if test="parentNodeKey != null">parent_node_key,</if>
+      <if test="depth != null">depth,</if>
+      <if test="resumeAt != null">resume_at,</if>
+      <if test="deadline != null">deadline,</if>
+      <if test="startedAt != null">started_at,</if>
+      <if test="finishedAt != null">finished_at,</if>
+      <if test="durationMs != null">duration_ms,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="playbookId != null">#{playbookId},</if>
+      <if test="playbookCode != null">#{playbookCode},</if>
+      <if test="playbookName != null">#{playbookName},</if>
+      <if test="alertId != null">#{alertId},</if>
+      <if test="triggerType != null">#{triggerType},</if>
+      <if test="status != null">#{status},</if>
+      <if test="dryRun != null">#{dryRun},</if>
+      <if test="contextJson != null">#{contextJson},</if>
+      <if test="runtimeJson != null">#{runtimeJson},</if>
+      <if test="errorMsg != null">#{errorMsg},</if>
+      <if test="operator != null">#{operator},</if>
+      <if test="parentExecutionId != null">#{parentExecutionId},</if>
+      <if test="parentNodeKey != null">#{parentNodeKey},</if>
+      <if test="depth != null">#{depth},</if>
+      <if test="resumeAt != null">#{resumeAt},</if>
+      <if test="deadline != null">#{deadline},</if>
+      <if test="startedAt != null">#{startedAt},</if>
+      <if test="finishedAt != null">#{finishedAt},</if>
+      <if test="durationMs != null">#{durationMs},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SoarExecution">
+    UPDATE soar_execution
+    <set>
+      <if test="status != null">status = #{status},</if>
+      <if test="contextJson != null">context_json = #{contextJson},</if>
+      <if test="runtimeJson != null">runtime_json = #{runtimeJson},</if>
+      <if test="errorMsg != null">error_msg = #{errorMsg},</if>
+      <if test="resumeAt != null">resume_at = #{resumeAt},</if>
+      <if test="deadline != null">deadline = #{deadline},</if>
+      <if test="startedAt != null">started_at = #{startedAt},</if>
+      <if test="finishedAt != null">finished_at = #{finishedAt},</if>
+      <if test="durationMs != null">duration_ms = #{durationMs},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_execution WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE soar_execution SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_execution
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <sql id="PageWhere">
+    WHERE deleted = 0
+    <if test="status != null and status != ''">AND status = #{status}</if>
+    <if test="playbookCode != null and playbookCode != ''">AND playbook_code = #{playbookCode}</if>
+    <if test="alertId != null">AND alert_id = #{alertId}</if>
+    <if test="dryRun != null">AND dry_run = #{dryRun}</if>
+  </sql>
+
+  <select id="page" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_execution
+    <include refid="PageWhere"/>
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countPage" resultType="long">
+    SELECT COUNT(*) FROM soar_execution
+    <include refid="PageWhere"/>
+  </select>
+
+  <select id="selectDueWaits" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_execution
+    WHERE deleted = 0 AND status = 'WAITING' AND resume_at IS NOT NULL AND resume_at &lt;= #{now}
+    ORDER BY resume_at ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="selectDueTimeouts" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_execution
+    WHERE deleted = 0 AND status IN ('RUNNING', 'WAITING', 'WAITING_APPROVAL')
+      AND deadline IS NOT NULL AND deadline &lt;= #{now}
+    ORDER BY deadline ASC
+    LIMIT #{limit}
+  </select>
+
+  <update id="clearResumeAt">
+    UPDATE soar_execution SET resume_at = NULL WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="statusStats" resultType="java.util.LinkedHashMap">
+    SELECT status AS status, COUNT(*) AS total
+    FROM soar_execution
+    WHERE deleted = 0
+    <if test="from != null">AND create_time &gt;= #{from}</if>
+    GROUP BY status
+  </select>
+
+  <select id="countActive" resultType="long">
+    SELECT COUNT(*) FROM soar_execution
+    WHERE deleted = 0 AND status IN ('RUNNING', 'WAITING', 'WAITING_APPROVAL')
+  </select>
+
+</mapper>

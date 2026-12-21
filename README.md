@@ -69,6 +69,13 @@
 - 响应规则（`ResponseRule`）与响应动作（`ResponseAction`）。
 - 响应编排器（`ResponseOrchestrator`）与执行记录（`ResponseExecution`）。
 - 支持封禁 IP、通知推送、工单联动等动作。
+- **SOAR 剧本编排（R4）**（详见 [`docs/SOAR剧本编排R4落地说明.md`](./docs/SOAR剧本编排R4落地说明.md)）：
+  - Playbook DAG（`soar_playbook.graph_json`，保存期校验无环、引用与分支约束）：节点类型 `CONDITION / ACTION / APPROVAL / WAIT / PARALLEL / SUBPLAYBOOK`，支持节点重试（0-5 次）、节点/执行超时、失败分支 `nextOnFailure`、节点级补偿动作 `compensate` 与栈式逆序回滚（补偿失败记录到 `error_msg` 并继续其余回滚）；条件表达式内置递归下降求值器（比较、`contains/startsWith/endsWith/matches/in`、`&& || !`、括号、嵌套变量，单条 ≤500 字符，无脚本引擎）；
+  - 动作目录（`response_action` 加 `action_type / risk_level / params_json`，SPI `SoarActionAdapter`）：`WEBHOOK`、`BLOCK_IP`（防火墙/安全组适配）、`DISABLE_ACCOUNT`、`ISOLATE_HOST`（预留适配器，配置 url 即启用真实调用）、`NOTIFY`（站内通知）、`CREATE_TICKET`（建事件工单 + 时间线）；所有出站统一走 `SsrfSafeHttpClient`（http/https、禁重定向、内网地址 fail-closed、出站白名单），变量模板 JSON 转义防注入；
+  - 高危审批：类型属 `BLOCK_IP / DISABLE_ACCOUNT / ISOLATE_HOST` 或 `riskLevel=HIGH` 的真实执行必须人工审批（`soar_approval` 记录申请人/审批人/意见/时间/过期时间，职责分离、并发决定受 `status='PENDING'` 条件更新保护、超时自动过期）；显式 `APPROVAL` 节点支持任意流程卡点；审批记录与执行记录均可导出 CSV（UTF-8 BOM + 转义）；
+  - dry-run 演练模式：剧本级默认或运行级覆盖；跳过审批、HTTP 动作仅记录计划调用、通知/工单不写库，全程留节点轨迹；等待/审批/子流程挂起后由 `PlaybookEngine.reap` 定时恢复（仅 Web 进程，游标持久化于 `soar_execution.runtime_json`，单次推进上限 500 步）；
+  - 告警自动触发：`AlertServiceImpl.createAlert` 在告警落库后异步评估 `auto_execute=1` 的剧本（按 `trigger_min_level` 与 `trigger_alert_type` 匹配），不阻塞告警主链路；
+  - 接口 `/api/soar/**`（动作目录、剧本管理、手动运行、执行分页/详情/取消、审批分页/决定、CSV 导出、概览统计）；前端新增「自动化响应」页（剧本列表/新建编辑带 DAG 模板与格式化、手动运行/演练、执行轨迹抽屉逐节点状态与输入输出、人工审批通过/驳回、动作目录维护、导出与概览）。
 
 ### 7. 威胁情报（P0）
 - IOC 指标库（ip/domain/url/md5/sha256）+ 内存匹配引擎（精确 + 域名后缀），命中按置信度/风险分阈值提权告警并留痕。

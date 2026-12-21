@@ -1,6 +1,7 @@
 package com.audit.service.impl;
 
 import com.audit.analyze.response.ResponseOrchestrator;
+import com.audit.soar.PlaybookEngine;
 import com.audit.detection.AlertSuppressionService;
 import com.audit.entity.AlertEvent;
 import com.audit.incident.IncidentService;
@@ -36,7 +37,7 @@ class AlertGovernanceTest {
         suppressionService = mock(AlertSuppressionService.class);
         scopeHelper = mock(DataScopeHelper.class);
         svc = new AlertServiceImpl(mapper, mock(NotificationDispatcher.class), mock(ResponseOrchestrator.class),
-                scopeHelper, incidentService, suppressionService);
+                scopeHelper, incidentService, suppressionService, mock(PlaybookEngine.class));
     }
 
     private static AlertEvent alert(int status) {
