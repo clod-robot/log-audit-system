@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.UebaMapper">
+
+  <select id="userDailyCounts" resultType="java.util.Map">
+    SELECT user_name AS k, DATE(log_time) AS d, COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND user_name IS NOT NULL AND user_name &lt;&gt; ''
+    GROUP BY user_name, DATE(log_time)
+  </select>
+
+  <select id="userHourlyDailyCounts" resultType="java.util.Map">
+    SELECT user_name AS k, HOUR(log_time) AS h, DATE(log_time) AS d, COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND user_name IS NOT NULL AND user_name &lt;&gt; ''
+    GROUP BY user_name, HOUR(log_time), DATE(log_time)
+  </select>
+
+  <select id="userHostPairs" resultType="java.util.Map">
+    SELECT user_name AS a, host_name AS b, MIN(log_time) AS first_time, COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND user_name IS NOT NULL AND user_name &lt;&gt; ''
+      AND host_name IS NOT NULL AND host_name &lt;&gt; ''
+    GROUP BY user_name, host_name
+  </select>
+
+  <select id="userIpPairs" resultType="java.util.Map">
+    SELECT user_name AS a, source_ip AS b, MIN(log_time) AS first_time, COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND user_name IS NOT NULL AND user_name &lt;&gt; ''
+      AND source_ip IS NOT NULL AND source_ip &lt;&gt; ''
+    GROUP BY user_name, source_ip
+  </select>
+
+  <!-- 进程名依次取 extra_json.process / processName / process_name / image，缺失或非法 JSON 回退 event_name -->
+  <select id="hostProcessCounts" resultType="java.util.Map">
+    SELECT host_name AS a,
+           COALESCE(
+             CASE WHEN JSON_VALID(extra_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(extra_json, '$.process')), 'null') END,
+             CASE WHEN JSON_VALID(extra_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(extra_json, '$.processName')), 'null') END,
+             CASE WHEN JSON_VALID(extra_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(extra_json, '$.process_name')), 'null') END,
+             CASE WHEN JSON_VALID(extra_json) THEN NULLIF(JSON_UNQUOTE(JSON_EXTRACT(extra_json, '$.image')), 'null') END,
+             NULLIF(event_name, '')
+           ) AS b,
+           COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND host_name IS NOT NULL AND host_name &lt;&gt; ''
+      AND (event_name IS NOT NULL AND event_name &lt;&gt; '' OR extra_json IS NOT NULL)
+    GROUP BY a, b
+    HAVING b IS NOT NULL AND b &lt;&gt; ''
+  </select>
+
+  <select id="hostPortCounts" resultType="java.util.Map">
+    SELECT host_name AS a, CAST(dest_port AS CHAR) AS b, COUNT(*) AS c
+    FROM audit_log
+    WHERE deleted = 0 AND log_time &gt;= #{from} AND log_time &lt; #{to}
+      AND host_name IS NOT NULL AND host_name &lt;&gt; ''
+      AND dest_port IS NOT NULL
+    GROUP BY a, b
+  </select>
+</mapper>

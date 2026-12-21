@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.EntityRiskSnapshotMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.EntityRiskSnapshot">
+    <id column="id" property="id"/>
+    <result column="entity_type" property="entityType"/>
+    <result column="entity_value" property="entityValue"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="risk_level" property="riskLevel"/>
+    <result column="alert_score" property="alertScore"/>
+    <result column="ioc_score" property="iocScore"/>
+    <result column="behavior_score" property="behaviorScore"/>
+    <result column="response_score" property="responseScore"/>
+    <result column="propagation_score" property="propagationScore"/>
+    <result column="factors_json" property="factorsJson"/>
+    <result column="alert_count" property="alertCount"/>
+    <result column="ioc_count" property="iocCount"/>
+    <result column="anomaly_count" property="anomalyCount"/>
+    <result column="response_count" property="responseCount"/>
+    <result column="last_signal_time" property="lastSignalTime"/>
+    <result column="calc_time" property="calcTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, entity_type, entity_value, risk_score, risk_level, alert_score, ioc_score, behavior_score,
+    response_score, propagation_score, factors_json, alert_count, ioc_count, anomaly_count,
+    response_count, last_signal_time, calc_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.EntityRiskSnapshot">
+    INSERT INTO entity_risk_snapshot
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="entityType != null">entity_type,</if>
+      <if test="entityValue != null">entity_value,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="riskLevel != null">risk_level,</if>
+      <if test="alertScore != null">alert_score,</if>
+      <if test="iocScore != null">ioc_score,</if>
+      <if test="behaviorScore != null">behavior_score,</if>
+      <if test="responseScore != null">response_score,</if>
+      <if test="propagationScore != null">propagation_score,</if>
+      <if test="factorsJson != null">factors_json,</if>
+      <if test="alertCount != null">alert_count,</if>
+      <if test="iocCount != null">ioc_count,</if>
+      <if test="anomalyCount != null">anomaly_count,</if>
+      <if test="responseCount != null">response_count,</if>
+      <if test="lastSignalTime != null">last_signal_time,</if>
+      <if test="calcTime != null">calc_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="entityType != null">#{entityType},</if>
+      <if test="entityValue != null">#{entityValue},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="riskLevel != null">#{riskLevel},</if>
+      <if test="alertScore != null">#{alertScore},</if>
+      <if test="iocScore != null">#{iocScore},</if>
+      <if test="behaviorScore != null">#{behaviorScore},</if>
+      <if test="responseScore != null">#{responseScore},</if>
+      <if test="propagationScore != null">#{propagationScore},</if>
+      <if test="factorsJson != null">#{factorsJson},</if>
+      <if test="alertCount != null">#{alertCount},</if>
+      <if test="iocCount != null">#{iocCount},</if>
+      <if test="anomalyCount != null">#{anomalyCount},</if>
+      <if test="responseCount != null">#{responseCount},</if>
+      <if test="lastSignalTime != null">#{lastSignalTime},</if>
+      <if test="calcTime != null">#{calcTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.EntityRiskSnapshot">
+    UPDATE entity_risk_snapshot
+    <set>
+      <if test="riskScore != null">risk_score = #{riskScore},</if>
+      <if test="riskLevel != null">risk_level = #{riskLevel},</if>
+      <if test="alertScore != null">alert_score = #{alertScore},</if>
+      <if test="iocScore != null">ioc_score = #{iocScore},</if>
+      <if test="behaviorScore != null">behavior_score = #{behaviorScore},</if>
+      <if test="responseScore != null">response_score = #{responseScore},</if>
+      <if test="propagationScore != null">propagation_score = #{propagationScore},</if>
+      <if test="factorsJson != null">factors_json = #{factorsJson},</if>
+      <if test="alertCount != null">alert_count = #{alertCount},</if>
+      <if test="iocCount != null">ioc_count = #{iocCount},</if>
+      <if test="anomalyCount != null">anomaly_count = #{anomalyCount},</if>
+      <if test="responseCount != null">response_count = #{responseCount},</if>
+      <if test="lastSignalTime != null">last_signal_time = #{lastSignalTime},</if>
+      <if test="calcTime != null">calc_time = #{calcTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot WHERE id = #{id} AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    UPDATE entity_risk_snapshot SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot WHERE deleted = 0 AND id IN
+    <foreach collection="collection" item="it" open="(" separator="," close=")">#{it}</foreach>
+  </select>
+
+  <insert id="batchUpsert">
+    INSERT INTO entity_risk_snapshot
+      (id, entity_type, entity_value, risk_score, risk_level, alert_score, ioc_score, behavior_score,
+       response_score, propagation_score, factors_json, alert_count, ioc_count, anomaly_count,
+       response_count, last_signal_time, calc_time, create_time, update_time, deleted)
+    VALUES
+    <foreach collection="list" item="s" separator=",">
+      (#{s.id}, #{s.entityType}, #{s.entityValue}, #{s.riskScore}, #{s.riskLevel}, #{s.alertScore},
+       #{s.iocScore}, #{s.behaviorScore}, #{s.responseScore}, #{s.propagationScore}, #{s.factorsJson},
+       #{s.alertCount}, #{s.iocCount}, #{s.anomalyCount}, #{s.responseCount}, #{s.lastSignalTime},
+       #{s.calcTime}, #{s.createTime}, #{s.updateTime}, 0)
+    </foreach>
+    ON DUPLICATE KEY UPDATE
+      risk_score = VALUES(risk_score),
+      risk_level = VALUES(risk_level),
+      alert_score = VALUES(alert_score),
+      ioc_score = VALUES(ioc_score),
+      behavior_score = VALUES(behavior_score),
+      response_score = VALUES(response_score),
+      propagation_score = VALUES(propagation_score),
+      factors_json = VALUES(factors_json),
+      alert_count = VALUES(alert_count),
+      ioc_count = VALUES(ioc_count),
+      anomaly_count = VALUES(anomaly_count),
+      response_count = VALUES(response_count),
+      last_signal_time = VALUES(last_signal_time),
+      calc_time = VALUES(calc_time),
+      update_time = VALUES(update_time)
+  </insert>
+
+  <delete id="deleteStale">
+    DELETE FROM entity_risk_snapshot WHERE calc_time IS NULL OR calc_time &lt; #{batchTime}
+  </delete>
+
+  <select id="selectByEntity" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    WHERE entity_type = #{entityType} AND entity_value = #{entityValue} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <sql id="RiskWhere">
+    WHERE deleted = 0
+    <if test="entityType != null and entityType != ''">AND entity_type = #{entityType}</if>
+    <if test="minScore != null">AND risk_score &gt;= #{minScore}</if>
+    <if test="keyword != null and keyword != ''">AND entity_value LIKE CONCAT('%', #{keyword}, '%')</if>
+  </sql>
+
+  <select id="selectPageRisk" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    <include refid="RiskWhere"/>
+    ORDER BY risk_score DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countPageRisk" resultType="long">
+    SELECT COUNT(*) FROM entity_risk_snapshot
+    <include refid="RiskWhere"/>
+  </select>
+
+  <select id="selectTopRisk" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    WHERE deleted = 0
+    <if test="entityType != null and entityType != ''">AND entity_type = #{entityType}</if>
+    ORDER BY risk_score DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="summary" resultType="java.util.Map">
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 80 THEN 1 ELSE 0 END), 0) AS critical,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 60 AND risk_score &lt; 80 THEN 1 ELSE 0 END), 0) AS high,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 40 AND risk_score &lt; 60 THEN 1 ELSE 0 END), 0) AS medium,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 20 AND risk_score &lt; 40 THEN 1 ELSE 0 END), 0) AS low,
+           COALESCE(ROUND(AVG(risk_score), 2), 0) AS avgScore,
+           COALESCE(MAX(risk_score), 0) AS maxScore
+    FROM entity_risk_snapshot WHERE deleted = 0
+  </select>
+
+  <select id="countByType" resultType="java.util.Map">
+    SELECT entity_type AS entityType, COUNT(*) AS cnt,
+           COALESCE(ROUND(AVG(risk_score), 2), 0) AS avgScore, COALESCE(MAX(risk_score), 0) AS maxScore
+    FROM entity_risk_snapshot WHERE deleted = 0
+    GROUP BY entity_type ORDER BY cnt DESC
+  </select>
+
+  <select id="selectLatestCalc" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    WHERE deleted = 0 ORDER BY calc_time DESC LIMIT 1
+  </select>
+</mapper>

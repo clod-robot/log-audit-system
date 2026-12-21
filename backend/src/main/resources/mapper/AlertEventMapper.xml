@@ -335,4 +335,11 @@
     WHERE incident_id = #{incidentId} AND deleted = 0 AND status IN (0, 1)
   </update>
 
+  <!-- R3 实体风险：时间窗内告警信号 -->
+  <select id="selectRiskSignals" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_event
+    WHERE deleted = 0 AND create_time &gt;= #{from}
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
 </mapper>

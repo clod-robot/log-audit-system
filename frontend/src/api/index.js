@@ -226,6 +226,19 @@ export const behaviorApi = {
   summary: () => request.get('/behavior/summary')
 }
 
+/** R3 UEBA：实体风险榜 / 因子明细 / 模型训练与审计 */
+export const uebaApi = {
+  summary: () => request.get('/ueba/risk/summary'),
+  entities: (params) => request.get('/ueba/risk/entities', { params }),
+  top: (params) => request.get('/ueba/risk/top', { params }),
+  entity: (params) => request.get('/ueba/risk/detail', { params }),
+  recalc: () => request.post('/ueba/risk/recalc'),
+  models: () => request.get('/ueba/models'),
+  train: () => request.post('/ueba/models/train'),
+  toggle: (code, enabled) => request.put(`/ueba/models/${code}/toggle`, null, { params: { enabled } }),
+  states: (code, params) => request.get(`/ueba/models/${code}/states`, { params })
+}
+
 /** 通知中心：消息 / 渠道 / 策略 */
 export const notificationApi = {
   summary: () => request.get('/notifications/summary'),

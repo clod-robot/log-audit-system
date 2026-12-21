@@ -141,4 +141,11 @@
     WHERE ioc_id = #{iocId} AND event_id = #{eventId} AND deleted = 0
   </select>
 
+  <!-- R3 实体风险：时间窗内命中 -->
+  <select id="selectSince" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ioc_hit
+    WHERE deleted = 0 AND create_time &gt;= #{from}
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
 </mapper>

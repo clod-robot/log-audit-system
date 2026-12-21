@@ -53,10 +53,16 @@
   - 误报治理（抑制规则 `/api/suppressions/**` 带过期时间与限定条件，告警人工真/误报反馈 `PUT /api/alerts/feedback/{id}`，误报率 / MTTD / MTTR / 规则排行 `GET /api/alerts/governance/*`）；
   - IOC 回溯狩猎（`POST /api/threat-intel/retro-hunt`，新 IOC 入库自动异步回溯近 N 天日志并生成汇总告警）；
   - ES 扩展字段 `dimensions` 过滤修复（eq/neq/like 生效，`lt/gt` 明确报错提示改用 MySQL 引擎）。
+- **UEBA 与实体风险（R3）**（详见 [`docs/UEBA与实体风险R3落地说明.md`](./docs/UEBA与实体风险R3落地说明.md)）：
+  - 实体风险分：USER / HOST / IP / ASSET 四类实体，因子 = 告警（按级别 1级2/2级6/3级10/4级16/5级24）+ IOC 命中（15+riskScore×0.25，上限 40）+ 行为异常（deviationScore×0.3）+ 响应动作（成功 8 / 未成功 4），按半衰期（默认 24h）指数衰减，综合分截断 100；`entity_risk_snapshot.factors_json` 记录权重口径与逐因子贡献；
+  - 风险传播：用户（登录）→ 主机 → 资源 IP 一跳扩散（基于窗口内告警共现实体，系数/阈值/单目标上限/每源目标数均可配，严格一跳不链式放大）；
+  - 可插拔行为模型 SPI（`BehaviorModel`），内置 4 个可离线训练模型：Peer Group 同伴组对比、时序季节基线 EWMA、First-Seen 首次出现关系（用户-主机 / 用户-来源IP）、稀有进程/端口组合；状态落 `ueba_model_state`，模型参数/状态/版本/训练人落 `ueba_model` 可审计；
+  - 训练调度（默认每日 02:20，仅 web 进程，可配 cron / 手动触发）与冷启动（样本不足为 `COLD_START`，不产出信号）；实时检测在日志入库后异步评估 READY 模型并写 `behavior_anomaly`（Redis 按天去重）；
+  - 接口 `/api/ueba/risk/**`、`/api/ueba/models/**`；前端行为分析页新增「实体风险榜」（概览卡、风险分/因子分列、因子明细抽屉、重算按钮）与「UEBA 行为模型」（训练、启停、状态审计）。
 
 ### 5. 安全态势与可视化
 - 安全态势大屏（ECharts）：攻击趋势、资产分布、告警等级、地域来源等图谱。
-- 行为分析（`BehaviorBaselineService`）：行为基线建模与异常检测（`BehaviorAnomaly`）。
+- 行为分析（`BehaviorBaselineService`）：行为基线建模与异常检测（`BehaviorAnomaly`）；R3 增加 UEBA 实体风险榜与 4 个可插拔行为模型（见上）。
 - 关联分析（`CorrelationAnalysis`）：跨日志源、跨时间的事件关联。
 
 ### 6. 自动化响应（SOAR）

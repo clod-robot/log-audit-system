@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.UebaModelMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.UebaModel">
+    <id column="id" property="id"/>
+    <result column="model_code" property="modelCode"/>
+    <result column="model_name" property="modelName"/>
+    <result column="model_type" property="modelType"/>
+    <result column="enabled" property="enabled"/>
+    <result column="status" property="status"/>
+    <result column="params_json" property="paramsJson"/>
+    <result column="sample_count" property="sampleCount"/>
+    <result column="state_count" property="stateCount"/>
+    <result column="version" property="version"/>
+    <result column="train_window_start" property="trainWindowStart"/>
+    <result column="train_window_end" property="trainWindowEnd"/>
+    <result column="trained_at" property="trainedAt"/>
+    <result column="trained_by" property="trainedBy"/>
+    <result column="remark" property="remark"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, model_code, model_name, model_type, enabled, status, params_json, sample_count, state_count,
+    version, train_window_start, train_window_end, trained_at, trained_by, remark, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.UebaModel">
+    INSERT INTO ueba_model
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="modelCode != null">model_code,</if>
+      <if test="modelName != null">model_name,</if>
+      <if test="modelType != null">model_type,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="status != null">status,</if>
+      <if test="paramsJson != null">params_json,</if>
+      <if test="sampleCount != null">sample_count,</if>
+      <if test="stateCount != null">state_count,</if>
+      <if test="version != null">version,</if>
+      <if test="trainWindowStart != null">train_window_start,</if>
+      <if test="trainWindowEnd != null">train_window_end,</if>
+      <if test="trainedAt != null">trained_at,</if>
+      <if test="trainedBy != null">trained_by,</if>
+      <if test="remark != null">remark,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="modelCode != null">#{modelCode},</if>
+      <if test="modelName != null">#{modelName},</if>
+      <if test="modelType != null">#{modelType},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="status != null">#{status},</if>
+      <if test="paramsJson != null">#{paramsJson},</if>
+      <if test="sampleCount != null">#{sampleCount},</if>
+      <if test="stateCount != null">#{stateCount},</if>
+      <if test="version != null">#{version},</if>
+      <if test="trainWindowStart != null">#{trainWindowStart},</if>
+      <if test="trainWindowEnd != null">#{trainWindowEnd},</if>
+      <if test="trainedAt != null">#{trainedAt},</if>
+      <if test="trainedBy != null">#{trainedBy},</if>
+      <if test="remark != null">#{remark},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.UebaModel">
+    UPDATE ueba_model
+    <set>
+      <if test="modelName != null">model_name = #{modelName},</if>
+      <if test="modelType != null">model_type = #{modelType},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="paramsJson != null">params_json = #{paramsJson},</if>
+      <if test="sampleCount != null">sample_count = #{sampleCount},</if>
+      <if test="stateCount != null">state_count = #{stateCount},</if>
+      <if test="version != null">version = #{version},</if>
+      <if test="trainWindowStart != null">train_window_start = #{trainWindowStart},</if>
+      <if test="trainWindowEnd != null">train_window_end = #{trainWindowEnd},</if>
+      <if test="trainedAt != null">trained_at = #{trainedAt},</if>
+      <if test="trainedBy != null">trained_by = #{trainedBy},</if>
+      <if test="remark != null">remark = #{remark},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model WHERE id = #{id} AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    UPDATE ueba_model SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model WHERE deleted = 0 AND id IN
+    <foreach collection="collection" item="it" open="(" separator="," close=")">#{it}</foreach>
+  </select>
+
+  <select id="selectByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model
+    WHERE model_code = #{modelCode} AND deleted = 0 LIMIT 1
+  </select>
+
+  <select id="selectAllOrdered" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model WHERE deleted = 0 ORDER BY id ASC
+  </select>
+</mapper>

@@ -123,4 +123,15 @@
     SELECT COUNT(*) FROM response_execution WHERE deleted = 0 AND status = #{status}
   </select>
 
+  <!-- R3 实体风险：响应执行关联告警实体 -->
+  <select id="selectRiskSignals" resultType="java.util.Map">
+    SELECT e.id AS id, e.status AS status, e.action_name AS actionName, e.create_time AS createTime,
+           a.id AS alertId, a.source_ip AS sourceIp, a.dest_ip AS destIp, a.user_name AS userName,
+           a.asset_name AS assetName, a.threat_level AS threatLevel
+    FROM response_execution e
+    JOIN alert_event a ON a.id = e.alert_id AND a.deleted = 0
+    WHERE e.deleted = 0 AND e.create_time &gt;= #{from}
+    ORDER BY e.create_time DESC
+    LIMIT #{limit}
+  </select>
 </mapper>

@@ -55,6 +55,11 @@ public interface AlertEventMapper extends BaseMapper<AlertEvent> {
     int updateStatusByIncident(@Param("incidentId") Long incidentId, @Param("status") int status,
                                @Param("feedback") String feedback, @Param("feedbackBy") String feedbackBy);
 
+    // ===== R3 实体风险 =====
+
+    /** 时间窗内告警信号（按创建时间过滤，倒序，上限 limit） */
+    List<AlertEvent> selectRiskSignals(@Param("from") LocalDateTime from, @Param("limit") int limit);
+
     // ===== 兼容既有调用（无数据范围） =====
 
     List<Map<String, Object>> countByLevel();

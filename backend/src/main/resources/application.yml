@@ -214,6 +214,32 @@ audit:
     merge-window-minutes: ${AUDIT_INCIDENT_MERGE_WINDOW_MINUTES:60}
     # 各严重度 SLA 小时数（严重度:小时，逗号分隔）
     sla-hours: "${AUDIT_INCIDENT_SLA_HOURS:1:4,2:8,3:24,4:48,5:72}"
+  # ============ R3 UEBA 与实体风险 ============
+  ueba:
+    # 总开关：false 时不做实时行为模型检测、不重算风险快照（已有数据仍可查询）
+    enabled: ${AUDIT_UEBA_ENABLED:true}
+    # 风险计算时间窗（小时）：只纳入窗口内产生的信号
+    risk-window-hours: ${AUDIT_UEBA_RISK_WINDOW_HOURS:24}
+    # 时间衰减半衰期（小时）：权重 = 0.5^(信号年龄小时 / half-life)
+    half-life-hours: ${AUDIT_UEBA_HALF_LIFE_HOURS:24}
+    # 风险传播（登录用户 → 主机 → 访问资源，一跳）
+    propagation-enabled: ${AUDIT_UEBA_PROPAGATION_ENABLED:true}
+    propagation-factor: ${AUDIT_UEBA_PROPAGATION_FACTOR:0.5}
+    propagation-min-source-score: ${AUDIT_UEBA_PROPAGATION_MIN_SOURCE_SCORE:25}
+    propagation-max-score: ${AUDIT_UEBA_PROPAGATION_MAX_SCORE:40}
+    propagation-max-targets: ${AUDIT_UEBA_PROPAGATION_MAX_TARGETS:10}
+    # 单类信号单次重算最多读取条数
+    risk-max-signals: ${AUDIT_UEBA_RISK_MAX_SIGNALS:20000}
+    # 行为模型训练窗口（天）
+    train-lookback-days: ${AUDIT_UEBA_TRAIN_LOOKBACK_DAYS:14}
+    # 冷启动最少样本量（不足则模型 COLD_START，不产出信号）
+    cold-start-min-samples: ${AUDIT_UEBA_COLD_START_MIN_SAMPLES:20}
+    train-enabled: ${AUDIT_UEBA_TRAIN_ENABLED:true}
+    # 默认每天 02:20 全量训练一次（仅 web 进程）。单节点 10M/日规模下每小时全窗口聚合代价过高；
+    # 首次出现关系在检测时在线学习，直到下次训练重建；需要更快收敛可改为 "0 20 * * * ?"
+    train-cron: "${AUDIT_UEBA_TRAIN_CRON:0 20 2 * * ?}"
+    # 风险快照重算间隔（秒）
+    risk-refresh-seconds: ${AUDIT_UEBA_RISK_REFRESH_SECONDS:300}
   # ============ R2 检测工程（Sigma 导入 / 规则回测）============
   detection:
     backtest:

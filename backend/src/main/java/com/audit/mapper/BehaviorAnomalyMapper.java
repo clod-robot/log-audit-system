@@ -26,6 +26,9 @@ public interface BehaviorAnomalyMapper extends BaseMapper<BehaviorAnomaly> {
 
     long countByStatus(@Param("status") Integer status);
 
+    /** R3 实体风险：时间窗内异常（按创建时间过滤，倒序） */
+    List<BehaviorAnomaly> selectSince(@Param("from") java.time.LocalDateTime from, @Param("limit") int limit);
+
     /** 高风险异常计数（偏离分 >= minScore） */
     long countByMinScore(@Param("minScore") int minScore);
 }

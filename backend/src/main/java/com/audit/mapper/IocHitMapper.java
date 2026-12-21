@@ -29,6 +29,9 @@ public interface IocHitMapper extends BaseMapper<IocHit> {
     /** R2 回溯去重：同一 IOC + 同一事件是否已留痕 */
     long countByIocEvent(@Param("iocId") Long iocId, @Param("eventId") String eventId);
 
+    /** R3 实体风险：时间窗内命中（按创建时间过滤，倒序） */
+    List<IocHit> selectSince(@Param("from") java.time.LocalDateTime from, @Param("limit") int limit);
+
     /** 清理超过保留天数的命中记录（定时任务） */
     int purgeBefore(@Param("time") java.time.LocalDateTime time);
 }

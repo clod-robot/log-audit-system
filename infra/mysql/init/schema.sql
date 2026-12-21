@@ -1215,3 +1215,78 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @c = (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND INDEX_NAME='idx_rule_time');
 SET @s = IF(@c=0, 'CREATE INDEX idx_rule_time ON alert_event(deleted, rule_name, create_time)', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ============ R3 UEBA 与实体风险 ============
+
+-- ---------------- UEBA 行为模型元数据表（参数落库、训练审计） ----------------
+CREATE TABLE IF NOT EXISTS ueba_model (
+  id                 BIGINT       NOT NULL COMMENT '主键',
+  model_code         VARCHAR(40)  NOT NULL COMMENT '模型编码 PEER_GROUP/SEASONAL_EWMA/FIRST_SEEN/RARE_COMBO',
+  model_name         VARCHAR(64)  COMMENT '模型名称',
+  model_type         VARCHAR(32)  COMMENT '模型类型',
+  enabled            TINYINT      NOT NULL DEFAULT 1 COMMENT '是否启用 1启用 0停用',
+  status             VARCHAR(16)  NOT NULL DEFAULT 'UNTRAINED' COMMENT '状态 UNTRAINED/COLD_START/READY/FAILED',
+  params_json        VARCHAR(1024) COMMENT '模型参数 JSON（阈值/权重等，可审计）',
+  sample_count       BIGINT       DEFAULT 0 COMMENT '训练样本量',
+  state_count        INT          DEFAULT 0 COMMENT '训练产出的状态条数',
+  version            INT          NOT NULL DEFAULT 0 COMMENT '训练版本号，每次训练+1',
+  train_window_start DATETIME     COMMENT '本次训练窗口起点',
+  train_window_end   DATETIME     COMMENT '本次训练窗口终点',
+  trained_at         DATETIME     COMMENT '最近训练时间',
+  trained_by         VARCHAR(64)  COMMENT '训练触发人（用户名或 SCHEDULER/INIT）',
+  remark             VARCHAR(255) COMMENT '训练结果说明（冷启动/失败原因）',
+  create_time        DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time        DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted            BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_model_code (model_code, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='UEBA 行为模型元数据表';
+
+-- ---------------- UEBA 模型状态表（基线参数/首次出现/稀有统计） ----------------
+CREATE TABLE IF NOT EXISTS ueba_model_state (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  model_code   VARCHAR(40)  NOT NULL COMMENT '模型编码',
+  entity_type  VARCHAR(16)  NOT NULL COMMENT '状态主体类型 GROUP/USER/HOST',
+  entity_value VARCHAR(128) NOT NULL COMMENT '主体标识（用户/主机/分组名）',
+  feature      VARCHAR(48)  NOT NULL COMMENT '特征名',
+  bucket       VARCHAR(128) NOT NULL DEFAULT '' COMMENT '分桶（小时/主机/IP/进程/端口等）',
+  stat_mean    DOUBLE       COMMENT '统计均值（或出现次数）',
+  stat_var     DOUBLE       COMMENT '统计方差（或该主体总量）',
+  sample_count BIGINT       DEFAULT 0 COMMENT '样本数',
+  state_json   VARCHAR(1024) COMMENT '扩展状态 JSON',
+  last_time    DATETIME     COMMENT '状态最近观测时间',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_model_state (model_code, entity_type, entity_value, feature, bucket, deleted),
+  KEY idx_model_entity (model_code, entity_type, entity_value)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='UEBA 模型状态表';
+
+-- ---------------- 实体风险快照表（每次重算覆盖写，保留最新视图） ----------------
+CREATE TABLE IF NOT EXISTS entity_risk_snapshot (
+  id                BIGINT       NOT NULL COMMENT '主键',
+  entity_type       VARCHAR(16)  NOT NULL COMMENT '实体类型 USER/HOST/IP/ASSET',
+  entity_value      VARCHAR(128) NOT NULL COMMENT '实体标识',
+  risk_score        INT          NOT NULL DEFAULT 0 COMMENT '综合风险分 0-100',
+  risk_level        VARCHAR(16)  COMMENT '风险等级 CRITICAL/HIGH/MEDIUM/LOW/INFO',
+  alert_score       DOUBLE       DEFAULT 0 COMMENT '告警因子得分（已衰减）',
+  ioc_score         DOUBLE       DEFAULT 0 COMMENT '威胁情报因子得分（已衰减）',
+  behavior_score    DOUBLE       DEFAULT 0 COMMENT '行为异常因子得分（已衰减）',
+  response_score    DOUBLE       DEFAULT 0 COMMENT '响应动作因子得分（已衰减）',
+  propagation_score DOUBLE       DEFAULT 0 COMMENT '风险传播因子得分（一跳）',
+  factors_json      TEXT         COMMENT '因子明细 JSON（类型/原始分/衰减后分/计数/说明）',
+  alert_count       INT          DEFAULT 0 COMMENT '窗口内告警数',
+  ioc_count         INT          DEFAULT 0 COMMENT '窗口内情报命中数',
+  anomaly_count     INT          DEFAULT 0 COMMENT '窗口内行为异常数',
+  response_count    INT          DEFAULT 0 COMMENT '窗口内响应动作数',
+  last_signal_time  DATETIME     COMMENT '窗口内最近信号时间',
+  calc_time         DATETIME     COMMENT '本次风险计算批次时间',
+  create_time       DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time       DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted           BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_risk_entity (entity_type, entity_value, deleted),
+  KEY idx_risk_score (deleted, risk_score, calc_time),
+  KEY idx_risk_calc (calc_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实体风险快照表';

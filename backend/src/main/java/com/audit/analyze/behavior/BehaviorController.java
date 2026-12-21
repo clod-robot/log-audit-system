@@ -28,7 +28,10 @@ import java.util.Set;
 public class BehaviorController {
 
     private static final long MAX_PAGE_SIZE = 200;
-    private static final Set<String> DIMENSIONS = Set.of("LOGIN_HOUR", "LOGIN_IP", "OP_FREQ", "TRAFFIC");
+    private static final Set<String> DIMENSIONS = Set.of("LOGIN_HOUR", "LOGIN_IP", "OP_FREQ", "TRAFFIC",
+            "PEER_GROUP", "SEASONAL_EWMA", "FIRST_SEEN", "RARE_COMBO");
+    private static final String DIMENSION_HINT =
+            "LOGIN_HOUR/LOGIN_IP/OP_FREQ/TRAFFIC/PEER_GROUP/SEASONAL_EWMA/FIRST_SEEN/RARE_COMBO";
     private static final Set<String> SUBJECT_TYPES = Set.of("USER", "ASSET");
 
     private final BehaviorBaselineMapper baselineMapper;
@@ -52,7 +55,7 @@ public class BehaviorController {
         }
         if (dimension != null && !dimension.isBlank()) {
             if (!DIMENSIONS.contains(dimension)) {
-                return Result.fail(400, "dimension 仅支持 LOGIN_HOUR/LOGIN_IP/OP_FREQ/TRAFFIC");
+                return Result.fail(400, "dimension 仅支持 " + DIMENSION_HINT);
             }
         } else {
             dimension = null;
@@ -89,7 +92,7 @@ public class BehaviorController {
         Integer safeStatus = (status != null && status >= 0 && status <= 2) ? status : null;
         if (dimension != null && !dimension.isBlank()) {
             if (!DIMENSIONS.contains(dimension)) {
-                return Result.fail(400, "dimension 仅支持 LOGIN_HOUR/LOGIN_IP/OP_FREQ/TRAFFIC");
+                return Result.fail(400, "dimension 仅支持 " + DIMENSION_HINT);
             }
         } else {
             dimension = null;

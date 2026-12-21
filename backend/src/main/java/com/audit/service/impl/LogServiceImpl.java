@@ -1,5 +1,6 @@
 package com.audit.service.impl;
 
+import com.audit.ueba.UebaModelService;
 import com.audit.common.PageResult;
 import com.audit.entity.AuditLog;
 import com.audit.mapper.AuditLogMapper;
@@ -42,6 +43,9 @@ public class LogServiceImpl implements LogService {
 
     /** 行为偏离实时检测（异步执行，失败不影响入库） */
     private final BehaviorBaselineService behaviorBaselineService;
+
+    /** R3 UEBA 行为模型实时检测（异步执行，失败不影响入库） */
+    private final UebaModelService uebaModelService;
 
     /** 重复日志聚合器：Syslog 等旁路通道不经 IngestPipeline，需在此补跑聚合判定 */
     private final LogAggregator logAggregator;
@@ -179,6 +183,10 @@ public class LogServiceImpl implements LogService {
     private void detectBaseline(AuditLog logEntity) {
         try {
             behaviorBaselineService.detectAsync(logEntity);
+        } catch (Exception ignored) {
+        }
+        try {
+            uebaModelService.detectAsync(logEntity);
         } catch (Exception ignored) {
         }
     }

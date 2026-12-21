@@ -21,6 +21,9 @@ public interface ResponseExecutionMapper extends BaseMapper<ResponseExecution> {
 
     long countAll();
 
+    /** R3 实体风险：时间窗内响应执行关联告警实体 */
+    List<java.util.Map<String, Object>> selectRiskSignals(@Param("from") java.time.LocalDateTime from, @Param("limit") int limit);
+
     /** 按执行状态计数（0 失败 / 1 成功） */
     long countByStatus(@Param("status") Integer status);
 }

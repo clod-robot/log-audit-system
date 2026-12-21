@@ -88,4 +88,14 @@ class ControllerAuthorizationTest {
         assertPreAuth(com.audit.controller.ReportController.class, "templates",
                 "ADMIN", "AUDITOR", "OPERATOR", "AUDIT_ADMIN");
     }
+
+    @Test
+    void uebaRiskReadsAndModelWritesAreRoleRestricted() {
+        for (String m : new String[]{"entities", "top", "detail", "summary", "models", "states"}) {
+            assertPreAuth(com.audit.ueba.UebaController.class, m, "ADMIN", "AUDITOR", "SEC_ADMIN", "AUDIT_ADMIN");
+        }
+        for (String m : new String[]{"recalc", "train", "toggle"}) {
+            assertPreAuth(com.audit.ueba.UebaController.class, m, "hasAnyRole('ADMIN','SEC_ADMIN')");
+        }
+    }
 }

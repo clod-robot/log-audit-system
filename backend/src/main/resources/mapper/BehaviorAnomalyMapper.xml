@@ -129,4 +129,11 @@
     SELECT COUNT(*) FROM behavior_anomaly WHERE deleted = 0 AND deviation_score &gt;= #{minScore}
   </select>
 
+  <!-- R3 实体风险：时间窗内异常 -->
+  <select id="selectSince" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM behavior_anomaly
+    WHERE deleted = 0 AND create_time &gt;= #{from}
+    ORDER BY create_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
 </mapper>

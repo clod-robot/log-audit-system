@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.UebaModelStateMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.UebaModelState">
+    <id column="id" property="id"/>
+    <result column="model_code" property="modelCode"/>
+    <result column="entity_type" property="entityType"/>
+    <result column="entity_value" property="entityValue"/>
+    <result column="feature" property="feature"/>
+    <result column="bucket" property="bucket"/>
+    <result column="stat_mean" property="statMean"/>
+    <result column="stat_var" property="statVar"/>
+    <result column="sample_count" property="sampleCount"/>
+    <result column="state_json" property="stateJson"/>
+    <result column="last_time" property="lastTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, model_code, entity_type, entity_value, feature, bucket, stat_mean, stat_var, sample_count,
+    state_json, last_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.UebaModelState">
+    INSERT INTO ueba_model_state
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="modelCode != null">model_code,</if>
+      <if test="entityType != null">entity_type,</if>
+      <if test="entityValue != null">entity_value,</if>
+      <if test="feature != null">feature,</if>
+      <if test="bucket != null">bucket,</if>
+      <if test="statMean != null">stat_mean,</if>
+      <if test="statVar != null">stat_var,</if>
+      <if test="sampleCount != null">sample_count,</if>
+      <if test="stateJson != null">state_json,</if>
+      <if test="lastTime != null">last_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="modelCode != null">#{modelCode},</if>
+      <if test="entityType != null">#{entityType},</if>
+      <if test="entityValue != null">#{entityValue},</if>
+      <if test="feature != null">#{feature},</if>
+      <if test="bucket != null">#{bucket},</if>
+      <if test="statMean != null">#{statMean},</if>
+      <if test="statVar != null">#{statVar},</if>
+      <if test="sampleCount != null">#{sampleCount},</if>
+      <if test="stateJson != null">#{stateJson},</if>
+      <if test="lastTime != null">#{lastTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.UebaModelState">
+    UPDATE ueba_model_state
+    <set>
+      <if test="statMean != null">stat_mean = #{statMean},</if>
+      <if test="statVar != null">stat_var = #{statVar},</if>
+      <if test="sampleCount != null">sample_count = #{sampleCount},</if>
+      <if test="stateJson != null">state_json = #{stateJson},</if>
+      <if test="lastTime != null">last_time = #{lastTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model_state WHERE id = #{id} AND deleted = 0
+  </select>
+
+  <update id="deleteById">
+    UPDATE ueba_model_state SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model_state WHERE deleted = 0 AND id IN
+    <foreach collection="collection" item="it" open="(" separator="," close=")">#{it}</foreach>
+  </select>
+
+  <select id="selectOne" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model_state
+    WHERE model_code = #{modelCode} AND entity_type = #{entityType} AND entity_value = #{entityValue}
+      AND feature = #{feature} AND bucket = #{bucket} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <select id="countByEntity" resultType="long">
+    SELECT COUNT(*) FROM ueba_model_state
+    WHERE model_code = #{modelCode} AND entity_type = #{entityType} AND entity_value = #{entityValue}
+      AND deleted = 0
+  </select>
+
+  <insert id="batchUpsert">
+    INSERT INTO ueba_model_state
+      (id, model_code, entity_type, entity_value, feature, bucket, stat_mean, stat_var, sample_count,
+       state_json, last_time, create_time, update_time, deleted)
+    VALUES
+    <foreach collection="list" item="s" separator=",">
+      (#{s.id}, #{s.modelCode}, #{s.entityType}, #{s.entityValue}, #{s.feature}, #{s.bucket},
+       #{s.statMean}, #{s.statVar}, #{s.sampleCount}, #{s.stateJson}, #{s.lastTime},
+       #{s.createTime}, #{s.updateTime}, 0)
+    </foreach>
+    ON DUPLICATE KEY UPDATE
+      stat_mean = VALUES(stat_mean),
+      stat_var = VALUES(stat_var),
+      sample_count = VALUES(sample_count),
+      state_json = VALUES(state_json),
+      last_time = VALUES(last_time),
+      update_time = VALUES(update_time)
+  </insert>
+
+  <delete id="deleteByModel">
+    DELETE FROM ueba_model_state WHERE model_code = #{modelCode}
+  </delete>
+
+  <sql id="StateWhere">
+    WHERE model_code = #{modelCode} AND deleted = 0
+    <if test="keyword != null and keyword != ''">
+      AND (entity_value LIKE CONCAT('%', #{keyword}, '%') OR bucket LIKE CONCAT('%', #{keyword}, '%'))
+    </if>
+  </sql>
+
+  <select id="selectPageStates" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ueba_model_state
+    <include refid="StateWhere"/>
+    ORDER BY id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countStates" resultType="long">
+    SELECT COUNT(*) FROM ueba_model_state
+    <include refid="StateWhere"/>
+  </select>
+</mapper>
