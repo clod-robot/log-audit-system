@@ -2,6 +2,7 @@ package com.audit.rule;
 
 import com.audit.entity.SecurityRule;
 import com.audit.mapper.SecurityRuleMapper;
+import com.audit.threatintel.AttackTactic;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -258,6 +259,13 @@ public class BuiltinRuleLoader {
     public void loadIfEmpty() {
         long count = ruleMapper.countBuiltin();
         if (count > 0) {
+            // 老库升级：已有规则跳过插入，但仍需幂等回填 ATT&CK 映射字段
+            try {
+                int n = ruleMapper.backfillAttackTactic();
+                if (n > 0) log.info("已为 {} 条存量规则回填 ATT&CK 映射", n);
+            } catch (Exception e) {
+                log.debug("ATT&CK 回填跳过（表结构可能未升级）: {}", e.getMessage());
+            }
             log.info("内置规则已存在，共 {} 条，跳过加载", count);
             return;
         }
@@ -270,6 +278,13 @@ public class BuiltinRuleLoader {
             r.setRuleCode(String.format("BUILTIN-%03d", seq++));
             r.setRuleName(t.namePrefix());
             r.setRuleCategory(t.category());
+            // P0：按规则分类自动映射 ATT&CK 战术/技术，供覆盖度报表聚合
+            AttackTactic.Mapping atk = AttackTactic.of(t.category());
+            if (atk != null) {
+                r.setAttackTactic(atk.tactic());
+                r.setAttackTacticName(atk.tacticName());
+                r.setAttackTechnique(atk.technique());
+            }
             r.setRuleType(t.type());
             r.setThreatLevel(t.level());
             r.setRiskScore(t.risk());

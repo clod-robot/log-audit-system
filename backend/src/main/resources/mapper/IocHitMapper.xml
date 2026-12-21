@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.IocHitMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.IocHit">
+    <id column="id" property="id"/>
+    <result column="ioc_id" property="iocId"/>
+    <result column="ioc_type" property="iocType"/>
+    <result column="ioc_value" property="iocValue"/>
+    <result column="event_id" property="eventId"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="dest_ip" property="destIp"/>
+    <result column="user_name" property="userName"/>
+    <result column="host_name" property="hostName"/>
+    <result column="hit_field" property="hitField"/>
+    <result column="risk_score" property="riskScore"/>
+    <result column="alert_id" property="alertId"/>
+    <result column="dedup" property="dedup"/>
+    <result column="event_time" property="eventTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, ioc_id, ioc_type, ioc_value, event_id, source_ip, dest_ip, user_name, host_name, hit_field, risk_score, alert_id, dedup, event_time, create_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.IocHit">
+    INSERT INTO ioc_hit
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="iocId != null">ioc_id,</if>
+      <if test="iocType != null">ioc_type,</if>
+      <if test="iocValue != null">ioc_value,</if>
+      <if test="eventId != null">event_id,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="destIp != null">dest_ip,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="hostName != null">host_name,</if>
+      <if test="hitField != null">hit_field,</if>
+      <if test="riskScore != null">risk_score,</if>
+      <if test="alertId != null">alert_id,</if>
+      <if test="dedup != null">dedup,</if>
+      <if test="eventTime != null">event_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="iocId != null">#{iocId},</if>
+      <if test="iocType != null">#{iocType},</if>
+      <if test="iocValue != null">#{iocValue},</if>
+      <if test="eventId != null">#{eventId},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="destIp != null">#{destIp},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="hostName != null">#{hostName},</if>
+      <if test="hitField != null">#{hitField},</if>
+      <if test="riskScore != null">#{riskScore},</if>
+      <if test="alertId != null">#{alertId},</if>
+      <if test="dedup != null">#{dedup},</if>
+      <if test="eventTime != null">#{eventTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.IocHit">
+    UPDATE ioc_hit
+    <set>
+      <if test="alertId != null">alert_id = #{alertId},</if>
+      <if test="dedup != null">dedup = #{dedup},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ioc_hit WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE ioc_hit SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ioc_hit
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ioc_hit
+    <where>
+      deleted = 0
+      <if test="iocType != null and iocType != ''">AND ioc_type = #{iocType}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR source_ip LIKE CONCAT('%', #{keyword}, '%') OR user_name LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+    ORDER BY create_time DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM ioc_hit
+    <where>
+      deleted = 0
+      <if test="iocType != null and iocType != ''">AND ioc_type = #{iocType}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR source_ip LIKE CONCAT('%', #{keyword}, '%') OR user_name LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+  </select>
+
+  <select id="selectRecent" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM ioc_hit
+    WHERE deleted = 0 ORDER BY create_time DESC LIMIT #{limit}
+  </select>
+
+  <select id="stats" resultType="map">
+    SELECT COUNT(*) AS total,
+           SUM(CASE WHEN dedup = 0 AND alert_id IS NOT NULL THEN 1 ELSE 0 END) AS alerted,
+           SUM(CASE WHEN dedup = 1 THEN 1 ELSE 0 END) AS deduped
+    FROM ioc_hit WHERE deleted = 0
+  </select>
+
+  <select id="topValues" resultType="map">
+    SELECT ioc_value AS `key`, ioc_type AS type, COUNT(*) AS cnt FROM ioc_hit
+    WHERE deleted = 0 GROUP BY ioc_value, ioc_type ORDER BY cnt DESC LIMIT #{limit}
+  </select>
+
+  <delete id="purgeBefore">
+    DELETE FROM ioc_hit WHERE create_time &lt; #{time}
+  </delete>
+
+</mapper>

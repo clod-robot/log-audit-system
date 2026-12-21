@@ -7,6 +7,9 @@
     <result column="rule_code" property="ruleCode"/>
     <result column="rule_name" property="ruleName"/>
     <result column="rule_category" property="ruleCategory"/>
+    <result column="attack_tactic" property="attackTactic"/>
+    <result column="attack_technique" property="attackTechnique"/>
+    <result column="attack_tactic_name" property="attackTacticName"/>
     <result column="rule_type" property="ruleType"/>
     <result column="threat_level" property="threatLevel"/>
     <result column="risk_score" property="riskScore"/>
@@ -24,7 +27,7 @@
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, rule_code, rule_name, rule_category, rule_type, threat_level, risk_score, condition_expr, time_window, threshold, description, builtin, enabled, hit_count, last_hit_time, create_time, update_time, deleted
+    id, rule_code, rule_name, rule_category, attack_tactic, attack_technique, attack_tactic_name, rule_type, threat_level, risk_score, condition_expr, time_window, threshold, description, builtin, enabled, hit_count, last_hit_time, create_time, update_time, deleted
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.SecurityRule">
@@ -34,6 +37,9 @@
       <if test="ruleCode != null">rule_code,</if>
       <if test="ruleName != null">rule_name,</if>
       <if test="ruleCategory != null">rule_category,</if>
+      <if test="attackTactic != null">attack_tactic,</if>
+      <if test="attackTechnique != null">attack_technique,</if>
+      <if test="attackTacticName != null">attack_tactic_name,</if>
       <if test="ruleType != null">rule_type,</if>
       <if test="threatLevel != null">threat_level,</if>
       <if test="riskScore != null">risk_score,</if>
@@ -54,6 +60,9 @@
       <if test="ruleCode != null">#{ruleCode},</if>
       <if test="ruleName != null">#{ruleName},</if>
       <if test="ruleCategory != null">#{ruleCategory},</if>
+      <if test="attackTactic != null">#{attackTactic},</if>
+      <if test="attackTechnique != null">#{attackTechnique},</if>
+      <if test="attackTacticName != null">#{attackTacticName},</if>
       <if test="ruleType != null">#{ruleType},</if>
       <if test="threatLevel != null">#{threatLevel},</if>
       <if test="riskScore != null">#{riskScore},</if>
@@ -77,6 +86,9 @@
       <if test="ruleCode != null">rule_code = #{ruleCode},</if>
       <if test="ruleName != null">rule_name = #{ruleName},</if>
       <if test="ruleCategory != null">rule_category = #{ruleCategory},</if>
+      <if test="attackTactic != null">attack_tactic = #{attackTactic},</if>
+      <if test="attackTechnique != null">attack_technique = #{attackTechnique},</if>
+      <if test="attackTacticName != null">attack_tactic_name = #{attackTacticName},</if>
       <if test="ruleType != null">rule_type = #{ruleType},</if>
       <if test="threatLevel != null">threat_level = #{threatLevel},</if>
       <if test="riskScore != null">risk_score = #{riskScore},</if>
@@ -163,6 +175,55 @@
   <select id="countSearch" resultType="long">
     SELECT COUNT(*) FROM security_rule
     <include refid="searchWhere"/>
+  </select>
+
+  <!-- P0：ATT&CK 战术幂等回填（老库升级用，只更新尚未映射的规则） -->
+  <update id="backfillAttackTactic">
+    UPDATE security_rule SET
+      attack_tactic = CASE rule_category
+        WHEN '暴力破解' THEN 'Credential-Access'
+        WHEN 'C&C通信' THEN 'Command-and-Control'
+        WHEN '账号异常' THEN 'Initial-Access'
+        WHEN '权限提升' THEN 'Privilege-Escalation'
+        WHEN '数据外泄' THEN 'Exfiltration'
+        WHEN '恶意代码' THEN 'Execution'
+        WHEN '网络攻击' THEN 'Impact'
+        WHEN '合规基线' THEN 'Discovery'
+        WHEN '数据库审计' THEN 'Collection'
+        WHEN '应用攻击' THEN 'Initial-Access'
+        ELSE attack_tactic END,
+      attack_technique = CASE rule_category
+        WHEN '暴力破解' THEN 'T1110'
+        WHEN 'C&C通信' THEN 'T1071'
+        WHEN '账号异常' THEN 'T1078'
+        WHEN '权限提升' THEN 'T1068'
+        WHEN '数据外泄' THEN 'T1041'
+        WHEN '恶意代码' THEN 'T1204'
+        WHEN '网络攻击' THEN 'T1499'
+        WHEN '合规基线' THEN 'T1082'
+        WHEN '数据库审计' THEN 'T1005'
+        WHEN '应用攻击' THEN 'T1190'
+        ELSE attack_technique END,
+      attack_tactic_name = CASE rule_category
+        WHEN '暴力破解' THEN '凭据访问'
+        WHEN 'C&C通信' THEN '命令与控制'
+        WHEN '账号异常' THEN '初始访问'
+        WHEN '权限提升' THEN '权限提升'
+        WHEN '数据外泄' THEN '数据外泄'
+        WHEN '恶意代码' THEN '执行'
+        WHEN '网络攻击' THEN '影响'
+        WHEN '合规基线' THEN '发现'
+        WHEN '数据库审计' THEN '收集'
+        WHEN '应用攻击' THEN '初始访问'
+        ELSE attack_tactic_name END
+    WHERE deleted = 0 AND (attack_tactic IS NULL OR attack_tactic = '')
+      AND rule_category IN ('暴力破解','C&C通信','账号异常','权限提升','数据外泄','恶意代码','网络攻击','合规基线','数据库审计','应用攻击')
+  </update>
+
+  <select id="countByTactic" resultType="map">
+    SELECT attack_tactic AS `key`, COUNT(*) AS cnt FROM security_rule
+    WHERE deleted = 0 AND enabled = 1 AND attack_tactic IS NOT NULL AND attack_tactic != ''
+    GROUP BY attack_tactic ORDER BY cnt DESC
   </select>
 
 </mapper>

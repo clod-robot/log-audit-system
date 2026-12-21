@@ -20,6 +20,15 @@ public class SecurityRule implements Serializable {
     /** 规则分类：暴力破解/C&C通信/账号异常/权限提升/数据外泄/合规/自定义 */
     private String ruleCategory;
 
+    /** ATT&CK 战术编码（如 Credential-Access） */
+    private String attackTactic;
+
+    /** ATT&CK 技术编号（如 T1110） */
+    private String attackTechnique;
+
+    /** ATT&CK 战术中文名 */
+    private String attackTacticName;
+
     /** 规则类型：simple单条 / correlation关联 / threshold阈值 / aggregate聚合 */
     private String ruleType;
 

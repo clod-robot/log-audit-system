@@ -1017,3 +1017,111 @@ CREATE TABLE IF NOT EXISTS operation_log (
   KEY idx_op_user (username, create_time),
   KEY idx_op_time (create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志(三权分立监督,不可篡改)';
+
+-- ============================================================
+-- P0 威胁情报（IOC / 情报源 / 命中记录）与 ATT&CK 映射
+-- ============================================================
+
+-- ---------------- IOC 指标表 ----------------
+CREATE TABLE IF NOT EXISTS threat_ioc (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  ioc_type     VARCHAR(16)  NOT NULL COMMENT 'ip/domain/url/hash/md5/sha256',
+  ioc_value    VARCHAR(512) NOT NULL COMMENT '指标值(小写归一化,domain去协议)',
+  confidence   INT          DEFAULT 50 COMMENT '置信度0-100,命中阈值按此过滤',
+  severity     TINYINT      DEFAULT 3 COMMENT '严重程度1-5',
+  source       VARCHAR(64)  COMMENT '来源: abuse.ch/urlhaus, manual, otx...',
+  attack_tactic VARCHAR(64) COMMENT 'ATT&CK战术(如Command-and-Control)',
+  tags         VARCHAR(500) COMMENT '标签逗号分隔',
+  expire_time  DATETIME     COMMENT '过期时间,NULL永不过期',
+  description  VARCHAR(500) COMMENT '描述',
+  enabled      TINYINT      DEFAULT 1 COMMENT '是否启用',
+  hit_count    BIGINT       DEFAULT 0 COMMENT '命中次数',
+  last_hit_time DATETIME    COMMENT '最近命中时间',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活,删除时为id)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_type_value (ioc_type, ioc_value, deleted),
+  KEY idx_type_enabled (ioc_type, enabled, deleted),
+  KEY idx_expire (expire_time),
+  KEY idx_source (source)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='威胁情报IOC指标表';
+
+-- ---------------- 情报源配置表 ----------------
+CREATE TABLE IF NOT EXISTS threat_feed (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  feed_code    VARCHAR(64)  NOT NULL COMMENT '情报源编码: URLHAUS/FEODO/SSLBL/CISA_KEV/OTX/ABUSEIPDB/CUSTOM',
+  feed_name    VARCHAR(128) COMMENT '情报源名称',
+  feed_url     VARCHAR(500) COMMENT '拉取地址(必须走SsrfSafeHttpClient校验)',
+  feed_format  VARCHAR(16)  COMMENT 'csv/json/text/stix',
+  ioc_type     VARCHAR(16)  COMMENT '产出IOC类型',
+  auth_header  VARCHAR(256) COMMENT '鉴权头(加密存储,仅填key的源使用)',
+  enabled      TINYINT      DEFAULT 0 COMMENT '默认关闭,需显式启用并确认出站白名单放通',
+  pull_interval_min INT     DEFAULT 1440 COMMENT '拉取间隔分钟',
+  last_pull_time DATETIME   COMMENT '最近拉取时间',
+  last_status  VARCHAR(32)  COMMENT 'OK/FAILED/SKIPPED',
+  last_count   INT          COMMENT '最近拉取条数',
+  description  VARCHAR(500) COMMENT '说明',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_feed_code (feed_code, deleted),
+  KEY idx_enabled (enabled, deleted)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='威胁情报源配置表';
+
+-- ---------------- IOC 命中记录表 ----------------
+CREATE TABLE IF NOT EXISTS ioc_hit (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  ioc_id       BIGINT       COMMENT '命中的IOC id',
+  ioc_type     VARCHAR(16)  COMMENT 'IOC类型',
+  ioc_value    VARCHAR(512) COMMENT '命中的IOC值',
+  event_id     VARCHAR(64)  COMMENT '关联日志eventId',
+  source_ip    VARCHAR(64)  COMMENT '日志来源IP',
+  dest_ip      VARCHAR(64)  COMMENT '日志目的IP',
+  user_name    VARCHAR(64)  COMMENT '账号',
+  host_name    VARCHAR(128) COMMENT '主机',
+  hit_field    VARCHAR(32)  COMMENT '命中字段: sourceIp/destIp/userName/hostName/url',
+  risk_score   INT          COMMENT '命中时风险分',
+  alert_id     BIGINT       COMMENT '提权生成的告警id(去重时为0)',
+  dedup        TINYINT      DEFAULT 0 COMMENT '1表示命中但被去重窗口抑制',
+  event_time   DATETIME     COMMENT '日志事件时间',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  deleted      BIGINT NOT NULL DEFAULT 0 COMMENT '逻辑删除',
+  PRIMARY KEY (id),
+  KEY idx_ioc_time (ioc_id, create_time),
+  KEY idx_event (event_id),
+  KEY idx_time (create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='IOC命中记录表(取证留痕)';
+
+-- ---------------- 存量表幂等扩展：规则 ATT&CK 映射字段 ----------------
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='security_rule' AND COLUMN_NAME='attack_tactic');
+SET @s = IF(@c=0, 'ALTER TABLE security_rule ADD COLUMN attack_tactic VARCHAR(64) COMMENT ''ATT&CK战术(如Credential-Access)'' AFTER rule_category', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='security_rule' AND COLUMN_NAME='attack_technique');
+SET @s = IF(@c=0, 'ALTER TABLE security_rule ADD COLUMN attack_technique VARCHAR(32) COMMENT ''ATT&CK技术编号(如T1110)'' AFTER attack_tactic', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='security_rule' AND COLUMN_NAME='attack_tactic_name');
+SET @s = IF(@c=0, 'ALTER TABLE security_rule ADD COLUMN attack_tactic_name VARCHAR(64) COMMENT ''ATT&CK战术中文名'' AFTER attack_technique', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='security_rule' AND COLUMN_NAME='attack_tactic');
+SET @s = IF(@c=0, 'CREATE INDEX idx_attack_tactic ON security_rule(attack_tactic)', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ---------------- 内置情报源种子（默认关闭,启用前须放通出站白名单） ----------------
+-- 均为免key/无需注册的公开源；id 用固定负数段避免与雪花ID冲突
+INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
+SELECT -1, 'URLHAUS', 'abuse.ch URLhaus 恶意URL', 'https://urlhaus.abuse.ch/downloads/csv_recent/', 'csv', 'url', 0, 1440, '免key无限制;启用前须在egress白名单放通 urlhaus.abuse.ch'
+WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='URLHAUS');
+INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
+SELECT -2, 'FEODO', 'abuse.ch Feodo 木马C2 IP', 'https://feodotracker.abuse.ch/downloads/ipblocklist_recommended.txt', 'text', 'ip', 0, 720, '免key无限制;放通 feodotracker.abuse.ch'
+WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='FEODO');
+INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
+SELECT -3, 'SSLBL', 'abuse.ch SSL Blacklist 恶意IP', 'https://sslbl.abuse.ch/blacklist/sslipblacklist.csv', 'csv', 'ip', 0, 720, '免key无限制;放通 sslbl.abuse.ch'
+WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='SSLBL');
+INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
+SELECT -4, 'CISA_KEV', 'CISA 已知利用漏洞', 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', 'json', 'url', 0, 1440, '免key无限制;放通 www.cisa.gov'
+WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='CISA_KEV');
+INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
+SELECT -5, 'OTX', 'AlienVault OTX 社区IOC(需填key)', 'https://otx.alienvault.com/api/v1/pulses/subscribed', 'json', 'ip', 0, 1440, '免费注册key,30req/min;需在页面填鉴权头'
+WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='OTX');

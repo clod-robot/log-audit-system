@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ThreatFeedMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ThreatFeed">
+    <id column="id" property="id"/>
+    <result column="feed_code" property="feedCode"/>
+    <result column="feed_name" property="feedName"/>
+    <result column="feed_url" property="feedUrl"/>
+    <result column="feed_format" property="feedFormat"/>
+    <result column="ioc_type" property="iocType"/>
+    <result column="auth_header" property="authHeader"/>
+    <result column="enabled" property="enabled"/>
+    <result column="pull_interval_min" property="pullIntervalMin"/>
+    <result column="last_pull_time" property="lastPullTime"/>
+    <result column="last_status" property="lastStatus"/>
+    <result column="last_count" property="lastCount"/>
+    <result column="description" property="description"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, feed_code, feed_name, feed_url, feed_format, ioc_type, auth_header, enabled, pull_interval_min, last_pull_time, last_status, last_count, description, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ThreatFeed">
+    INSERT INTO threat_feed
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="feedCode != null">feed_code,</if>
+      <if test="feedName != null">feed_name,</if>
+      <if test="feedUrl != null">feed_url,</if>
+      <if test="feedFormat != null">feed_format,</if>
+      <if test="iocType != null">ioc_type,</if>
+      <if test="authHeader != null">auth_header,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="pullIntervalMin != null">pull_interval_min,</if>
+      <if test="description != null">description,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="feedCode != null">#{feedCode},</if>
+      <if test="feedName != null">#{feedName},</if>
+      <if test="feedUrl != null">#{feedUrl},</if>
+      <if test="feedFormat != null">#{feedFormat},</if>
+      <if test="iocType != null">#{iocType},</if>
+      <if test="authHeader != null">#{authHeader},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="pullIntervalMin != null">#{pullIntervalMin},</if>
+      <if test="description != null">#{description},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ThreatFeed">
+    UPDATE threat_feed
+    <set>
+      <if test="feedCode != null">feed_code = #{feedCode},</if>
+      <if test="feedName != null">feed_name = #{feedName},</if>
+      <if test="feedUrl != null">feed_url = #{feedUrl},</if>
+      <if test="feedFormat != null">feed_format = #{feedFormat},</if>
+      <if test="iocType != null">ioc_type = #{iocType},</if>
+      <if test="authHeader != null">auth_header = #{authHeader},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="pullIntervalMin != null">pull_interval_min = #{pullIntervalMin},</if>
+      <if test="lastStatus != null">last_status = #{lastStatus},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_feed WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE threat_feed SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_feed
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_feed
+    WHERE feed_code = #{feedCode} AND deleted = 0 LIMIT 1
+  </select>
+
+  <select id="selectEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_feed WHERE enabled = 1 AND deleted = 0
+  </select>
+
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_feed WHERE deleted = 0 ORDER BY id
+  </select>
+
+  <update id="updatePullResult">
+    UPDATE threat_feed SET last_pull_time = #{time}, last_status = #{status}, last_count = #{count}
+    WHERE id = #{id}
+  </update>
+
+</mapper>

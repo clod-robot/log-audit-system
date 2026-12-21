@@ -9,6 +9,7 @@ import com.audit.normalizer.aggregate.LogAggregator;
 import com.audit.rule.RuleEngine;
 import com.audit.search.SearchProperties;
 import com.audit.service.LogService;
+import com.audit.threatintel.ThreatIntelService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,8 @@ public class IngestPipeline {
     /** 重复日志聚合：同窗口内结构相同的日志只落一条，重复次数累加到 repeat_count */
     private final LogAggregator logAggregator;
     private final SearchProperties searchProperties;
+    /** 威胁情报 IOC 匹配（P0）：异步、开关控制，默认关闭不影响既有链路 */
+    private final ThreatIntelService threatIntelService;
 
     /**
      * 投递一条归一化日志
@@ -100,6 +103,22 @@ public class IngestPipeline {
         // 关联分析（异步、有界队列，不阻塞采集线程）；重复日志同样参与评估，
         // 暴力破解等阈值规则依赖重复次数，聚合只影响存储，不影响检测。
         ruleEngine.evaluateAsync(event.toSyslogMessage());
+
+        // 威胁情报 IOC 匹配（P0）：异步、有界提交，不阻塞采集线程。
+        // service 内部有 enabled 开关，默认关闭时几乎零开销；重复日志也参与匹配，
+        // 因为去重窗口本身会抑制重复告警。
+        try {
+            poolManager.getAlertPool().submit(() -> {
+                try {
+                    threatIntelService.onLog(record);
+                } catch (Exception e) {
+                    log.debug("IOC 匹配任务异常: {}", e.getMessage());
+                }
+            });
+        } catch (RuntimeException e) {
+            metrics.increment("ti.pool_dropped");
+            log.debug("IOC 匹配线程池不可用: {}", e.getMessage());
+        }
     }
 
     private void appendDirectly(Map<String, Object> record) {

@@ -21,6 +21,12 @@ public interface SecurityRuleMapper extends BaseMapper<SecurityRule> {
     /** 内置规则数 */
     long countBuiltin();
 
+    /** 幂等回填：给 ATT&CK 字段为空的规则按分类补映射（老库升级用） */
+    int backfillAttackTactic();
+
+    /** 按 ATT&CK 战术统计启用规则数 */
+    List<java.util.Map<String, Object>> countByTactic();
+
     /** 全部生效规则（规则引擎装载用） */
     List<SecurityRule> selectEnabled();
 

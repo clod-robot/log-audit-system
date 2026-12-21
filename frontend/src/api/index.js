@@ -156,6 +156,22 @@ export const searchApi = {
   reanalyze: (analyzer) => request.post('/search/es/reanalyze', null, { params: { analyzer } })
 }
 
+/** 威胁情报：IOC 库 / 情报源 / 命中记录 / ATT&CK 覆盖度 */
+export const threatIntelApi = {
+  iocs: (params) => request.get('/threat-intel/iocs', { params }),
+  addIoc: (data) => request.post('/threat-intel/iocs', data),
+  deleteIoc: (id) => request.delete(`/threat-intel/iocs/${id}`),
+  importIocs: (data) => request.post('/threat-intel/iocs/import', data),
+  feeds: () => request.get('/threat-intel/feeds'),
+  saveFeed: (data) => request.post('/threat-intel/feeds', data),
+  toggleFeed: (id, enabled) => request.put(`/threat-intel/feeds/${id}/toggle`, null, { params: { enabled } }),
+  pullFeed: (code) => request.post(`/threat-intel/feeds/pull/${code}`),
+  hits: (params) => request.get('/threat-intel/hits', { params }),
+  overview: () => request.get('/threat-intel/overview'),
+  tactics: () => request.get('/threat-intel/attack-tactics'),
+  refresh: () => request.post('/threat-intel/refresh')
+}
+
 /** 多维度关联分析：跨设备事件链还原 */
 export const correlationApi = {
   chains: (params) => request.get('/correlation/chains', { params }),

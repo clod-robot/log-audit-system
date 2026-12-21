@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ThreatIocMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ThreatIoc">
+    <id column="id" property="id"/>
+    <result column="ioc_type" property="iocType"/>
+    <result column="ioc_value" property="iocValue"/>
+    <result column="confidence" property="confidence"/>
+    <result column="severity" property="severity"/>
+    <result column="source" property="source"/>
+    <result column="attack_tactic" property="attackTactic"/>
+    <result column="tags" property="tags"/>
+    <result column="expire_time" property="expireTime"/>
+    <result column="description" property="description"/>
+    <result column="enabled" property="enabled"/>
+    <result column="hit_count" property="hitCount"/>
+    <result column="last_hit_time" property="lastHitTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, ioc_type, ioc_value, confidence, severity, source, attack_tactic, tags, expire_time, description, enabled, hit_count, last_hit_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ThreatIoc">
+    INSERT INTO threat_ioc
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="iocType != null">ioc_type,</if>
+      <if test="iocValue != null">ioc_value,</if>
+      <if test="confidence != null">confidence,</if>
+      <if test="severity != null">severity,</if>
+      <if test="source != null">source,</if>
+      <if test="attackTactic != null">attack_tactic,</if>
+      <if test="tags != null">tags,</if>
+      <if test="expireTime != null">expire_time,</if>
+      <if test="description != null">description,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="hitCount != null">hit_count,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="iocValue != null">#{iocValue},</if>
+      <if test="iocType != null">#{iocType},</if>
+      <if test="confidence != null">#{confidence},</if>
+      <if test="severity != null">#{severity},</if>
+      <if test="source != null">#{source},</if>
+      <if test="attackTactic != null">#{attackTactic},</if>
+      <if test="tags != null">#{tags},</if>
+      <if test="expireTime != null">#{expireTime},</if>
+      <if test="description != null">#{description},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="hitCount != null">#{hitCount},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ThreatIoc">
+    UPDATE threat_ioc
+    <set>
+      <if test="iocType != null">ioc_type = #{iocType},</if>
+      <if test="iocValue != null">ioc_value = #{iocValue},</if>
+      <if test="confidence != null">confidence = #{confidence},</if>
+      <if test="severity != null">severity = #{severity},</if>
+      <if test="source != null">source = #{source},</if>
+      <if test="attackTactic != null">attack_tactic = #{attackTactic},</if>
+      <if test="tags != null">tags = #{tags},</if>
+      <if test="expireTime != null">expire_time = #{expireTime},</if>
+      <if test="description != null">description = #{description},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="lastHitTime != null">last_hit_time = #{lastHitTime},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE threat_ioc SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectByTypeValue" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    WHERE ioc_type = #{iocType} AND ioc_value = #{iocValue} AND deleted = 0
+    <![CDATA[ AND (expire_time IS NULL OR expire_time > NOW()) ]]>
+    LIMIT 1
+  </select>
+
+  <select id="selectByValues" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    WHERE ioc_type = #{iocType} AND deleted = 0 AND enabled = 1
+    <![CDATA[ AND (expire_time IS NULL OR expire_time > NOW()) ]]>
+    AND ioc_value IN
+    <foreach collection="values" item="v" open="(" separator="," close=")">#{v}</foreach>
+  </select>
+
+  <select id="selectDomains" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    WHERE ioc_type = 'domain' AND deleted = 0 AND enabled = 1
+    <![CDATA[ AND (expire_time IS NULL OR expire_time > NOW()) ]]>
+  </select>
+
+  <select id="selectAllEnabled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    WHERE deleted = 0 AND enabled = 1
+    <![CDATA[ AND (expire_time IS NULL OR expire_time > NOW()) ]]>
+  </select>
+
+  <!-- 幂等 upsert：唯一键 (ioc_type, ioc_value, deleted=0) 冲突时更新元数据，不覆盖命中计数 -->
+  <insert id="upsert" parameterType="com.audit.entity.ThreatIoc">
+    INSERT INTO threat_ioc
+      (id, ioc_type, ioc_value, confidence, severity, source, attack_tactic, tags, expire_time, description, enabled, hit_count, create_time, update_time, deleted)
+    VALUES
+      (#{id}, #{iocType}, #{iocValue}, #{confidence}, #{severity}, #{source}, #{attackTactic}, #{tags}, #{expireTime}, #{description}, #{enabled}, 0, NOW(), NOW(), 0)
+    ON DUPLICATE KEY UPDATE
+      confidence = VALUES(confidence),
+      severity = VALUES(severity),
+      source = VALUES(source),
+      attack_tactic = VALUES(attack_tactic),
+      tags = VALUES(tags),
+      expire_time = VALUES(expire_time),
+      description = VALUES(description),
+      enabled = VALUES(enabled),
+      update_time = NOW()
+  </insert>
+
+  <update id="incrementHit">
+    UPDATE threat_ioc SET hit_count = IFNULL(hit_count,0) + 1, last_hit_time = #{time} WHERE id = #{id}
+  </update>
+
+  <select id="searchPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM threat_ioc
+    <where>
+      deleted = 0
+      <if test="iocType != null and iocType != ''">AND ioc_type = #{iocType}</if>
+      <if test="source != null and source != ''">AND source = #{source}</if>
+      <if test="enabled != null">AND enabled = #{enabled}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR description LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+    ORDER BY create_time DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM threat_ioc
+    <where>
+      deleted = 0
+      <if test="iocType != null and iocType != ''">AND ioc_type = #{iocType}</if>
+      <if test="source != null and source != ''">AND source = #{source}</if>
+      <if test="enabled != null">AND enabled = #{enabled}</if>
+      <if test="keyword != null and keyword != ''">
+        AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR description LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+    </where>
+  </select>
+
+  <update id="deleteBySource">
+    UPDATE threat_ioc SET deleted = id WHERE source = #{source} AND deleted = 0
+  </update>
+
+  <select id="countByType" resultType="map">
+    SELECT ioc_type AS `key`, COUNT(*) AS cnt FROM threat_ioc
+    WHERE deleted = 0 AND enabled = 1 GROUP BY ioc_type
+  </select>
+
+  <select id="countByTactic" resultType="map">
+    SELECT attack_tactic AS `key`, COUNT(*) AS cnt FROM threat_ioc
+    WHERE deleted = 0 AND enabled = 1 AND attack_tactic IS NOT NULL AND attack_tactic != ''
+    GROUP BY attack_tactic ORDER BY cnt DESC
+  </select>
+
+</mapper>

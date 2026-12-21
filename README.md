@@ -12,7 +12,7 @@
 |---|---|
 | 后端 | Java 21、Spring Boot 3.2.12、Spring Security、MyBatis、Netty、Spring Kafka、Redis、EasyExcel、POI、PDFBox、snmp4j、JSch |
 | 前端 | Vue 3、Vite 6、Element Plus、Pinia、Vue Router、Axios、ECharts |
-| 存储 | MySQL 8、Redis、Kafka（KRaft）、可选 Elasticsearch / ClickHouse 分层存储 |
+| 存储 | MySQL 8、Redis、Kafka（KRaft）、可选 Elasticsearch（全文检索版）；精简版仅 MySQL+Kafka+Redis |
 | 运维 | Jenkins、Nginx、systemd、蓝绿部署脚本、SSE 实时推送 |
 
 ---
@@ -54,26 +54,32 @@
 - 响应编排器（`ResponseOrchestrator`）与执行记录（`ResponseExecution`）。
 - 支持封禁 IP、通知推送、工单联动等动作。
 
-### 7. 合规管理
+### 7. 威胁情报（P0）
+- IOC 指标库（ip/domain/url/md5/sha256）+ 内存匹配引擎（精确 + 域名后缀），命中按置信度/风险分阈值提权告警并留痕。
+- 情报源拉取（abuse.ch URLhaus/Feodo/SSLBL、CISA KEV、OTX），统一走防 DNS rebinding 的安全出站客户端；默认关闭，需放通出站白名单。
+- 批量导入（纯文本 / CSV / JSON · OTX / STIX 2.1）、200+ 内置规则 ATT&CK 战术映射与覆盖度报表。
+- 详见 [`docs/威胁情报与ATT&CK落地说明.md`](./docs/威胁情报与ATT&CK落地说明.md)。
+
+### 8. 合规管理
 - 合规标准 / 检查项 / 评估记录（`ComplianceStandard` / `ComplianceCheck` / `ComplianceAssessment`）。
 - 合规评估器（`ComplianceEvaluator`）按规则集自动打分。
 
-### 8. 报表中心
+### 9. 报表中心
 - 报表模板、`ReportDataService` 数据聚合、PDF（`PdfReportGenerator`）/ Word（`WordReportGenerator`）导出。
 - 自定义报表设计器（`CustomReportDesigner`）。
 - 定时任务生成与归档。
 
-### 9. 资产管理
+### 10. 资产管理
 - 资产台账（`Asset`）、资产生命周期（`AssetLifecycleLog`）、资产自动发现（云资源 / 日志源）。
 - 分级分权（数据权限 `DataScope`，RBAC `SysUser` / `SysRole`）。
 
-### 10. 存储生命周期
+### 11. 存储生命周期
 - 分层存储策略（Hot / Warm / Cold / Frozen），设计模式 Strategy + Decorator + Chain 实现。
 - 冷热数据物理介质隔离、ILM 策略（`IlmPolicyBuilder`）。
 - 归档（`ArchiveService`）、备份（本地 / NFS / FTP）、保留策略（`RetentionPolicyService`）、容量监控。
 - 完整性校验：Hash 链（`HashChain`）防篡改、Gzip 压缩、列式 / 字典 / 差分编码。
 
-### 11. 系统管理与安全
+### 12. 系统管理与安全
 - 认证授权：JWT + 验证码（`CaptchaService`）、Token 黑名单、会话空闲超时。
 - **登录防爆破**：Redis（`audit:loginfail:*`）记录失败次数，支持按 IP / 账号 / 来源 IP 多维判定，1 小时内 5 次失败全屏蓝底阻断并倒计时，管理员可解锁。
 - 可信代理 XFF 解析（`ClientIpResolver`），拒绝全放行配置。
@@ -82,7 +88,7 @@
 - 系统设置热更新（`RuntimeSettings` / `SettingsBootstrap`），统一时区。
 - 健康探针：`/api/health/live`、`/api/health/ready` 探测 DB / Redis。
 
-### 12. 集群与部署
+### 13. 集群与部署
 - 集群节点心跳（`ClusterNode` / `ClusterHeartbeat`）。
 - **蓝绿部署**（`deploy_bluegreen.py`）：临时端口预热 → 健康探针 → Nginx 切流 → 失败回滚，补丁式升级几乎无需重启。
 - **补丁式热升级**：Redis 分布式锁避免并发升级，主进程与采集进程解耦。
@@ -147,7 +153,7 @@ java -jar backend/target/log-audit-system.jar
 
 - `backend/` — Spring Boot 后端源码与 MyBatis 映射
 - `frontend/` — Vue 3 前端源码
-- `infra/` — Docker Compose、MySQL / ES / ClickHouse / Logstash / Filebeat 配置
+- `infra/` — Docker Compose（精简版 `docker-compose.lite.yml` / 全文检索版 `docker-compose.full.yml` / IK 覆盖 `docker-compose.ik.yml`）、MySQL / ES 配置
 - `deploy/` — 部署脚本、蓝绿发布、运维工具
 - `docs/` — 部署文档、安全审计报告、架构设计文档
 

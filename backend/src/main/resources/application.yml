@@ -149,6 +149,24 @@ audit:
     # audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写）
     # 仅当仍有外部 Logstash 消费者时设为 true
     raw-channel-enabled: ${AUDIT_RAW_CHANNEL_ENABLED:false}
+  # ============ 威胁情报（P0）============
+  # 默认全部关闭：生产需先确认出站白名单放通情报源域名，再显式开启
+  threat-intel:
+    # IOC 匹配与提权总开关
+    enabled: ${AUDIT_THREAT_INTEL_ENABLED:false}
+    # 命中提权的最低置信度 / 最低风险分
+    min-confidence: ${AUDIT_TI_MIN_CONFIDENCE:70}
+    min-risk-score: ${AUDIT_TI_MIN_RISK:60}
+    # 同一 IOC+事件 去重窗口（秒）
+    dedup-window-seconds: ${AUDIT_TI_DEDUP_WINDOW:300}
+    # 匹配缓存刷新间隔（秒）
+    cache-refresh-seconds: ${AUDIT_TI_CACHE_REFRESH:60}
+    # 自动拉取情报源（默认关；开启前须放通出站白名单并配置好鉴权）
+    feed-pull-enabled: ${AUDIT_TI_FEED_PULL:false}
+    pull-timeout-ms: ${AUDIT_TI_PULL_TIMEOUT_MS:30000}
+    # 命中记录保留天数（0 不清理）
+    hit-retention-days: ${AUDIT_TI_HIT_RETENTION_DAYS:90}
+    alert-type: ${AUDIT_TI_ALERT_TYPE:威胁情报命中}
   # 前端允许的 Origin 白名单，生产必须配置为真实域名
   cors.allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   # 可信反向代理（精确 IP 或 CIDR）：只有来自这些地址的请求才采信 X-Forwarded-For，
