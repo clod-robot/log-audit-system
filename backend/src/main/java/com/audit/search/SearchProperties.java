@@ -38,12 +38,74 @@ public class SearchProperties {
      *  仅当仍有外部 Logstash 等消费者时设为 true */
     private boolean rawChannelEnabled = false;
 
+    // ===== P1 单节点保守配置：按周索引 + 分片/副本 + ILM =====
+    /** 每个周索引的主分片数。单节点保守默认 3（每周约 133GB / 3 ≈ 44GB/片，落在 ES 推荐 30~50GB） */
+    private int esShards = 3;
+    /** 副本数。单节点无副本意义，默认 0；多节点可设 1 做高可用（磁盘翻倍） */
+    private int esReplicas = 0;
+    /** 索引粒度：week（默认，52 索引/年）/ month（12 索引/年）。仅影响新建索引命名 */
+    private String esIndexGranularity = "week";
+    /** 日志保留天数，交给 ILM delete 阶段按索引创建时间清理；默认 365（合规 ≥180 天） */
+    private int esRetentionDays = 365;
+    /** 是否创建并绑定 ILM 生命周期策略（hot + delete 两阶段，单节点不做跨介质 allocate） */
+    private boolean esIlmEnabled = true;
+
     public boolean isRawChannelEnabled() {
         return rawChannelEnabled;
     }
 
     public void setRawChannelEnabled(boolean rawChannelEnabled) {
         this.rawChannelEnabled = rawChannelEnabled;
+    }
+
+    public int getEsShards() {
+        return esShards;
+    }
+
+    public void setEsShards(int esShards) {
+        this.esShards = esShards;
+    }
+
+    public int getEsReplicas() {
+        return esReplicas;
+    }
+
+    public void setEsReplicas(int esReplicas) {
+        this.esReplicas = esReplicas;
+    }
+
+    public String getEsIndexGranularity() {
+        return esIndexGranularity;
+    }
+
+    public void setEsIndexGranularity(String esIndexGranularity) {
+        this.esIndexGranularity = esIndexGranularity;
+    }
+
+    public int getEsRetentionDays() {
+        return esRetentionDays;
+    }
+
+    public void setEsRetentionDays(int esRetentionDays) {
+        this.esRetentionDays = esRetentionDays;
+    }
+
+    public boolean isEsIlmEnabled() {
+        return esIlmEnabled;
+    }
+
+    public void setEsIlmEnabled(boolean esIlmEnabled) {
+        this.esIlmEnabled = esIlmEnabled;
+    }
+
+    /** 写别名：检索读别名覆盖全部周索引；写入只走写别名（指向当前周索引） */
+    public String getEsWriteAlias() {
+        return esIndex + "-write";
+    }
+
+    /** ILM 策略名（与索引别名绑定，便于多套系统共存） */
+    public String getEsIlmPolicy() {
+        return esIndex + "-ilm";
     }
 
     public String getEngine() {

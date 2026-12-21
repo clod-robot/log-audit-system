@@ -149,6 +149,20 @@ audit:
     # audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写）
     # 仅当仍有外部 Logstash 消费者时设为 true
     raw-channel-enabled: ${AUDIT_RAW_CHANNEL_ENABLED:false}
+    # ===== P1 单节点保守配置（按周索引 + 分片 + ILM）=====
+    # 每索引主分片数：单节点保守 3（每周约133GB/3≈44GB/片）；多节点可按需调大
+    es-shards: ${AUDIT_ES_SHARDS:3}
+    # 副本数：单节点 0；多节点高可用设 1（磁盘翻倍）
+    es-replicas: ${AUDIT_ES_REPLICAS:0}
+    # 索引粒度：week（52索引/年，删除粒度≤7天）/ month（12索引/年）
+    es-index-granularity: ${AUDIT_ES_INDEX_GRANULARITY:week}
+    # 日志保留天数：ILM delete 阶段按索引创建时间清理；法定 ≥180 天
+    es-retention-days: ${AUDIT_ES_RETENTION_DAYS:365}
+    # 是否创建并绑定 ILM 策略（hot + delete，单节点不做跨介质 allocate）
+    es-ilm-enabled: ${AUDIT_ES_ILM_ENABLED:true}
+    # 按周滚动检查 / ILM 关闭时兜底清理的定时表达式（默认每天凌晨）
+    es-rollover-cron: ${AUDIT_ES_ROLLOVER_CRON:0 5 1 * * ?}
+    es-cleanup-cron: ${AUDIT_ES_CLEANUP_CRON:0 35 1 * * ?}
   # ============ 威胁情报（P0）============
   # 默认全部关闭：生产需先确认出站白名单放通情报源域名，再显式开启
   threat-intel:

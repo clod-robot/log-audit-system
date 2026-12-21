@@ -84,6 +84,38 @@ class EsIndexManagerTemplateTest {
     }
 
     @Test
+    void configurableShardsReplicasAndIlmBoundInTemplate() throws Exception {
+        Map<String, Object> t = parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false, 3, 0, "audit-log-ilm"));
+        Map<String, Object> settings = map(t.get("settings"));
+        assertEquals(3, settings.get("number_of_shards"));
+        assertEquals(0, settings.get("number_of_replicas"));
+        assertEquals("audit-log-ilm", settings.get("index.lifecycle.name"));
+
+        // 副本数可配置；ILM 关闭时不写 lifecycle
+        Map<String, Object> replicated = map(parse(EsIndexManager.buildIndexTemplate(
+                EsAnalyzer.NGRAM, false, 6, 1, null)).get("settings"));
+        assertEquals(6, replicated.get("number_of_shards"));
+        assertEquals(1, replicated.get("number_of_replicas"));
+        assertFalse(replicated.containsKey("index.lifecycle.name"));
+    }
+
+    @Test
+    void illegalShardsFallbackToOne() throws Exception {
+        Map<String, Object> settings = map(parse(EsIndexManager.buildIndexTemplate(
+                EsAnalyzer.NGRAM, false, 0, -1, null)).get("settings"));
+        assertEquals(1, settings.get("number_of_shards"));
+        assertEquals(0, settings.get("number_of_replicas"));
+    }
+
+    @Test
+    void weeklyIndexNameEncodesAnalyzerAndWeek() {
+        String n = EsIndexManager.newWeeklyIndexName("audit-log-fulltext", EsAnalyzer.NGRAM, "2026W52");
+        assertTrue(n.startsWith("audit-log-fulltext-ngram-2026W52-"), n);
+        assertEquals(EsAnalyzer.NGRAM, EsAnalyzer.fromIndexName(n));
+        assertTrue(n.matches(".*-2026W52-\\d{6}$"), n);
+    }
+
+    @Test
     void pluginNamesExtractedFromNodesPluginsResponse() {
         Map<String, Object> resp = Map.of("nodes", Map.of("n1", Map.of("plugins", List.of(
                 Map.of("name", "analysis-ik", "version", "8.12.2"),

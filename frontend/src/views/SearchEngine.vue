@@ -3,7 +3,7 @@
     <div class="page-head">
       <div>
         <h2>检索引擎</h2>
-        <p class="page-sub">检索与写入统一走索引别名；切换分词器采用蓝绿重建 + 原子切别名，不停服务，切换前旧索引持续可用。</p>
+        <p class="page-sub">按周索引 + 读写别名 + ILM；检索走读别名覆盖全部周索引，写入只落当前周索引。切换分词器只影响新索引，历史索引保留原分词器，零重建不停服务。</p>
       </div>
       <el-button :icon="Refresh" :loading="loading" @click="load">刷新状态</el-button>
     </div>
@@ -24,17 +24,32 @@
           </div>
         </div>
         <div class="card">
-          <div class="card-label">检索别名</div>
+          <div class="card-label">读别名（检索）</div>
           <div class="card-value mono">{{ es.alias || status.index || '-' }}</div>
-          <div class="card-sub">检索 / 写入统一入口</div>
+          <div class="card-sub">覆盖全部 {{ es.indexCount ?? 0 }} 个周索引</div>
         </div>
         <div class="card">
-          <div class="card-label">当前物理索引</div>
+          <div class="card-label">写别名（写入）</div>
+          <div class="card-value mono">{{ es.writeAlias || '-' }}</div>
+          <div class="card-sub">仅指向当前周索引</div>
+        </div>
+        <div class="card">
+          <div class="card-label">当前周索引</div>
           <div class="card-value mono small">{{ es.activeIndex || '尚未创建' }}</div>
           <div class="card-sub">
             <el-tag v-if="es.legacyLayout" size="small" type="warning">旧版布局（待迁移）</el-tag>
-            <span v-else>当前分词器：{{ analyzerLabel(es.activeAnalyzer) }}</span>
+            <span v-else>分词器：{{ analyzerLabel(es.activeAnalyzer) }} · 周期 {{ es.currentWeek || '-' }}</span>
           </div>
+        </div>
+        <div class="card">
+          <div class="card-label">分片 / 副本</div>
+          <div class="card-value">{{ es.shards ?? '-' }} / {{ es.replicas ?? '-' }}</div>
+          <div class="card-sub">粒度 {{ es.indexGranularity || '-' }} · 留存 {{ es.retentionDays ?? '-' }} 天</div>
+        </div>
+        <div class="card">
+          <div class="card-label">ILM 生命周期</div>
+          <div class="card-value">{{ es.ilmEnabled ? '已启用' : '未启用' }}</div>
+          <div class="card-sub mono">{{ es.ilmPolicy || '-' }}</div>
         </div>
         <div class="card">
           <div class="card-label">IK 插件</div>
@@ -48,15 +63,15 @@
         description="当前检索与写入仍可用。执行下方「重建并切换」会从 MySQL 全量回灌到新物理索引并迁移到别名架构；迁移切换瞬间有毫秒级窗口，仅发生一次。" />
 
       <div class="panel">
-        <div class="panel-title">切换分词器（蓝绿重建）</div>
+        <div class="panel-title">切换分词器（只影响新索引）</div>
         <p class="panel-desc">
-          分词器是索引级设置，Elasticsearch 不支持原地修改。提交后将：新建物理索引
-          <span class="mono">{{ es.alias || status.index }}-{analyzer}-{时间戳}</span> → MySQL 全量回灌 → 追平增量 →
-          原子切换别名 → 删除旧索引。全程异步，可按下方进度查看。
+          分词器是索引级设置，Elasticsearch 不支持原地修改。提交后将更新目标分词器并立即滚动一个新周索引，
+          新数据用新分词器；<b>历史索引保留原分词器、仍可检索</b>，全程不重建、不停服务。
+          如需让历史数据也换分词器，只能走全量重建（从 MySQL 短留期恢复，成本高，不推荐）。
         </p>
         <el-radio-group v-model="selectedAnalyzer" class="analyzer-group">
           <el-radio v-for="a in es.analyzers || []" :key="a.value" :label="a.value"
-            :disabled="!a.available || running" border class="analyzer-item">
+            :disabled="!a.available || submitting" border class="analyzer-item">
             <span class="analyzer-name mono">{{ a.value }}</span>
             <span class="analyzer-label">{{ a.label }}</span>
             <el-tag v-if="!a.available" size="small" type="info">需安装 IK 插件</el-tag>
@@ -64,33 +79,23 @@
           </el-radio>
         </el-radio-group>
         <div class="actions">
-          <el-button type="primary" :loading="submitting" :disabled="running || !selectedAnalyzer" @click="submitRebuild">
-            {{ running ? '重建进行中…' : (es.legacyLayout ? '重建并迁移到别名架构' : '开始重建并切换') }}
+          <el-button type="primary" :loading="submitting" :disabled="submitting || !selectedAnalyzer" @click="submitSwitch">
+            切换并滚动新索引
           </el-button>
-          <span class="hint">重建与切换期间检索、采集、写入均不中断；回灌数据来自权威源 MySQL。</span>
+          <span class="hint">切换只影响新索引，历史数据与检索不中断；无需全量回灌 MySQL。</span>
         </div>
       </div>
 
-      <div class="panel" v-if="showProgress">
-        <div class="panel-title">重建进度</div>
-        <div class="progress-head">
-          <el-tag :type="phaseType(es.phase)" size="large">{{ phaseText(es.phase) }}</el-tag>
-          <span class="progress-msg">{{ es.message || '-' }}</span>
+      <div class="panel">
+        <div class="panel-title">周索引列表</div>
+        <div class="index-list">
+          <el-tag v-for="idx in es.indices || []" :key="idx" class="index-tag"
+            :type="idx === es.activeIndex ? 'success' : 'info'" size="small" effect="plain">
+            {{ idx }}
+          </el-tag>
+          <span v-if="!(es.indices || []).length" class="hint">尚无索引（首次写入或启动后自动创建）</span>
         </div>
-        <el-progress :percentage="progressPercent" :stroke-width="10"
-          :indeterminate="!!es.running"
-          :status="es.phase === 'FAILED' ? 'exception' : (es.phase === 'DONE' ? 'success' : undefined)" />
-        <el-descriptions :column="3" border size="small" class="progress-meta">
-          <el-descriptions-item label="目标分词器">{{ es.targetAnalyzer || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="目标物理索引"><span class="mono">{{ es.targetIndex || '-' }}</span></el-descriptions-item>
-          <el-descriptions-item label="旧物理索引"><span class="mono">{{ es.previousIndex || '-' }}</span></el-descriptions-item>
-          <el-descriptions-item label="已处理条数">{{ es.processed ?? 0 }}</el-descriptions-item>
-          <el-descriptions-item label="其中追平条数">{{ es.catchupProcessed ?? 0 }}</el-descriptions-item>
-          <el-descriptions-item label="游标 lastId">{{ es.lastId ?? 0 }}</el-descriptions-item>
-          <el-descriptions-item label="开始时间">{{ fmtTime(es.startedAt) }}</el-descriptions-item>
-          <el-descriptions-item label="结束时间">{{ fmtTime(es.finishedAt) }}</el-descriptions-item>
-          <el-descriptions-item label="最近结果">{{ es.lastResult || '-' }}</el-descriptions-item>
-        </el-descriptions>
+        <p class="hint" style="margin-top:10px">读别名覆盖以上全部索引；写入只落当前周索引（绿色）；过期索引由 ILM 按 {{ es.retentionDays ?? 365 }} 天自动删除。</p>
       </div>
 
       <div class="panel">
@@ -98,7 +103,7 @@
         <div class="stats">
           <span>已写入 ES：<b>{{ es.writer?.indexedTotal ?? 0 }}</b> 条</span>
           <span>写入失败：<b>{{ es.writer?.failedTotal ?? 0 }}</b> 条</span>
-          <span>配置分词器：<b class="mono">{{ es.configuredAnalyzer || '-' }}</b>（重启默认值，不影响当前索引）</span>
+          <span>目标分词器：<b class="mono">{{ es.configuredAnalyzer || '-' }}</b>（新索引用；重启后由 AUDIT_ES_ANALYZER 决定）</span>
         </div>
       </div>
     </template>
@@ -106,7 +111,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { searchApi } from '@/api'
@@ -116,22 +121,6 @@ const ANALYZER_NAMES = {
   ik_smart: 'IK 智能分词（词级精度）',
   ik_max_word: 'IK 最细粒度分词（召回优先）'
 }
-const PHASE_TEXT = {
-  IDLE: '空闲',
-  QUEUED: '已提交',
-  PREPARING: '准备建索引',
-  BUILDING: '全量回灌',
-  CATCHUP: '追平增量',
-  SWITCHING: '原子切换别名',
-  RECONCILING: '补齐边界增量',
-  DONE: '已完成',
-  FAILED: '失败'
-}
-const PHASE_TYPE = {
-  IDLE: 'info',
-  DONE: 'success',
-  FAILED: 'danger'
-}
 
 const loading = ref(false)
 const submitting = ref(false)
@@ -139,44 +128,14 @@ const loaded = ref(false)
 const selectedAnalyzer = ref('')
 const status = reactive({ engine: '', engineName: '', available: false })
 const es = ref({ analyzers: [], writer: {} })
-let pollTimer = null
 
 const isEs = computed(() => status.engine === 'elasticsearch')
-const running = computed(() => !!es.value.running)
-const showProgress = computed(() => running.value || (es.value.phase && es.value.phase !== 'IDLE'))
-const progressPercent = computed(() => {
-  if (es.value.phase === 'DONE' || es.value.phase === 'FAILED') return 100
-  return running.value ? 50 : 0
-})
 
 function analyzerLabel(code) {
   return ANALYZER_NAMES[code] || code || '-'
 }
-function phaseText(p) {
-  return PHASE_TEXT[p] || p || '-'
-}
-function phaseType(p) {
-  return PHASE_TYPE[p] || 'warning'
-}
-function fmtTime(ms) {
-  if (!ms) return '-'
-  const d = new Date(ms)
-  const p = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
-}
 
-function clearPoll() {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-function schedulePoll() {
-  if (pollTimer) return
-  pollTimer = setInterval(() => loadEs(true), 1500)
-}
-
-async function loadEs(silent = false) {
+async function loadEs() {
   try {
     const res = await searchApi.esStatus()
     const d = res.data || {}
@@ -186,11 +145,8 @@ async function loadEs(silent = false) {
       const opt = (d.analyzers || []).find(a => a.value === active && a.available)
       selectedAnalyzer.value = opt ? opt.value : ((d.analyzers || []).find(a => a.available)?.value || active)
     }
-    if (d.running) schedulePoll()
-    else clearPoll()
   } catch (e) {
-    clearPoll()
-    if (!silent) { /* 具体错误由请求拦截器提示 */ }
+    /* 具体错误由请求拦截器提示 */
   }
 }
 
@@ -204,7 +160,6 @@ async function load() {
     if (d.engine === 'elasticsearch') {
       await loadEs()
     } else {
-      clearPoll()
       es.value = { analyzers: [], writer: {} }
     }
   } catch (e) {
@@ -214,15 +169,14 @@ async function load() {
   }
 }
 
-async function submitRebuild() {
+async function submitSwitch() {
   const target = selectedAnalyzer.value
   if (!target) return
-  const action = es.value.legacyLayout ? '重建并迁移到别名架构' : '重建并原子切换'
   try {
     await ElMessageBox.confirm(
-      `将按分词器「${target}」从 MySQL 全量构建新索引并${action}。切换前旧索引持续可检索，数据不会丢失。是否继续？`,
+      `将切换分词器为「${target}」并滚动一个新周索引：新数据用新分词器，历史索引保留原分词器、仍可检索。全程不重建、不停服务。是否继续？`,
       '切换分词器',
-      { confirmButtonText: '开始重建', cancelButtonText: '取消', type: 'warning' }
+      { confirmButtonText: '确认切换', cancelButtonText: '取消', type: 'warning' }
     )
   } catch {
     return
@@ -230,8 +184,8 @@ async function submitRebuild() {
   submitting.value = true
   try {
     const res = await searchApi.reanalyze(target)
-    ElMessage.success(res.data?.message || '重建任务已提交')
-    await loadEs(true)
+    ElMessage.success(res.data?.message || '分词器已切换')
+    await loadEs()
   } catch (e) {
     // 请求拦截器已提示（400/409 等）
   } finally {
@@ -240,7 +194,6 @@ async function submitRebuild() {
 }
 
 onMounted(load)
-onUnmounted(clearPoll)
 </script>
 
 <style scoped>
@@ -266,9 +219,8 @@ onUnmounted(clearPoll)
 .analyzer-label { color: #606266; font-size: 13px; }
 .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .hint { font-size: 12px; color: #909399; }
-.progress-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.progress-msg { font-size: 13px; color: #606266; }
-.progress-meta { margin-top: 14px; }
+.index-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.index-tag { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .stats { display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: #606266; }
 .stats b { color: #303133; }
 </style>

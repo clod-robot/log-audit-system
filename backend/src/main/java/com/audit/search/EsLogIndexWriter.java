@@ -86,10 +86,12 @@ public class EsLogIndexWriter implements LogIndexWriter {
     private void bulk(List<AuditLog> chunk) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         String newline = "\n";
+        // 写入走写别名：始终指向当前周索引；按周滚动后新数据自动落到新索引
+        String writeTarget = props.getEsWriteAlias();
         for (AuditLog e : chunk) {
             String id = e.getEventId() != null ? e.getEventId() : String.valueOf(e.getId());
             Map<String, Object> action = Map.of("index", Map.of(
-                    "_index", props.getEsIndex(), "_id", id));
+                    "_index", writeTarget, "_id", id));
             out.write(docMapper.objectMapper().writeValueAsBytes(action));
             out.write(newline.getBytes(StandardCharsets.UTF_8));
             out.write(docMapper.objectMapper().writeValueAsBytes(docMapper.toDocument(e)));

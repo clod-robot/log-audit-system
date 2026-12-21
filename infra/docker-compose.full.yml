@@ -82,6 +82,8 @@ services:
       - ./kafka/data:/var/lib/kafka/data
 
   # ---------------- Elasticsearch 8.x（全文检索）----------------
+  # P1 单节点保守配置：日增1000万/留存1年，按周索引+ILM，磁盘建议≥10TB（详见 docs/单节点容量规划与落地.md）
+  # 堆内存：单节点建议 ≤31GB（保留压缩指针），按机器内存调整 ES_HEAP_SIZE；默认 2g 便于小规模起步
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.12.2
     container_name: audit-es
@@ -90,7 +92,7 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=${ES_SECURITY_ENABLED:-false}
       - ELASTIC_PASSWORD=${ES_ELASTIC_PASSWORD:?请在 .env 中设置 ES_ELASTIC_PASSWORD}
-      - ES_JAVA_OPTS=-Xms1g -Xmx1g
+      - ES_JAVA_OPTS=-Xms${ES_HEAP_SIZE:-2g} -Xmx${ES_HEAP_SIZE:-2g}
       - TZ=Asia/Shanghai
     ports:
       - "127.0.0.1:9200:9200"

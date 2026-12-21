@@ -13,8 +13,10 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.IsoFields;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,33 +67,149 @@ public class EsIndexManager {
         }
     }
 
-    /** 启动初始化：确保别名为统一检索入口；旧版无别名布局继续可用，待重建时迁移 */
+    /** 启动初始化：确保 ILM 就绪、按周索引与读写别名就绪；旧版无别名布局保持原样，待重建迁移 */
     public void ensureReady() throws IOException {
+        if (props.isEsIlmEnabled()) {
+            ensureIlmPolicy();
+        }
         String alias = alias();
-        EsAnalyzer configured = configuredAnalyzer();
-        if (aliasExists(alias)) {
-            String current = currentAliasTarget(alias);
-            log.info("[ES] 别名 {} 已就绪 -> 物理索引 {}（配置分词器 {}）", alias, current, configured.code());
+        // 旧版同名具体索引（无别名架构）：保持单索引读写，不自动迁移，避免删除数据；
+        // 但补建写别名指向它，保证写入器统一走写别名不会失败
+        if (indexExists(alias) && !aliasExists(alias)) {
+            String writeAlias = props.getEsWriteAlias();
+            if (!aliasExists(writeAlias)) {
+                addAlias(writeAlias, alias);
+            }
+            log.warn("[ES] 检测到旧版具体索引 {}（未使用别名架构）。检索/写入继续走单索引（写别名 {} 已指向它）；"
+                    + "执行一次重建可迁移到按周别名架构并启用滚动与 ILM", alias, writeAlias);
             return;
         }
-        if (indexExists(alias)) {
-            log.warn("[ES] 检测到旧版具体索引 {}（未使用别名架构）。检索/写入继续可用；"
-                    + "请在「检索引擎」页执行一次重建以启用别名架构与可配置分词器", alias);
-            return;
+        rolloverIfNeeded();
+        log.info("[ES] 索引就绪：读别名 {} -> [{}]，写别名 {} -> {}，配置分词器 {}",
+                alias, String.join(", ", listIndices(alias)), props.getEsWriteAlias(),
+                currentAliasTarget(props.getEsWriteAlias()), configuredAnalyzer().code());
+    }
+
+    /** 当前 ISO 周键，如 2026W52（按自然周滚动，删除粒度 ≤7 天） */
+    static String currentWeekKey() {
+        LocalDate d = LocalDate.now();
+        return String.format("%04dW%02d", d.get(IsoFields.WEEK_BASED_YEAR),
+                d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
+    }
+
+    /** 按周物理索引命名：{alias}-{analyzer}-{yyyy}W{ww}-{HHmmss}（含 analyzer 便于反推与排障） */
+    static String newWeeklyIndexName(String alias, EsAnalyzer analyzer, String week) {
+        return alias + "-" + analyzer.code() + "-" + week + "-"
+                + LocalDateTime.now().format(DateTimeFormatter.ofPattern("HHmmss"));
+    }
+
+    /** 创建/更新 ILM 策略（幂等）：hot 立即活跃，索引创建 retentionDays 天后 delete。单节点不做跨介质 allocate */
+    public void ensureIlmPolicy() throws IOException {
+        String policy = props.getEsIlmPolicy();
+        int days = Math.max(180, props.getEsRetentionDays());
+        String body = """
+                {
+                  "policy": {
+                    "phases": {
+                      "hot": { "min_age": "0ms", "actions": { "set_priority": { "priority": 100 } } },
+                      "delete": { "min_age": "%dd", "actions": { "delete": {} } }
+                    }
+                  }
+                }
+                """.formatted(days);
+        Request req = new Request("PUT", "/_ilm/policy/" + policy);
+        req.setJsonEntity(body);
+        restClient.performRequest(req);
+        log.info("[ES] ILM 策略 {} 就绪（索引创建 {} 天后删除，法定基线 180 天）", policy, days);
+    }
+
+    /**
+     * 按周滚动：当前写索引不是本周（或不存在的首次启动）时创建新周索引，
+     * 读别名加入新索引、写别名原子切换到新索引；旧周索引保留在读别名里供历史检索，由 ILM 清理。
+     * 由启动与定时服务重复调用，天然幂等。
+     */
+    public synchronized String rolloverIfNeeded() throws IOException {
+        String alias = alias();
+        String writeAlias = props.getEsWriteAlias();
+        String week = currentWeekKey();
+        String currentWrite = currentAliasTarget(writeAlias);
+        EsAnalyzer configured = configuredAnalyzer();
+        if (currentWrite != null && currentWrite.contains(week)) {
+            // 同一周：仅当当前写索引分词器已等于目标分词器时无需滚动；
+            // 切换分词器后检测不一致，立即滚动一个新索引（历史索引保留在读别名，不受影响）
+            EsAnalyzer active = detectAnalyzer(currentWrite);
+            if (active == configured) {
+                ensureReadAliasContains(alias, currentWrite);
+                return currentWrite;
+            }
+            log.info("[ES] 检测到分词器变更 {} -> {}，滚动新索引使新数据生效（历史索引不变）",
+                    active == null ? "?" : active.code(), configured.code());
         }
         if (configured.requiresIkPlugin() && !ikInstalled()) {
-            log.warn("[ES] 配置分词器 {} 需要 analysis-ik 插件，但当前 ES 未检测到该插件；"
-                    + "请安装插件后执行重建，或将 AUDIT_ES_ANALYZER 改回 ngram", configured.code());
-            return;
+            log.warn("[ES] 分词器 {} 需要 analysis-ik 插件但当前未安装，本次滚动跳过，继续写旧索引", configured.code());
+            return currentWrite;
         }
-        String physical = newPhysicalIndexName(alias, configured);
+        String physical = newWeeklyIndexName(alias, configured, week);
         createPhysicalIndex(physical, configured, false);
-        addAlias(alias, physical);
-        log.info("[ES] 初始化完成：创建物理索引 {}（分词器 {}）并绑定别名 {}", physical, configured.code(), alias);
+
+        List<Map<String, Object>> actions = new ArrayList<>();
+        actions.add(Map.of("add", Map.of("index", physical, "alias", alias))); // 读别名覆盖新索引
+        if (currentWrite != null) {
+            actions.add(Map.of("remove", Map.of("index", currentWrite, "alias", writeAlias)));
+        }
+        Map<String, Object> addWrite = new LinkedHashMap<>();
+        addWrite.put("index", physical);
+        addWrite.put("alias", writeAlias);
+        addWrite.put("is_write_index", true);
+        actions.add(Map.of("add", addWrite));
+        Request req = new Request("POST", "/_aliases");
+        req.setJsonEntity(json.writeValueAsString(Map.of("actions", actions)));
+        restClient.performRequest(req);
+        log.info("[ES] 按周滚动完成：周期 {}，新索引 {}（分词器 {}，分片 {}，副本 {}），读/写别名已更新",
+                week, physical, configured.code(), props.getEsShards(), props.getEsReplicas());
+        return physical;
+    }
+
+    /** 确保读别名包含指定索引（幂等；已含时跳过） */
+    private void ensureReadAliasContains(String alias, String index) throws IOException {
+        if (!listIndices(alias).contains(index)) {
+            Request req = new Request("POST", "/_aliases");
+            req.setJsonEntity(json.writeValueAsString(Map.of("actions",
+                    List.of(Map.of("add", Map.of("index", index, "alias", alias))))));
+            restClient.performRequest(req);
+        }
+    }
+
+    /** 读别名（或具体索引）下的全部物理索引名 */
+    public List<String> listIndices(String aliasOrIndex) {
+        try {
+            Response resp = restClient.performRequest(new Request("GET", "/_alias/" + aliasOrIndex));
+            Map<String, Object> m = readMap(resp);
+            return (m == null || m.containsKey("error")) ? List.of() : new ArrayList<>(m.keySet());
+        } catch (Exception e) {
+            log.debug("[ES] 列出索引 {} 失败: {}", aliasOrIndex, e.getMessage());
+            return List.of();
+        }
     }
 
     public String alias() {
         return props.getEsIndex();
+    }
+
+    /**
+     * 切换目标分词器：只影响新索引（更新运行期配置，触发一次滚动让新索引用新分词器）；
+     * 历史索引保留原分词器、仍可检索，全程不重建、不停服务。
+     */
+    public synchronized String switchAnalyzer(String analyzerRaw) throws IOException {
+        EsAnalyzer target = EsAnalyzer.parse(analyzerRaw);
+        if (target.requiresIkPlugin() && !ikInstalled()) {
+            throw new IllegalStateException("分词器 " + target.code()
+                    + " 需要 ES 安装 analysis-ik 插件（版本须与 ES 一致），当前未检测到该插件");
+        }
+        props.setEsAnalyzer(target.code());
+        String physical = rolloverIfNeeded();
+        log.info("[ES] 分词器已切换为 {}（仅影响新索引 {}，历史索引保持不变）", target.code(), physical);
+        return physical;
     }
 
     /** 配置的分词器（非法值记录告警并回退 ngram，保证启动不中断） */
@@ -104,8 +222,15 @@ public class EsIndexManager {
         }
     }
 
-    /** 当前实际生效的分词器：别名指向的物理索引 > 旧版索引（ngram）> 配置值 */
+    /** 当前实际生效的分词器：写别名指向的当前索引 > 读别名目标 > 旧版索引（ngram）> 配置值 */
     public EsAnalyzer effectiveAnalyzer() {
+        String write = currentAliasTarget(props.getEsWriteAlias());
+        if (write != null) {
+            EsAnalyzer active = detectAnalyzer(write);
+            if (active != null) {
+                return active;
+            }
+        }
         String alias = alias();
         String target = currentAliasTarget(alias);
         if (target != null) {
@@ -128,6 +253,18 @@ public class EsIndexManager {
      * @param bulkBuild 大批量灌入期间关闭自动刷新（refresh_interval=-1），完成后再恢复并 refresh
      */
     static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild) {
+        return buildIndexTemplate(analyzer, bulkBuild, 1, 0, null);
+    }
+
+    /**
+     * 带分片/副本/ILM 的索引模板。
+     *
+     * @param shards    主分片数（单节点保守默认 3）
+     * @param replicas  副本数（单节点默认 0）
+     * @param ilmPolicy ILM 策略名，非 null 时写入 index.lifecycle.name 绑定；null 表示不绑定
+     */
+    static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild,
+                                     int shards, int replicas, String ilmPolicy) {
         EsAnalyzer a = analyzer == null ? EsAnalyzer.NGRAM : analyzer;
         String analyzerRef;
         String ngramSetting;
@@ -161,12 +298,16 @@ public class EsIndexManager {
             ngramSetting = "";
             analysisBlock = "";
         }
+        int safeShards = shards > 0 ? shards : 1;
+        int safeReplicas = Math.max(0, replicas);
+        String ilmSetting = (ilmPolicy == null || ilmPolicy.isBlank()) ? ""
+                : ",\n        \"index.lifecycle.name\": \"" + ilmPolicy + "\"";
         return """
                 {
                   "settings": {
-                    "number_of_shards": 1,
-                    "number_of_replicas": 0,
-                    "refresh_interval": "%s"%s%s
+                    "number_of_shards": %d,
+                    "number_of_replicas": %d,
+                    "refresh_interval": "%s"%s%s%s
                   },
                   "mappings": {
                     "properties": {
@@ -204,7 +345,7 @@ public class EsIndexManager {
                     }
                   }
                 }
-                """.formatted(bulkBuild ? "-1" : "1s", ngramSetting, analysisBlock,
+                """.formatted(safeShards, safeReplicas, bulkBuild ? "-1" : "1s", ngramSetting, analysisBlock, ilmSetting,
                 analyzerRef, analyzerRef, analyzerRef);
     }
 
@@ -220,7 +361,9 @@ public class EsIndexManager {
                     + " 需要 ES 安装 analysis-ik 插件（版本须与 ES 一致），当前未检测到该插件");
         }
         Request req = new Request("PUT", "/" + physical);
-        req.setJsonEntity(buildIndexTemplate(analyzer, bulkBuild));
+        String ilm = props.isEsIlmEnabled() ? props.getEsIlmPolicy() : null;
+        req.setJsonEntity(buildIndexTemplate(analyzer, bulkBuild,
+                props.getEsShards(), props.getEsReplicas(), ilm));
         try {
             restClient.performRequest(req);
             log.info("[ES] 物理索引 {} 创建成功（分词器 {}，bulkBuild={}）", physical, analyzer.code(), bulkBuild);
@@ -249,23 +392,34 @@ public class EsIndexManager {
      */
     public synchronized void switchAlias(String alias, String newPhysical) throws IOException {
         List<Map<String, Object>> actions = new ArrayList<>();
-        String oldTarget = currentAliasTarget(alias);
-        if (oldTarget != null) {
-            if (!oldTarget.equals(newPhysical)) {
-                actions.add(Map.of("remove", Map.of("index", oldTarget, "alias", alias)));
-            }
-            actions.add(Map.of("add", Map.of("index", newPhysical, "alias", alias)));
-        } else if (indexExists(alias)) {
+        boolean legacy = indexExists(alias) && !aliasExists(alias);
+        if (legacy) {
             log.warn("[ES] 迁移旧版索引：删除具体索引 {} 并创建同名别名（一次性毫秒级窗口）", alias);
             deleteIndex(alias);
-            actions.add(Map.of("add", Map.of("index", newPhysical, "alias", alias)));
-        } else {
-            actions.add(Map.of("add", Map.of("index", newPhysical, "alias", alias)));
         }
+        // 读别名：移除其下所有旧索引（按周架构可能有多个），只保留新索引
+        for (String old : listIndices(alias)) {
+            if (!old.equals(newPhysical)) {
+                actions.add(Map.of("remove", Map.of("index", old, "alias", alias)));
+            }
+        }
+        actions.add(Map.of("add", Map.of("index", newPhysical, "alias", alias)));
+        // 写别名：从旧目标原子切到新索引
+        String writeAlias = props.getEsWriteAlias();
+        String oldWrite = currentAliasTarget(writeAlias);
+        if (oldWrite != null && !oldWrite.equals(newPhysical)) {
+            actions.add(Map.of("remove", Map.of("index", oldWrite, "alias", writeAlias)));
+        }
+        Map<String, Object> addWrite = new LinkedHashMap<>();
+        addWrite.put("index", newPhysical);
+        addWrite.put("alias", writeAlias);
+        addWrite.put("is_write_index", true);
+        actions.add(Map.of("add", addWrite));
+
         Request req = new Request("POST", "/_aliases");
         req.setJsonEntity(json.writeValueAsString(Map.of("actions", actions)));
         restClient.performRequest(req);
-        log.info("[ES] 别名 {} 已切换到物理索引 {}", alias, newPhysical);
+        log.info("[ES] 读别名 {} 与写别名 {} 已切换到物理索引 {}", alias, writeAlias, newPhysical);
     }
 
     /** 大批量灌入收尾：恢复自动刷新并强制 refresh，保证切换前全部文档可检索 */
@@ -320,8 +474,12 @@ public class EsIndexManager {
         return null;
     }
 
-    /** 当前服务索引：别名指向的物理索引；旧版布局返回同名具体索引；都没有返回 null */
+    /** 当前写索引：写别名指向的物理索引；无写别名时回退读别名目标；旧版布局返回同名具体索引 */
     public String currentPhysicalIndex() {
+        String write = currentAliasTarget(props.getEsWriteAlias());
+        if (write != null) {
+            return write;
+        }
         String alias = alias();
         String target = currentAliasTarget(alias);
         if (target != null) {
@@ -464,20 +622,34 @@ public class EsIndexManager {
      */
     public Map<String, Object> status() {
         String alias = alias();
-        String target = currentAliasTarget(alias);
-        boolean legacy = target == null && indexExists(alias);
-        String active = target != null ? target : (legacy ? alias : null);
+        String writeAlias = props.getEsWriteAlias();
+        String write = currentAliasTarget(writeAlias);
+        String readTarget = currentAliasTarget(alias);
+        boolean legacy = readTarget == null && indexExists(alias);
+        String active = write != null ? write : (readTarget != null ? readTarget : (legacy ? alias : null));
         EsAnalyzer activeAnalyzer = active == null ? null : detectAnalyzer(active);
         if (legacy && activeAnalyzer == null) {
             activeAnalyzer = EsAnalyzer.NGRAM;
         }
+        List<String> indices = legacy ? List.of() : listIndices(alias);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("alias", alias);
+        m.put("writeAlias", writeAlias);
         m.put("configuredAnalyzer", configuredAnalyzer().code());
         m.put("activeIndex", active);
         m.put("activeAnalyzer", activeAnalyzer == null ? null : activeAnalyzer.code());
         m.put("legacyLayout", legacy);
         m.put("ikInstalled", ikInstalled());
+        // P1 单节点保守配置快照
+        m.put("indexGranularity", props.getEsIndexGranularity());
+        m.put("shards", props.getEsShards());
+        m.put("replicas", props.getEsReplicas());
+        m.put("retentionDays", Math.max(180, props.getEsRetentionDays()));
+        m.put("ilmEnabled", props.isEsIlmEnabled());
+        m.put("ilmPolicy", props.getEsIlmPolicy());
+        m.put("currentWeek", currentWeekKey());
+        m.put("indexCount", indices.size());
+        m.put("indices", indices);
         return m;
     }
 

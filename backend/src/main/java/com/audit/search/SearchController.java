@@ -84,18 +84,35 @@ public class SearchController {
             return Result.ok(m);
         }
 
-        @Operation(summary = "从 MySQL 全量重建 ES 索引（沿用当前生效分词器，异步执行）")
+        @Operation(summary = "【可选修复】从 MySQL 全量重建 ES 索引（异步）。注意：MySQL 短留存，仅能恢复近期数据；"
+                + "正常情况下分词器切换请用 /reanalyze，无需全量重建")
         @PostMapping("/reindex")
         public Result<Map<String, Object>> reindex() {
             return startRebuild(indexManager.effectiveAnalyzer().code());
         }
 
-        @Operation(summary = "切换分词器：新建物理索引全量回灌后原子切换别名（异步、不停服务）")
+        @Operation(summary = "切换分词器：只影响新索引（改配置并滚动），历史索引保留原分词器，零重建零停机")
         @PostMapping("/reanalyze")
         public Result<Map<String, Object>> reanalyze(@RequestParam(required = false) String analyzer) {
             String target = (analyzer == null || analyzer.isBlank())
                     ? indexManager.effectiveAnalyzer().code() : analyzer;
-            return startRebuild(target);
+            try {
+                EsAnalyzer parsed = EsAnalyzer.parse(target);
+                String newIndex = indexManager.switchAnalyzer(parsed.code());
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("accepted", true);
+                m.put("targetAnalyzer", parsed.code());
+                m.put("newIndex", newIndex);
+                m.put("message", "分词器已切换，仅影响新索引；历史索引保留原分词器、仍可检索，全程不重建不停服务");
+                return Result.ok(m);
+            } catch (IllegalArgumentException e) {
+                return Result.fail(400, e.getMessage());
+            } catch (IllegalStateException e) {
+                // IK 插件未安装
+                return Result.fail(400, e.getMessage());
+            } catch (Exception e) {
+                return Result.fail(500, "切换分词器失败: " + e.getMessage());
+            }
         }
 
         private Result<Map<String, Object>> startRebuild(String analyzer) {
