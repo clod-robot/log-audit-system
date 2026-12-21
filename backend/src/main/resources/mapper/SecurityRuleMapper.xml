@@ -188,7 +188,7 @@
     UPDATE security_rule SET
       attack_tactic = CASE rule_category
         WHEN '暴力破解' THEN 'Credential-Access'
-        WHEN 'C&C通信' THEN 'Command-and-Control'
+        WHEN 'C&amp;C通信' THEN 'Command-and-Control'
         WHEN '账号异常' THEN 'Initial-Access'
         WHEN '权限提升' THEN 'Privilege-Escalation'
         WHEN '数据外泄' THEN 'Exfiltration'
@@ -200,7 +200,7 @@
         ELSE attack_tactic END,
       attack_technique = CASE rule_category
         WHEN '暴力破解' THEN 'T1110'
-        WHEN 'C&C通信' THEN 'T1071'
+        WHEN 'C&amp;C通信' THEN 'T1071'
         WHEN '账号异常' THEN 'T1078'
         WHEN '权限提升' THEN 'T1068'
         WHEN '数据外泄' THEN 'T1041'
@@ -212,7 +212,7 @@
         ELSE attack_technique END,
       attack_tactic_name = CASE rule_category
         WHEN '暴力破解' THEN '凭据访问'
-        WHEN 'C&C通信' THEN '命令与控制'
+        WHEN 'C&amp;C通信' THEN '命令与控制'
         WHEN '账号异常' THEN '初始访问'
         WHEN '权限提升' THEN '权限提升'
         WHEN '数据外泄' THEN '数据外泄'
@@ -223,7 +223,7 @@
         WHEN '应用攻击' THEN '初始访问'
         ELSE attack_tactic_name END
     WHERE deleted = 0 AND (attack_tactic IS NULL OR attack_tactic = '')
-      AND rule_category IN ('暴力破解','C&C通信','账号异常','权限提升','数据外泄','恶意代码','网络攻击','合规基线','数据库审计','应用攻击')
+      AND rule_category IN ('暴力破解','C&amp;C通信','账号异常','权限提升','数据外泄','恶意代码','网络攻击','合规基线','数据库审计','应用攻击')
   </update>
 
   <select id="countByTactic" resultType="map">

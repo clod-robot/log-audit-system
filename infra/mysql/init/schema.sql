@@ -1410,3 +1410,30 @@ CREATE TABLE IF NOT EXISTS soar_approval (
   KEY idx_appr_exec (execution_id),
   KEY idx_appr_expire (status, expire_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='SOAR 审批记录表';
+
+-- ============ 存量库幂等补齐：sys_user MFA/改密字段 + 用户历史密码表 ============
+-- 说明：以上 sys_user 的 CREATE TABLE 已含这些列，老库升级时需按列补齐；历史密码表同理。
+CREATE TABLE IF NOT EXISTS sys_user_password_history (
+  id            BIGINT       NOT NULL COMMENT '主键',
+  user_id       BIGINT       NOT NULL COMMENT '用户ID',
+  password_hash VARCHAR(200) NOT NULL COMMENT '历史密码哈希(BCrypt)',
+  create_time   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pwd_hist_user (user_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户历史密码哈希表';
+
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='mfa_enabled');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN mfa_enabled TINYINT DEFAULT 0 COMMENT ''MFA双因素认证开关 1启用0未启用(等保三级身份鉴别)'' AFTER status', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='mfa_secret');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN mfa_secret VARCHAR(128) COMMENT ''TOTP密钥(Base32),后端持有绝不下发前端'' AFTER mfa_enabled', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='mfa_recovery_hash');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN mfa_recovery_hash JSON COMMENT ''一次性恢复码SHA-256摘要数组,用后即销'' AFTER mfa_secret', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='password_update_time');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN password_update_time DATETIME COMMENT ''最近一次设置/修改密码时间(用于定期更换判定)''', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='password_must_change');
+SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN password_must_change TINYINT DEFAULT 0 COMMENT ''下次登录必须修改密码 1是0否'' AFTER password_update_time', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

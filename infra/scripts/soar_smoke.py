@@ -111,27 +111,41 @@ def main():
 
     # ---------- 2. 取告警 ----------
     alert_id = ALERT_ID
+    alert_row = None
     if not alert_id:
-        page = api_ok("POST /alerts/page 查询告警", "POST", "/alerts/page?page=1&size=1", {})
+        page = api_ok("POST /alerts/page 查询告警", "POST", "/alerts/page?page=1&size=20", {})
         rows = ((page or {}).get("data") or {}).get("list") or []
         if not rows:
             print("告警库为空：请先导入日志产生告警，或用 ALERT_ID=<告警ID> 指定一条已存在告警，终止")
             return 1
-        alert_id = str(rows[0].get("id"))
+        alert_row = next((r for r in rows if r.get("sourceIp")), rows[0])
+        alert_id = str(alert_row.get("id"))
+    else:
+        page = api_ok("POST /alerts/page 查询告警", "POST", "/alerts/page?page=1&size=20", {})
+        rows = ((page or {}).get("data") or {}).get("list") or []
+        alert_row = next((r for r in rows if str(r.get("id")) == str(alert_id)), None)
     print("  使用告警 ALERT_ID=" + str(alert_id))
+    # 系统资源类告警没有 sourceIp；演练剧本为封禁动作显式指定一个 RFC 5737 文档地址，
+    # 避免因告警缺少源IP 导致 BLOCK_IP 适配器在参数校验阶段失败（不涉及真实外呼）。
+    block_params = {}
+    if alert_row is not None and not alert_row.get("sourceIp"):
+        block_params["ip"] = "203.0.113.10"
+        print("  该告警无 sourceIp，封禁动作使用演练目标 IP=203.0.113.10")
 
     # ---------- 3. 创建剧本 ----------
     code = "smoke-%d" % int(time.time())
     graph = {
         "start": "cond",
-        "nodes": {
-            "cond": {
+        "nodes": [
+            {
+                "key": "cond",
                 "type": "CONDITION",
                 "name": "条件：告警有效（alertId > 0）",
-                "branches": [{"expr": "alertId > 0", "next": "block"}],
+                "config": {"branches": [{"expr": "alertId > 0", "next": "block"}]},
                 "next": "notify"
             },
-            "block": {
+            {
+                "key": "block",
                 "type": "ACTION",
                 "name": "封禁源IP（演练）",
                 "config": {
@@ -140,11 +154,13 @@ def main():
                     "riskLevel": "HIGH",
                     "url": "http://127.0.0.1:9/firewall/block",
                     "method": "POST",
-                    "bodyTemplate": "{\"action\":\"block\",\"ip\":\"${sourceIp}\",\"reason\":\"soar-smoke\"}"
+                    "bodyTemplate": "{\"action\":\"block\",\"ip\":\"${ip}\",\"reason\":\"soar-smoke\"}",
+                    "params": block_params
                 },
                 "next": "notify"
             },
-            "notify": {
+            {
+                "key": "notify",
                 "type": "ACTION",
                 "name": "通知值班",
                 "config": {
@@ -156,7 +172,7 @@ def main():
                     }
                 }
             }
-        }
+        ]
     }
     payload = {
         "playbookCode": code,

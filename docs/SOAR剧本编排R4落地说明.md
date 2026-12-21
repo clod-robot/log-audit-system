@@ -232,9 +232,10 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | `PlaybookServiceTest` | 10 | 保存字段/标志/超时校验、编码唯一、版本递增与编码不可变、DAG 引用与停用动作/环/表达式非法拒绝、启停删除、运行校验与 dryRun 缺省/覆盖、执行详情、统计聚合与成功率 |
 | `SoarControllerTest` | 15 | 动作目录保存校验与归一化、更新不存在的 404、分页夹取、审批决定解析（缺失/字符串 false/非法值）、**CSV 导出 BOM/表头/特殊字符转义**、概览委托、**清理过期接口委托与 0 条返回** |
 | `SoarRetentionServiceTest` | 8 | 只清理过期终态（活跃 RUNNING/WAITING/WAITING_APPROVAL 与未到期保留）、级联逻辑删除轨迹与审批、保留期<=0 关闭、多批循环、保留期边界、批大小夹取、定时入口与幂等 |
+| `MapperXmlValidityTest` | 1 | 扫描 `resources/mapper/*.xml` 全部进行 DOM 解析校验，拦截裸 `&` 等导致启动失败的 XML 问题（离线可跑） |
 | `ControllerAuthorizationTest`（追加） | 1 | SOAR 读接口四角色、写接口（含 `cleanupExecutions`）仅 ADMIN/SEC_ADMIN 且不得放给只读角色 |
 
-构建结果：`mvn -o test` 全量 **357 用例，0 失败，0 错误，2 跳过**（ES 实机集成测试默认跳过；SOAR 新增测试合计 85 个）；`mvn -o -DskipTests package` 产出 `backend/target/log-audit-system-1.0.0.jar`（106,633,127 字节，约 106.6 MB）；`npm run build` 成功（`SoarAutomation` 分包 38.02 kB / gzip 10.28 kB）。
+构建结果：`mvn -o test` 全量 **358 用例，0 失败，0 错误，2 跳过**（ES 实机集成测试默认跳过；SOAR 相关新增测试 86 个 + Mapper XML 门禁 1 个）；`mvn -o -DskipTests package` 产出 `backend/target/log-audit-system-1.0.0.jar`（106,633,131 字节，约 106.6 MB）；`npm run build` 成功（`SoarAutomation` 分包 38.02 kB / gzip 10.28 kB）。
 
 冒烟脚本：`infra/scripts/soar_smoke.py`（标准库 urllib，无第三方依赖；用法见 §9 前言）。
 
@@ -260,7 +261,30 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 
 ---
 
-## 9. 动态验证清单（本机无 MySQL / ES / Docker，以下需在测试环境执行）
+## 9. 测试机部署验证与动态验证清单
+
+### 9.1 测试机实测记录（192.168.100.21，2026-12-22）
+
+R1–R4 代码已整体部署到测试机 `192.168.100.21`（web 8080 + collector 8082、采集 5140/5141/601、前端 8090，独立 MySQL/Kafka/Redis），并在真机完成以下验证：
+
+**部署动作**：追加执行 `schema.sql` 尾部幂等段落（R2/R3/R4 共新增 13 张表，库表 35 → 48；`response_action` / `alert_event` / `security_rule` 扩展列补齐）；替换后端 jar（106,633,131 字节，旧包备份 `.bak-1207`）；替换前端产物（58 文件，含 `SoarAutomation` 分包）；双进程重启后 `/api/health/ready` 均 `UP`（db/redis UP）。
+
+**部署中发现并修复的 3 个问题**（均已在仓库修复并提交）：
+1. `SecurityRuleMapper.xml` 中 4 处 `'C&C通信'` 的裸 `&` 未写成 `&amp;`，单元测试不加载 MyBatis 映射所以未暴露，部署启动即报 `SAXParseException` → 已转义，并新增 `MapperXmlValidityTest`（DOM 解析全部 mapper XML，离线门禁）。
+2. 存量库漂移：测试机 `sys_user` 缺 `mfa_enabled / mfa_secret / mfa_recovery_hash / password_update_time / password_must_change` 5 列，且缺 `sys_user_password_history` 表，导致登录 500 `Unknown column 'mfa_enabled'` → `schema.sql` 末尾新增「存量库幂等补齐」段（`CREATE TABLE IF NOT EXISTS` + information_schema 守卫的 5 个 ALTER），在测试机执行后登录恢复。
+3. 新代码生产安全守卫：`SPRING_PROFILES_ACTIVE=prod` 下要求 `AUDIT_AGENT_ENROLL_TOKEN`（缺失拒绝启动），采集进程旧 keystore 需 `SYSLOG_TLS_PASSWORD`（旧默认口令 `AuditTls@2026`）→ 测试机 `audit.env` / `audit-collector.env` 补齐后正常启动，双进程 `Started LogAuditApplication` 约 31s、启动后 0 ERROR。
+
+**实测通过项**：
+- 冒烟脚本 `soar_smoke.py` 对 `http://192.168.100.21:8090` 实跑：**22 通过 0 失败**（概览/动作目录可用、建剧本版本 1、dry-run 运行、轨迹 `cond→block→notify` 均 SUCCEEDED、封禁与通知摘要含 dry-run、无审批单、执行/审批 CSV 含 BOM 与表头、清理剧本）；脚本因首版 DAG 写成 `nodes` 对象且假定告警有 `sourceIp` 已修正（改为数组格式；资源类告警无源IP 时演练剧本使用文档地址 `203.0.113.10`）。
+- WAIT 节点 + reaper：创建 `WAIT(2s) → NOTIFY` 演练剧本，运行后观测到 `WAITING`，约 5s 内由 `reapScheduled` 自动恢复并 `SUCCEEDED`，轨迹 `w/n` 均成功。
+- 高危审批（`dryRun=0`，`NOTIFY` 标 `riskLevel=HIGH`）：执行暂停 `WAITING_APPROVAL` 并生成 1 条 `PENDING/HIGH` 审批单；发起人 admin 自审被拒（`审批人不能与发起人相同（职责分离）`）；`soar_approver`（SEC_ADMIN）通过后恢复执行并 `SUCCEEDED`、审批单 `APPROVED`；再次运行由审批人驳回 → 节点 `REJECTED`、执行 `FAILED`（`审批被拒绝：风险过高，驳回`）。
+- 过期清理接口：`POST /api/soar/executions/cleanup` 返回 `{cleaned:0, retentionDays:180}`（新鲜记录不删）；`SoarRetentionServiceTest` 覆盖真实删除路径。
+- R2/R3/R0 概览接口在测试机均返回 `code=200`：`/incidents/statistics`、`/ueba/risk/summary`、`/ueba/models`、`/threat-intel/overview`、`/threat-intel/feeds`、`/threat-intel/attack-tactics`、`/suppressions`、`/response/*`。
+
+**测试机状态说明**：admin 账号已走真实流程绑定 MFA（TOTP 密钥记录在本地 `deploy/.env` 的 `ADMIN_MFA_SECRET_10021`，不进仓库）；审批验证使用的 `soar_approver` 账号已禁用，可删除。`192.168.100.3` 的 22 端口当前不可达，未同步。
+
+**9.2 仍需在测试环境逐项人工确认的项**（下列清单中尚未在 9.1 实测覆盖的部分）：
+
 
 > 自动冒烟：部署后执行 `BASE_URL=http://127.0.0.1:8080 TOKEN=<audit_token> python infra/scripts/soar_smoke.py`（可选 `ALERT_ID=<告警ID>`、`--keep`），脚本会自动完成「建剧本 → dry-run 运行 → 轮询轨迹断言 cond/block/notify 均 SUCCEEDED 且摘要含 dry-run → 校验执行/审批导出 CSV 的 BOM 与表头 → 清理测试剧本」，输出逐项 PASS/FAIL 并以退出码反映结果，覆盖下表的剧本校验（部分）、#4、#13；脚本需要 ADMIN/SEC_ADMIN 的 Token，只看演练路径、不会发起真实封禁。其余各项仍需按下表逐项人工验证。
 
@@ -295,4 +319,4 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 - **补偿栈为线性逆序**：对并行节点内的动作不参与补偿栈回滚（校验期已禁止并行分支配置补偿）；补偿动作失败不会中断其余回滚，但会使执行 `error_msg` 记录失败项。
 - **审批人范围**：任意具备 `ADMIN / SEC_ADMIN` 写权限且非发起人的用户可审批；未按组织结构做更细粒度的审批组隔离。
 - **前端取数约定**：`request.js` 拦截器直接返回响应体 `{code, message, data}`，正确写法是 `const res = await api(); res?.data`；`Result` 提示字段为 `message`（不是 `msg`）。本次已修复 6 个旧页面，后续新增页面沿用此约定。
-- **动态验证受限**：本机无 MySQL、Elasticsearch、Docker，第 9 节 18 项中除冒烟脚本可自动覆盖的部分外仍需测试环境逐项验证；自动触发、reaper 恢复、多实例行为、真实出站调用、前端交互与清理任务的实际调度均未在本机实跑（清理核心逻辑由 `SoarRetentionServiceTest` 用内存 Mapper 覆盖，调度入口依赖现有 `@Scheduled` 机制）。
+- **动态验证范围**：已在 `192.168.100.21` 真机验证冒烟 22 项、WAIT+reaper、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口（见 §9.1）；**仍未经真机验证**的有：告警自动触发 `onAlert`（依赖新告警产生）、PARALLEL/SUBPLAYBOOK 真机执行（单测覆盖）、清理任务真实删除与定时调度（保留期未到）、真实外部防火墙/EDR 调用与 SSRF 白名单拦截（内网 IP fail-closed 仅单测 + 部署后未指向真实目标）、多实例 reaper 竞争、前端浏览器点击交互。
