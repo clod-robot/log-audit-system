@@ -57,8 +57,8 @@ public final class EsQueryBuilder {
         }
         if (q.dimensions != null) {
             for (AuditLogQuery.Dim d : q.dimensions) {
-                if (d.getField() == null || d.getValue() == null) continue;
-                filter.add(Map.of("match_phrase", Map.of("extraJson", d.getValue())));
+                if (d == null || d.getField() == null || d.getField().isBlank() || d.getValue() == null) continue;
+                filter.add(dimFilter(d));
             }
         }
         applyScope(filter, q.scope);
@@ -68,6 +68,53 @@ public final class EsQueryBuilder {
         if (!filter.isEmpty()) bool.put("filter", filter);
         if (bool.isEmpty()) bool.put("must", List.of(Map.of("match_all", Map.of())));
         return Map.of("bool", bool);
+    }
+
+    /**
+     * 扩展维度（dimensions）过滤：R2 修复——原实现忽略 {@code d.getField()} 与操作符，只拿 value 做 match_phrase。
+     * <p>extraJson 在 ES 中映射为 text（内容为紧凑 JSON 字符串，如 <code>{"action":"login","port":443}</code>），
+     * 没有独立的字段索引，因此按「JSON 键值对子串短语」近似匹配：</p>
+     * <ul>
+     *   <li>eq：extraJson 中包含 <code>"field":"value"</code> 或 <code>"field":value</code>（字符串/数字二选一）；</li>
+     *   <li>neq：eq 的 must_not；</li>
+     *   <li>like：extraJson 中出现 <code>"field":</code> 且包含 value（与 MySQL 的 LIKE '%value%' 近似等价）；</li>
+     *   <li>gt/lt：text 字段无法做数值比较，明确报 400 降级提示（MySQL 引擎支持），不静默忽略。</li>
+     * </ul>
+     */
+    static Map<String, Object> dimFilter(AuditLogQuery.Dim d) {
+        String field = d.getField().trim();
+        if (!field.matches("[A-Za-z0-9_.-]{1,64}")) {
+            throw new IllegalArgumentException("扩展字段名非法: " + field);
+        }
+        String value = d.getValue();
+        if (value.length() > 200) {
+            throw new IllegalArgumentException("扩展字段过滤值过长（上限 200 字符）");
+        }
+        String op = d.getOp() == null || d.getOp().isBlank() ? "eq" : d.getOp().trim().toLowerCase();
+        String key = "\"" + field + "\":";
+        String esc = value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return switch (op) {
+            case "eq" -> eqClause(key, value, esc);
+            case "neq" -> Map.of("bool", Map.of("must_not", List.of(eqClause(key, value, esc))));
+            case "like" -> Map.of("bool", Map.of("must", List.of(
+                    extraPhrase(key),
+                    Map.of("match", Map.of("extraJson", value)))));
+            case "gt", "lt" -> throw new IllegalArgumentException(
+                    "ES 引擎不支持对扩展字段(" + field + ")做数值范围过滤(" + op + ")，请改用 MySQL 引擎或结构化字段");
+            default -> throw new IllegalArgumentException("不支持的维度操作符: " + op);
+        };
+    }
+
+    private static Map<String, Object> eqClause(String key, String value, String escaped) {
+        return Map.of("bool", Map.of(
+                "should", List.of(
+                        extraPhrase(key + "\"" + escaped + "\""),
+                        extraPhrase(key + value)),
+                "minimum_should_match", 1));
+    }
+
+    private static Map<String, Object> extraPhrase(String text) {
+        return Map.of("match_phrase", Map.of("extraJson", text));
     }
 
     /** SELF：仅本人账号；NODE：本节点（可含未归属）；ALL/null：不过滤 */

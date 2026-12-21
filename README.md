@@ -46,6 +46,13 @@
 - 告警中心（`AlertCenter`）：告警事件管理、告警策略、告警去重与恢复。
 - **实时推送**：基于 SSE（Server-Sent Events），`AlertSsePublisher` 抽象；采集进程经 Kafka `audit-alert-sse` 主题将告警转发至 Web 进程下发浏览器。
 - **系统资源告警**：`SystemMetricsService` 采集 CPU / 内存 / 磁盘使用率，阈值触发告警并实时推送。
+- **检测工程与事件运营（R2）**（详见 [`docs/检测工程与事件运营R2落地说明.md`](./docs/检测工程与事件运营R2落地说明.md)）：
+  - Sigma 规则子集导入（`POST /api/detection/sigma/import`，支持多文档、`and/or/not`、`|contains/startswith/endswith/re/all`、`N of pattern`、`| count() by` + `timeframe`、`attack.*` 标签与 level 映射；dry-run 预览，单条失败隔离，内置规则不覆盖）；
+  - 规则回测 dry-run（`POST /api/detection/backtest`，按 `ruleId` 或临时表达式对历史日志只读评估，MySQL 键集扫描 / ES `search_after` 双引擎，支持 simple/threshold/correlation/aggregate）；
+  - 事件中心（`/api/incidents/**`，告警按同实体/规则族/ATT&CK 战术在时间窗归并，状态机新建→处理中→已闭环/误报，责任人、SLA 截止与超时、时间线、闭环备注）；
+  - 误报治理（抑制规则 `/api/suppressions/**` 带过期时间与限定条件，告警人工真/误报反馈 `PUT /api/alerts/feedback/{id}`，误报率 / MTTD / MTTR / 规则排行 `GET /api/alerts/governance/*`）；
+  - IOC 回溯狩猎（`POST /api/threat-intel/retro-hunt`，新 IOC 入库自动异步回溯近 N 天日志并生成汇总告警）；
+  - ES 扩展字段 `dimensions` 过滤修复（eq/neq/like 生效，`lt/gt` 明确报错提示改用 MySQL 引擎）。
 
 ### 5. 安全态势与可视化
 - 安全态势大屏（ECharts）：攻击趋势、资产分布、告警等级、地域来源等图谱。

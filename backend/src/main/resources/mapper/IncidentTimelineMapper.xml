@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.IncidentTimelineMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.IncidentTimeline">
+    <id column="id" property="id"/>
+    <result column="incident_id" property="incidentId"/>
+    <result column="item_type" property="itemType"/>
+    <result column="ref_id" property="refId"/>
+    <result column="content" property="content"/>
+    <result column="operator" property="operator"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, incident_id, item_type, ref_id, content, operator, create_time
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.IncidentTimeline">
+    INSERT INTO incident_timeline
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="incidentId != null">incident_id,</if>
+      <if test="itemType != null">item_type,</if>
+      <if test="refId != null">ref_id,</if>
+      <if test="content != null">content,</if>
+      <if test="operator != null">operator,</if>
+      <if test="createTime != null">create_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="incidentId != null">#{incidentId},</if>
+      <if test="itemType != null">#{itemType},</if>
+      <if test="refId != null">#{refId},</if>
+      <if test="content != null">#{content},</if>
+      <if test="operator != null">#{operator},</if>
+      <if test="createTime != null">#{createTime},</if>
+    </trim>
+  </insert>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM incident_timeline WHERE id = #{id}
+  </select>
+
+  <select id="listByIncident" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM incident_timeline
+    WHERE incident_id = #{incidentId}
+    ORDER BY create_time ASC, id ASC
+    LIMIT 500
+  </select>
+
+</mapper>

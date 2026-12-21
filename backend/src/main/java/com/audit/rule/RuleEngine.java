@@ -2,6 +2,7 @@ package com.audit.rule;
 
 import com.audit.concurrent.MetricsCollector;
 import com.audit.concurrent.ThreadPoolManager;
+import com.audit.detection.AlertSuppressionService;
 import com.audit.entity.AlertEvent;
 import com.audit.entity.SecurityRule;
 import com.audit.mapper.SecurityRuleMapper;
@@ -45,6 +46,8 @@ public class RuleEngine {
     private final ThreadPoolManager poolManager;
     private final MetricsCollector metrics;
     private final AlertSsePublisher alertSsePublisher;
+    /** R2 误报治理：按 规则/实体/时间窗 抑制告警生成 */
+    private final AlertSuppressionService suppressionService;
 
     @Value("${audit.rule-engine-enabled:true}")
     private volatile boolean enabled;
@@ -281,6 +284,16 @@ public class RuleEngine {
 
     /** 命中告警：去重后写入告警表 */
     private void raiseAlert(SecurityRule rule, SyslogMessage msg) {
+        // R2 误报治理：命中抑制规则则直接丢弃本次告警（不占去重键、不计规则命中）
+        try {
+            if (suppressionService.isSuppressed(rule.getId(), rule.getRuleCode(),
+                    msg.getSourceIp(), msg.getUserName(), msg.getHostName())) {
+                metrics.increment("alerts.suppressed");
+                return;
+            }
+        } catch (Exception e) {
+            log.debug("抑制规则匹配异常，按未抑制处理: {}", e.getMessage());
+        }
         // 告警去重：同一规则+源IP+账号 在窗口期内只告警一次
         String dedupKey = "alert:dedup:" + rule.getRuleCode() + ":" + msg.getSourceIp() + ":" + msg.getUserName();
         Boolean first = redisTemplate.opsForValue().setIfAbsent(dedupKey, "1", dedupWindow, TimeUnit.SECONDS);

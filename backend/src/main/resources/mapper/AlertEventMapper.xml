@@ -19,6 +19,10 @@
     <result column="geo_city" property="geoCity"/>
     <result column="raw_message" property="rawMessage"/>
     <result column="status" property="status"/>
+    <result column="incident_id" property="incidentId"/>
+    <result column="feedback" property="feedback"/>
+    <result column="feedback_by" property="feedbackBy"/>
+    <result column="feedback_time" property="feedbackTime"/>
     <result column="handle_by" property="handleBy"/>
     <result column="handle_remark" property="handleRemark"/>
     <result column="event_time" property="eventTime"/>
@@ -27,7 +31,7 @@
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, event_id, alert_title, alert_type, threat_level, rule_id, rule_name, source_ip, dest_ip, user_name, asset_name, risk_score, geo_country, geo_city, raw_message, status, handle_by, handle_remark, event_time, create_time, deleted
+    id, event_id, alert_title, alert_type, threat_level, rule_id, rule_name, source_ip, dest_ip, user_name, asset_name, risk_score, geo_country, geo_city, raw_message, status, incident_id, feedback, feedback_by, feedback_time, handle_by, handle_remark, event_time, create_time, deleted
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.AlertEvent">
@@ -49,6 +53,10 @@
       <if test="geoCity != null">geo_city,</if>
       <if test="rawMessage != null">raw_message,</if>
       <if test="status != null">status,</if>
+      <if test="incidentId != null">incident_id,</if>
+      <if test="feedback != null">feedback,</if>
+      <if test="feedbackBy != null">feedback_by,</if>
+      <if test="feedbackTime != null">feedback_time,</if>
       <if test="handleBy != null">handle_by,</if>
       <if test="handleRemark != null">handle_remark,</if>
       <if test="eventTime != null">event_time,</if>
@@ -72,6 +80,10 @@
       <if test="geoCity != null">#{geoCity},</if>
       <if test="rawMessage != null">#{rawMessage},</if>
       <if test="status != null">#{status},</if>
+      <if test="incidentId != null">#{incidentId},</if>
+      <if test="feedback != null">#{feedback},</if>
+      <if test="feedbackBy != null">#{feedbackBy},</if>
+      <if test="feedbackTime != null">#{feedbackTime},</if>
       <if test="handleBy != null">#{handleBy},</if>
       <if test="handleRemark != null">#{handleRemark},</if>
       <if test="eventTime != null">#{eventTime},</if>
@@ -98,6 +110,10 @@
       <if test="geoCity != null">geo_city = #{geoCity},</if>
       <if test="rawMessage != null">raw_message = #{rawMessage},</if>
       <if test="status != null">status = #{status},</if>
+      <if test="incidentId != null">incident_id = #{incidentId},</if>
+      <if test="feedback != null">feedback = #{feedback},</if>
+      <if test="feedbackBy != null">feedback_by = #{feedbackBy},</if>
+      <if test="feedbackTime != null">feedback_time = #{feedbackTime},</if>
       <if test="handleBy != null">handle_by = #{handleBy},</if>
       <if test="handleRemark != null">handle_remark = #{handleRemark},</if>
       <if test="eventTime != null">event_time = #{eventTime},</if>
@@ -274,5 +290,49 @@
     </where>
     GROUP BY alert_type ORDER BY cnt DESC LIMIT 10
   </select>
+
+  <!-- ===== R2 误报治理：反馈统计 / 规则误报率 / 事件闭环同步 ===== -->
+  <select id="feedbackStats" resultType="java.util.LinkedHashMap">
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN feedback = 'TRUE_POSITIVE' THEN 1 ELSE 0 END), 0) AS tp,
+           COALESCE(SUM(CASE WHEN feedback = 'FALSE_POSITIVE' THEN 1 ELSE 0 END), 0) AS fp,
+           COALESCE(ROUND(AVG(CASE WHEN event_time IS NOT NULL AND create_time IS NOT NULL
+                                   AND create_time &gt;= event_time
+                                   AND TIMESTAMPDIFF(SECOND, event_time, create_time) &lt;= 86400
+                              THEN TIMESTAMPDIFF(SECOND, event_time, create_time) END)), 0) AS mttdSeconds
+    FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+      <include refid="AlertScope"/>
+    </where>
+  </select>
+
+  <select id="ruleGovernance" resultType="java.util.LinkedHashMap">
+    SELECT rule_id AS ruleId,
+           COALESCE(MAX(rule_name), '未知规则') AS ruleName,
+           COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN feedback = 'TRUE_POSITIVE' THEN 1 ELSE 0 END), 0) AS tp,
+           COALESCE(SUM(CASE WHEN feedback = 'FALSE_POSITIVE' THEN 1 ELSE 0 END), 0) AS fp
+    FROM alert_event
+    <where>
+      deleted = 0
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+      <include refid="AlertScope"/>
+    </where>
+    GROUP BY rule_id
+    ORDER BY total DESC, ruleId ASC
+    LIMIT #{limit}
+  </select>
+
+  <!-- 事件闭环/判误报时同步关联告警状态（仅推进未处置的 0/1 状态，不覆盖人工已闭环记录） -->
+  <update id="updateStatusByIncident">
+    UPDATE alert_event
+    SET status = #{status}
+    <if test="feedback != null">
+      , feedback = #{feedback}, feedback_by = #{feedbackBy}, feedback_time = NOW()
+    </if>
+    WHERE incident_id = #{incidentId} AND deleted = 0 AND status IN (0, 1)
+  </update>
 
 </mapper>

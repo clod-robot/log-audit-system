@@ -1125,3 +1125,93 @@ WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='CISA_KEV');
 INSERT INTO threat_feed (id, feed_code, feed_name, feed_url, feed_format, ioc_type, enabled, pull_interval_min, description)
 SELECT -5, 'OTX', 'AlienVault OTX 社区IOC(需填key)', 'https://otx.alienvault.com/api/v1/pulses/subscribed', 'json', 'ip', 0, 1440, '免费注册key,30req/min;需在页面填鉴权头'
 WHERE NOT EXISTS (SELECT 1 FROM threat_feed WHERE feed_code='OTX');
+
+-- ============================================================
+-- R2 检测工程与事件运营：事件中心 / 时间线 / 误报抑制 / 告警反馈
+-- ============================================================
+
+-- ---------------- 安全事件表（Incident/Case） ----------------
+CREATE TABLE IF NOT EXISTS security_incident (
+  id            BIGINT       NOT NULL COMMENT '主键(雪花)',
+  incident_no   VARCHAR(32)  NOT NULL COMMENT '事件编号 INC-yyyyMMdd-xxxxxx',
+  title         VARCHAR(200) COMMENT '事件标题',
+  severity      TINYINT      DEFAULT 3 COMMENT '严重度1-5(取关联告警最高级)',
+  status        VARCHAR(16)  NOT NULL DEFAULT 'NEW' COMMENT 'NEW/IN_PROGRESS/CLOSED/FALSE_POSITIVE',
+  assignee      VARCHAR(64)  COMMENT '责任人',
+  rule_family   VARCHAR(64)  COMMENT '规则族(告警类型)',
+  attack_tactic VARCHAR(64)  COMMENT 'ATT&CK战术',
+  source_ip     VARCHAR(64)  COMMENT '主实体:源IP',
+  user_name     VARCHAR(64)  COMMENT '主实体:账号',
+  asset_name    VARCHAR(128) COMMENT '主实体:资产',
+  alert_count   INT          DEFAULT 1 COMMENT '归并告警数',
+  first_alert_time DATETIME  COMMENT '首条告警时间',
+  last_alert_time  DATETIME  COMMENT '最近告警时间',
+  sla_due_time  DATETIME     COMMENT 'SLA截止时间',
+  close_remark  VARCHAR(1000) COMMENT '闭环备注',
+  closed_by     VARCHAR(64)  COMMENT '闭环人',
+  close_time    DATETIME     COMMENT '闭环时间',
+  create_time   DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time   DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted       BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_incident_no (incident_no, deleted),
+  KEY idx_status_last (deleted, status, last_alert_time),
+  KEY idx_assignee (deleted, assignee),
+  KEY idx_entity_ip (deleted, source_ip),
+  KEY idx_entity_user (deleted, user_name),
+  KEY idx_create (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='安全事件表(告警归并/工单流转)';
+
+-- ---------------- 事件时间线表 ----------------
+CREATE TABLE IF NOT EXISTS incident_timeline (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  incident_id  BIGINT       NOT NULL COMMENT '事件ID',
+  item_type    VARCHAR(16)  NOT NULL COMMENT 'ALERT/NOTE/STATUS/ASSIGN',
+  ref_id       BIGINT       COMMENT '关联对象ID(如告警ID)',
+  content      VARCHAR(1000) COMMENT '内容',
+  operator     VARCHAR(64)  COMMENT '操作人(system=系统自动)',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_incident_time (incident_id, create_time, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事件时间线(不可变留痕)';
+
+-- ---------------- 告警抑制规则表 ----------------
+CREATE TABLE IF NOT EXISTS alert_suppression (
+  id           BIGINT       NOT NULL COMMENT '主键(雪花)',
+  name         VARCHAR(128) NOT NULL COMMENT '抑制规则名称',
+  rule_id      BIGINT       COMMENT '限定规则ID(空=任意)',
+  rule_code    VARCHAR(64)  COMMENT '限定规则编码(空=任意)',
+  source_ip    VARCHAR(64)  COMMENT '限定源IP(空=任意)',
+  user_name    VARCHAR(64)  COMMENT '限定账号(空=任意)',
+  asset_name   VARCHAR(128) COMMENT '限定资产(空=任意)',
+  reason       VARCHAR(500) COMMENT '抑制原因',
+  expire_time  DATETIME     NOT NULL COMMENT '过期时间(必须晚于当前)',
+  enabled      TINYINT      DEFAULT 1 COMMENT '是否启用',
+  created_by   VARCHAR(64)  COMMENT '创建人',
+  suppressed_count BIGINT   DEFAULT 0 COMMENT '累计抑制告警数',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_enabled_expire (deleted, enabled, expire_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='告警抑制规则表(误报治理)';
+
+-- ---------------- 存量表幂等扩展：alert_event 归并/反馈字段 ----------------
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND COLUMN_NAME='incident_id');
+SET @s = IF(@c=0, 'ALTER TABLE alert_event ADD COLUMN incident_id BIGINT COMMENT ''归并到的安全事件ID'' AFTER status', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND COLUMN_NAME='feedback');
+SET @s = IF(@c=0, 'ALTER TABLE alert_event ADD COLUMN feedback VARCHAR(16) COMMENT ''人工反馈:TRUE_POSITIVE/FALSE_POSITIVE'' AFTER incident_id', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND COLUMN_NAME='feedback_by');
+SET @s = IF(@c=0, 'ALTER TABLE alert_event ADD COLUMN feedback_by VARCHAR(64) COMMENT ''反馈人'' AFTER feedback', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND COLUMN_NAME='feedback_time');
+SET @s = IF(@c=0, 'ALTER TABLE alert_event ADD COLUMN feedback_time DATETIME COMMENT ''反馈时间'' AFTER feedback_by', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND INDEX_NAME='idx_incident');
+SET @s = IF(@c=0, 'CREATE INDEX idx_incident ON alert_event(incident_id)', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+SET @c = (SELECT COUNT(*) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='alert_event' AND INDEX_NAME='idx_rule_time');
+SET @s = IF(@c=0, 'CREATE INDEX idx_rule_time ON alert_event(deleted, rule_name, create_time)', 'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;

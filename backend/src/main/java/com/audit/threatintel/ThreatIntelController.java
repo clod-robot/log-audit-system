@@ -33,6 +33,7 @@ public class ThreatIntelController {
     private static final Set<String> FORMATS = Set.of("text", "csv", "json");
 
     private final ThreatIntelService service;
+    private final RetroHuntService retroHuntService;
     private final ThreatIocMapper iocMapper;
     private final ThreatFeedMapper feedMapper;
     private final IocHitMapper hitMapper;
@@ -191,6 +192,44 @@ public class ThreatIntelController {
             out.add(Map.of("tactic", e.getKey(), "name", e.getValue()));
         }
         return Result.ok(out);
+    }
+
+    @Operation(summary = "IOC 回溯狩猎：对近 N 天历史日志检索命中（不传 iocIds 则遍历全部启用 IOC，受上限约束）")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN','SEC_ADMIN','AUDITOR')")
+    @PostMapping("/retro-hunt")
+    public Result<Map<String, Object>> retroHunt(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> b = body == null ? Map.of() : body;
+        int days = 7;
+        Object d = b.get("days");
+        if (d != null) {
+            try {
+                days = Integer.parseInt(String.valueOf(d).trim());
+            } catch (NumberFormatException e) {
+                return Result.fail(400, "days 必须为整数");
+            }
+        }
+        if (days < 1 || days > 90) {
+            return Result.fail(400, "days 仅允许 1-90 天");
+        }
+        List<Long> ids = new java.util.ArrayList<>();
+        Object rawIds = b.get("iocIds");
+        if (rawIds instanceof java.util.Collection<?> c) {
+            for (Object o : c) {
+                if (o == null) continue;
+                try {
+                    ids.add(Long.valueOf(String.valueOf(o).trim()));
+                } catch (NumberFormatException e) {
+                    return Result.fail(400, "iocIds 含非法 ID");
+                }
+            }
+        } else if (b.get("iocId") != null) {
+            try {
+                ids.add(Long.valueOf(String.valueOf(b.get("iocId")).trim()));
+            } catch (NumberFormatException e) {
+                return Result.fail(400, "iocId 非法");
+            }
+        }
+        return Result.ok(ids.isEmpty() ? retroHuntService.huntAll(days) : retroHuntService.huntByIds(ids, days));
     }
 
     @Operation(summary = "手动刷新匹配缓存")

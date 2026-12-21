@@ -26,6 +26,9 @@ public interface IocHitMapper extends BaseMapper<IocHit> {
     /** 按 IOC 值统计 Top N */
     List<java.util.Map<String, Object>> topValues(@Param("limit") int limit);
 
+    /** R2 回溯去重：同一 IOC + 同一事件是否已留痕 */
+    long countByIocEvent(@Param("iocId") Long iocId, @Param("eventId") String eventId);
+
     /** 清理超过保留天数的命中记录（定时任务） */
     int purgeBefore(@Param("time") java.time.LocalDateTime time);
 }

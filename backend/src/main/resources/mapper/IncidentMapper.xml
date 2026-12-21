@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.IncidentMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.Incident">
+    <id column="id" property="id"/>
+    <result column="incident_no" property="incidentNo"/>
+    <result column="title" property="title"/>
+    <result column="severity" property="severity"/>
+    <result column="status" property="status"/>
+    <result column="assignee" property="assignee"/>
+    <result column="rule_family" property="ruleFamily"/>
+    <result column="attack_tactic" property="attackTactic"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="user_name" property="userName"/>
+    <result column="asset_name" property="assetName"/>
+    <result column="alert_count" property="alertCount"/>
+    <result column="first_alert_time" property="firstAlertTime"/>
+    <result column="last_alert_time" property="lastAlertTime"/>
+    <result column="sla_due_time" property="slaDueTime"/>
+    <result column="close_remark" property="closeRemark"/>
+    <result column="closed_by" property="closedBy"/>
+    <result column="close_time" property="closeTime"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, incident_no, title, severity, status, assignee, rule_family, attack_tactic, source_ip, user_name, asset_name, alert_count, first_alert_time, last_alert_time, sla_due_time, close_remark, closed_by, close_time, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.Incident">
+    INSERT INTO security_incident
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="incidentNo != null">incident_no,</if>
+      <if test="title != null">title,</if>
+      <if test="severity != null">severity,</if>
+      <if test="status != null">status,</if>
+      <if test="assignee != null">assignee,</if>
+      <if test="ruleFamily != null">rule_family,</if>
+      <if test="attackTactic != null">attack_tactic,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="assetName != null">asset_name,</if>
+      <if test="alertCount != null">alert_count,</if>
+      <if test="firstAlertTime != null">first_alert_time,</if>
+      <if test="lastAlertTime != null">last_alert_time,</if>
+      <if test="slaDueTime != null">sla_due_time,</if>
+      <if test="closeRemark != null">close_remark,</if>
+      <if test="closedBy != null">closed_by,</if>
+      <if test="closeTime != null">close_time,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="incidentNo != null">#{incidentNo},</if>
+      <if test="title != null">#{title},</if>
+      <if test="severity != null">#{severity},</if>
+      <if test="status != null">#{status},</if>
+      <if test="assignee != null">#{assignee},</if>
+      <if test="ruleFamily != null">#{ruleFamily},</if>
+      <if test="attackTactic != null">#{attackTactic},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="assetName != null">#{assetName},</if>
+      <if test="alertCount != null">#{alertCount},</if>
+      <if test="firstAlertTime != null">#{firstAlertTime},</if>
+      <if test="lastAlertTime != null">#{lastAlertTime},</if>
+      <if test="slaDueTime != null">#{slaDueTime},</if>
+      <if test="closeRemark != null">#{closeRemark},</if>
+      <if test="closedBy != null">#{closedBy},</if>
+      <if test="closeTime != null">#{closeTime},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.Incident">
+    UPDATE security_incident
+    <set>
+      <if test="title != null">title = #{title},</if>
+      <if test="severity != null">severity = #{severity},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="assignee != null">assignee = #{assignee},</if>
+      <if test="ruleFamily != null">rule_family = #{ruleFamily},</if>
+      <if test="attackTactic != null">attack_tactic = #{attackTactic},</if>
+      <if test="sourceIp != null">source_ip = #{sourceIp},</if>
+      <if test="userName != null">user_name = #{userName},</if>
+      <if test="assetName != null">asset_name = #{assetName},</if>
+      <if test="alertCount != null">alert_count = #{alertCount},</if>
+      <if test="firstAlertTime != null">first_alert_time = #{firstAlertTime},</if>
+      <if test="lastAlertTime != null">last_alert_time = #{lastAlertTime},</if>
+      <if test="slaDueTime != null">sla_due_time = #{slaDueTime},</if>
+      <if test="closeRemark != null">close_remark = #{closeRemark},</if>
+      <if test="closedBy != null">closed_by = #{closedBy},</if>
+      <if test="closeTime != null">close_time = #{closeTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+      <if test="deleted != null">deleted = #{deleted},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_incident
+    WHERE id = #{id} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE security_incident SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_incident
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <!-- 归并候选：窗口内开放事件 + 同实体（任一命中）+ 同规则族或同 ATT&CK 战术 -->
+  <select id="findMergeCandidate" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_incident
+    WHERE deleted = 0
+      AND status IN ('NEW', 'IN_PROGRESS')
+      AND last_alert_time &gt;= #{since}
+    <choose>
+      <when test="hasEntity">
+        AND (
+          <trim prefixOverrides="OR">
+            <if test="sourceIp != null and sourceIp != ''">OR source_ip = #{sourceIp}</if>
+            <if test="userName != null and userName != ''">OR user_name = #{userName}</if>
+            <if test="assetName != null and assetName != ''">OR asset_name = #{assetName}</if>
+          </trim>
+        )
+      </when>
+      <otherwise>AND 1 = 1</otherwise>
+    </choose>
+      AND (
+        <choose>
+          <when test="ruleFamily != null and ruleFamily != ''">rule_family = #{ruleFamily}</when>
+          <otherwise>rule_family IS NULL OR rule_family = ''</otherwise>
+        </choose>
+        <if test="attackTactic != null and attackTactic != ''">OR attack_tactic = #{attackTactic}</if>
+      )
+    ORDER BY last_alert_time DESC, id DESC
+    LIMIT 1
+  </select>
+
+  <update id="mergeAlert">
+    UPDATE security_incident
+    SET alert_count = COALESCE(alert_count, 0) + 1,
+        last_alert_time = COALESCE(GREATEST(COALESCE(last_alert_time, #{lastAlertTime}), #{lastAlertTime}), last_alert_time),
+        severity = GREATEST(COALESCE(severity, 1), COALESCE(#{severity}, 1)),
+        rule_family = COALESCE(rule_family, #{ruleFamily}),
+        attack_tactic = COALESCE(attack_tactic, #{attackTactic}),
+        source_ip = COALESCE(source_ip, #{sourceIp}),
+        user_name = COALESCE(user_name, #{userName}),
+        asset_name = COALESCE(asset_name, #{assetName}),
+        update_time = NOW()
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <update id="clearCloseInfo">
+    UPDATE security_incident
+    SET status = #{status}, close_remark = NULL, closed_by = NULL, close_time = NULL, update_time = NOW()
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <sql id="IncidentScope">
+    <if test="q.scope != null">
+      <choose>
+        <when test="q.scope.mode == 'SELF'">AND user_name = #{q.scope.username}</when>
+        <when test="q.scope.showUnassigned"></when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+    </if>
+  </sql>
+
+  <sql id="IncidentSearchWhere">
+    <where>
+      deleted = 0
+      <include refid="IncidentScope"/>
+      <if test="q.id != null">AND id = #{q.id}</if>
+      <if test="q.keyword != null and q.keyword != ''">
+        AND (incident_no LIKE CONCAT('%', #{q.keyword}, '%')
+          OR title LIKE CONCAT('%', #{q.keyword}, '%')
+          OR source_ip LIKE CONCAT('%', #{q.keyword}, '%')
+          OR user_name LIKE CONCAT('%', #{q.keyword}, '%')
+          OR asset_name LIKE CONCAT('%', #{q.keyword}, '%')
+          OR assignee LIKE CONCAT('%', #{q.keyword}, '%'))
+      </if>
+      <if test="q.status != null and q.status != ''">AND status = #{q.status}</if>
+      <if test="q.severity != null">AND severity = #{q.severity}</if>
+      <if test="q.assignee != null and q.assignee != ''">AND assignee = #{q.assignee}</if>
+      <if test="q.attackTactic != null and q.attackTactic != ''">AND attack_tactic = #{q.attackTactic}</if>
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+    </where>
+  </sql>
+
+  <select id="search" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_incident
+    <include refid="IncidentSearchWhere"/>
+    ORDER BY last_alert_time DESC, id DESC
+    LIMIT #{q.offset}, #{q.limit}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM security_incident
+    <include refid="IncidentSearchWhere"/>
+  </select>
+
+  <select id="searchByIdScoped" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_incident
+    <include refid="IncidentSearchWhere"/>
+    LIMIT 1
+  </select>
+
+  <select id="countByStatus" resultType="java.util.LinkedHashMap">
+    SELECT status AS status, COUNT(*) AS cnt FROM security_incident
+    <where>
+      deleted = 0
+      <include refid="IncidentScope"/>
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+    </where>
+    GROUP BY status
+  </select>
+
+  <select id="countBySeverity" resultType="java.util.LinkedHashMap">
+    SELECT severity AS severity, COUNT(*) AS cnt FROM security_incident
+    <where>
+      deleted = 0
+      <include refid="IncidentScope"/>
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+    </where>
+    GROUP BY severity
+  </select>
+
+  <select id="countOverdue" resultType="long">
+    SELECT COUNT(*) FROM security_incident
+    <where>
+      deleted = 0
+      AND status IN ('NEW', 'IN_PROGRESS')
+      AND sla_due_time IS NOT NULL AND sla_due_time &lt; NOW()
+      <include refid="IncidentScope"/>
+      <if test="q.from != null">AND create_time &gt;= #{q.from}</if>
+    </where>
+  </select>
+
+  <select id="avgMttrSeconds" resultType="java.lang.Long">
+    SELECT ROUND(AVG(TIMESTAMPDIFF(SECOND, create_time, close_time))) FROM security_incident
+    <where>
+      deleted = 0
+      AND close_time IS NOT NULL AND close_time &gt;= create_time
+      AND status IN ('CLOSED', 'FALSE_POSITIVE')
+      <include refid="IncidentScope"/>
+      <if test="q.from != null">AND close_time &gt;= #{q.from}</if>
+    </where>
+  </select>
+
+</mapper>

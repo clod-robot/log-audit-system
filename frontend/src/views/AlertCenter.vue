@@ -114,6 +114,15 @@
             <el-button type="primary" @click="confirmHandle">确认处置</el-button>
           </div>
         </div>
+        <div class="feedback-row">
+          <span class="feedback-label">人工反馈：</span>
+          <el-tag v-if="current.feedback" size="small" :type="current.feedback === 'TRUE_POSITIVE' ? 'success' : 'info'" style="margin-right:8px">
+            {{ current.feedback === 'TRUE_POSITIVE' ? '真报' : '误报' }}
+          </el-tag>
+          <el-button size="small" type="success" plain @click="submitFeedback('TRUE_POSITIVE')">标记真报</el-button>
+          <el-button size="small" type="info" plain @click="submitFeedback('FALSE_POSITIVE')">标记误报</el-button>
+          <span class="feedback-hint">反馈进入规则误报率统计，用于误报治理</span>
+        </div>
       </template>
     </el-drawer>
   </div>
@@ -121,7 +130,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { alertApi } from '@/api'
 
 const levels = [
@@ -208,6 +217,24 @@ async function submitHandle(status) {
   } catch (e) { /* 错误提示由请求拦截器处理 */ }
 }
 function confirmHandle() { submitHandle(3) }
+async function submitFeedback(verdict) {
+  if (!current.value) return
+  let remark = ''
+  if (verdict === 'FALSE_POSITIVE') {
+    try {
+      const r = await ElMessageBox.prompt('填写判误报依据（可选，记入处置备注）', '标记误报', {
+        inputType: 'textarea', confirmButtonText: '确认', cancelButtonText: '取消'
+      })
+      remark = (r.value || '').trim()
+    } catch (e) { return }
+  }
+  try {
+    await alertApi.feedback(current.value.id, { verdict, remark })
+    ElMessage.success(verdict === 'FALSE_POSITIVE' ? '已标记为误报' : '已标记为真报')
+    detailVisible.value = false
+    await Promise.all([loadAlerts(), loadStats()])
+  } catch (e) { /* 拦截器提示 */ }
+}
 function ignoreAlert() { submitHandle(2) }
 function doSearch() {
   if (page.value !== 1) {
@@ -231,5 +258,11 @@ onMounted(() => { loadAlerts(); loadStats() })
 .handle-section { margin-top: 24px; }
 .handle-section h4 { margin: 0 0 10px; font-size: 14px; }
 .drawer-footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid #ebeef5; }
+.feedback-row { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #ebeef5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.feedback-label { font-size: 13px; color: #606266; }
+.feedback-hint { font-size: 12px; color: #909399; }
+.feedback-row { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #ebeef5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.feedback-label { font-size: 13px; color: #606266; }
+.feedback-hint { font-size: 12px; color: #909399; }
 :deep(.high-risk-row) { background: #fef0f0 !important; }
 </style>

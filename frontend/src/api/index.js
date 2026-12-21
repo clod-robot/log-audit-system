@@ -35,7 +35,11 @@ export const logApi = {
 export const alertApi = {
   page: (query, page, size) => request.post('/alerts/page', query, { params: { page, size } }),
   handle: (id, data) => request.put(`/alerts/handle/${id}`, data),
-  statistics: () => request.get('/alerts/statistics')
+  statistics: () => request.get('/alerts/statistics'),
+  /** R2 误报治理：真/误报反馈 */
+  feedback: (id, data) => request.put(`/alerts/feedback/${id}`, data),
+  governanceOverview: (days) => request.get('/alerts/governance/overview', { params: { days } }),
+  governanceRules: (days, limit) => request.get('/alerts/governance/rules', { params: { days, limit } })
 }
 
 export const ruleApi = {
@@ -44,7 +48,30 @@ export const ruleApi = {
   statistics: () => request.get('/rules/statistics'),
   toggle: (id, enabled) => request.put(`/rules/toggle/${id}`, null, { params: { enabled } }),
   remove: (id) => request.delete(`/rules/${id}`),
-  reload: () => request.post('/rules/reload')
+  reload: () => request.post('/rules/reload'),
+  /** R2 规则回测（只读 dry-run） */
+  backtest: (data) => request.post('/detection/backtest', data),
+  /** R2 Sigma 规则子集导入（dryRun=true 仅预览） */
+  sigmaImport: (data) => request.post('/detection/sigma/import', data)
+}
+
+/** R2 事件中心（Incident/Case） */
+export const incidentApi = {
+  page: (query, page, size) => request.post('/incidents/page', query, { params: { page, size } }),
+  statistics: (days) => request.get('/incidents/statistics', { params: { days } }),
+  detail: (id) => request.get(`/incidents/${id}`),
+  changeStatus: (id, data) => request.put(`/incidents/${id}/status`, data),
+  assign: (id, data) => request.put(`/incidents/${id}/assign`, data),
+  note: (id, data) => request.post(`/incidents/${id}/note`, data)
+}
+
+/** R2 误报治理：告警抑制规则 */
+export const suppressionApi = {
+  list: (enabled) => request.get('/suppressions', { params: { enabled } }),
+  create: (data) => request.post('/suppressions', data),
+  update: (id, data) => request.put(`/suppressions/${id}`, data),
+  toggle: (id, enabled) => request.put(`/suppressions/${id}/toggle`, null, { params: { enabled } }),
+  remove: (id) => request.delete(`/suppressions/${id}`)
 }
 
 export const assetApi = {

@@ -38,6 +38,16 @@ public interface AuditLogMapper extends BaseMapper<AuditLog> {
                                                @Param("field") String field,
                                                @Param("limit") int limit);
 
+    /**
+     * R2 规则回测：按 (log_time, id) 键集顺序扫描时间范围内的日志（只读）。
+     * afterTime/afterId 为空表示从头开始；返回按 log_time ASC, id ASC。
+     */
+    List<AuditLog> scanTimeRange(@Param("start") LocalDateTime start,
+                                 @Param("end") LocalDateTime end,
+                                 @Param("afterTime") LocalDateTime afterTime,
+                                 @Param("afterId") Long afterId,
+                                 @Param("limit") int limit);
+
     /** 事件时间轴（按时间正序，最多 500 条） */
     List<AuditLog> searchTimeline(@Param("q") AuditLogQuery q);
 

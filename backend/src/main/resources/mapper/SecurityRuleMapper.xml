@@ -146,6 +146,12 @@
     SELECT COUNT(*) FROM security_rule WHERE deleted = 0 AND builtin = 1
   </select>
 
+  <select id="selectByCode" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM security_rule
+    WHERE rule_code = #{ruleCode} AND deleted = 0
+    LIMIT 1
+  </select>
+
   <select id="selectEnabled" resultMap="BaseResultMap">
     SELECT <include refid="Base_Column_List"/> FROM security_rule
     WHERE deleted = 0 AND enabled = 1

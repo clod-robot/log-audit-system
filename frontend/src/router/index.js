@@ -24,6 +24,7 @@ const routes = [
       { path: 'dashboard', name: 'Dashboard', component: () => import('@/views/Dashboard.vue'), meta: { title: '安全态势大屏', icon: 'DataBoard' } },
       { path: 'logs', name: 'LogSearch', component: () => import('@/views/LogSearch.vue'), meta: { title: '日志检索', icon: 'Search', perm: 'log:view' } },
       { path: 'alerts', name: 'AlertCenter', component: () => import('@/views/AlertCenter.vue'), meta: { title: '告警中心', icon: 'Bell', perm: 'alert:view' } },
+      { path: 'incidents', name: 'IncidentCenter', component: () => import('@/views/IncidentCenter.vue'), meta: { title: '事件中心', icon: 'Tickets', perm: 'alert:view' } },
       { path: 'notifications', name: 'NotificationCenter', component: () => import('@/views/NotificationCenter.vue'), meta: { title: '通知中心', icon: 'Message', perm: 'system:manage' } },
       { path: 'forensic', name: 'ForensicSearch', component: () => import('@/views/ForensicSearch.vue'), meta: { title: '事件溯源', icon: 'ZoomIn', perm: 'log:view' } },
       { path: 'response', name: 'ResponseAutomation', component: () => import('@/views/ResponseAutomation.vue'), meta: { title: '响应联动', icon: 'Lightning', roles: ['ADMIN'] } },

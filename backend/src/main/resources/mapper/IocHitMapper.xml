@@ -135,4 +135,10 @@
     DELETE FROM ioc_hit WHERE create_time &lt; #{time}
   </delete>
 
+  <!-- R2 回溯去重：同一 IOC + 同一事件只留一条命中记录 -->
+  <select id="countByIocEvent" resultType="long">
+    SELECT COUNT(*) FROM ioc_hit
+    WHERE ioc_id = #{iocId} AND event_id = #{eventId} AND deleted = 0
+  </select>
+
 </mapper>

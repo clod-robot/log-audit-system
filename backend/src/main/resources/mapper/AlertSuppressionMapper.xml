@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.AlertSuppressionMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.AlertSuppression">
+    <id column="id" property="id"/>
+    <result column="name" property="name"/>
+    <result column="rule_id" property="ruleId"/>
+    <result column="rule_code" property="ruleCode"/>
+    <result column="source_ip" property="sourceIp"/>
+    <result column="user_name" property="userName"/>
+    <result column="asset_name" property="assetName"/>
+    <result column="reason" property="reason"/>
+    <result column="expire_time" property="expireTime"/>
+    <result column="enabled" property="enabled"/>
+    <result column="created_by" property="createdBy"/>
+    <result column="suppressed_count" property="suppressedCount"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, name, rule_id, rule_code, source_ip, user_name, asset_name, reason, expire_time, enabled, created_by, suppressed_count, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.AlertSuppression">
+    INSERT INTO alert_suppression
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="name != null">name,</if>
+      <if test="ruleId != null">rule_id,</if>
+      <if test="ruleCode != null">rule_code,</if>
+      <if test="sourceIp != null">source_ip,</if>
+      <if test="userName != null">user_name,</if>
+      <if test="assetName != null">asset_name,</if>
+      <if test="reason != null">reason,</if>
+      <if test="expireTime != null">expire_time,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="createdBy != null">created_by,</if>
+      <if test="suppressedCount != null">suppressed_count,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="name != null">#{name},</if>
+      <if test="ruleId != null">#{ruleId},</if>
+      <if test="ruleCode != null">#{ruleCode},</if>
+      <if test="sourceIp != null">#{sourceIp},</if>
+      <if test="userName != null">#{userName},</if>
+      <if test="assetName != null">#{assetName},</if>
+      <if test="reason != null">#{reason},</if>
+      <if test="expireTime != null">#{expireTime},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="createdBy != null">#{createdBy},</if>
+      <if test="suppressedCount != null">#{suppressedCount},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.AlertSuppression">
+    UPDATE alert_suppression
+    <set>
+      <if test="name != null">name = #{name},</if>
+      <if test="ruleId != null">rule_id = #{ruleId},</if>
+      <if test="ruleCode != null">rule_code = #{ruleCode},</if>
+      <if test="sourceIp != null">source_ip = #{sourceIp},</if>
+      <if test="userName != null">user_name = #{userName},</if>
+      <if test="assetName != null">asset_name = #{assetName},</if>
+      <if test="reason != null">reason = #{reason},</if>
+      <if test="expireTime != null">expire_time = #{expireTime},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_suppression
+    WHERE id = #{id} AND deleted = 0
+    LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE alert_suppression SET deleted = id WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_suppression
+    WHERE id IN
+    <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+    AND deleted = 0
+  </select>
+
+  <select id="selectActive" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_suppression
+    WHERE deleted = 0 AND enabled = 1 AND expire_time &gt; #{now}
+    ORDER BY id ASC
+    LIMIT 1000
+  </select>
+
+  <select id="listAll" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM alert_suppression
+    WHERE deleted = 0
+    <if test="enabled != null">AND enabled = #{enabled}</if>
+    ORDER BY create_time DESC, id DESC
+    LIMIT 500
+  </select>
+
+  <update id="incrementSuppressed">
+    UPDATE alert_suppression SET suppressed_count = COALESCE(suppressed_count, 0) + 1
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+</mapper>

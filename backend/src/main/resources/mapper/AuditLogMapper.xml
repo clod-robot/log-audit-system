@@ -438,6 +438,18 @@
     LIMIT #{limit}
   </select>
 
+  <!-- R2 规则回测：键集分页顺序扫描（只读，无 OFFSET 退化）；(log_time, id) 与 idx_deleted_log_time 对齐 -->
+  <select id="scanTimeRange" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM audit_log
+    WHERE deleted = 0
+      AND log_time &gt;= #{start} AND log_time &lt;= #{end}
+      <if test="afterTime != null">
+        AND (log_time &gt; #{afterTime} OR (log_time = #{afterTime} AND id &gt; #{afterId}))
+      </if>
+    ORDER BY log_time ASC, id ASC
+    LIMIT #{limit}
+  </select>
+
   <!-- 重建固定上界：扫描到该 id 即停止，新增日志由追平/在线双写覆盖，避免持续写入导致不收敛 -->
   <select id="selectMaxId" resultType="java.lang.Long">
     SELECT MAX(id) FROM audit_log WHERE deleted = 0

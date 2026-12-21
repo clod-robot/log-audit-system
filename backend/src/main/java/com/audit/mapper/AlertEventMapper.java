@@ -40,6 +40,21 @@ public interface AlertEventMapper extends BaseMapper<AlertEvent> {
 
     List<Map<String, Object>> countByHourScoped(@Param("q") AlertEventQuery q);
 
+    // ===== R2 误报治理 =====
+
+    /** 反馈统计：总数/真报/误报/平均 MTTD（秒，event_time→create_time） */
+    Map<String, Object> feedbackStats(@Param("q") AlertEventQuery q);
+
+    /** 按规则统计告警量、真报、误报（TOP 规则，按总量倒序） */
+    List<Map<String, Object>> ruleGovernance(@Param("q") AlertEventQuery q, @Param("limit") int limit);
+
+    /** 按事件查询关联告警（详情页证据链，最多 200 条） */
+    List<AlertEvent> selectByIncident(@Param("incidentId") Long incidentId);
+
+    /** 事件闭环/判误报时同步关联告警状态 */
+    int updateStatusByIncident(@Param("incidentId") Long incidentId, @Param("status") int status,
+                               @Param("feedback") String feedback, @Param("feedbackBy") String feedbackBy);
+
     // ===== 兼容既有调用（无数据范围） =====
 
     List<Map<String, Object>> countByLevel();

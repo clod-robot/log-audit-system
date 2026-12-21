@@ -2,7 +2,9 @@ package com.audit.service.impl;
 
 import com.audit.common.PageResult;
 import com.audit.analyze.response.ResponseOrchestrator;
+import com.audit.detection.AlertSuppressionService;
 import com.audit.entity.AlertEvent;
+import com.audit.incident.IncidentService;
 import com.audit.mapper.AlertEventMapper;
 import com.audit.notify.NotificationDispatcher;
 import com.audit.query.AlertEventQuery;
@@ -11,6 +13,7 @@ import com.audit.service.AlertService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 @Service
@@ -22,10 +25,19 @@ public class AlertServiceImpl implements AlertService {
     private final ResponseOrchestrator responseOrchestrator;
     /** 分级分权数据面：SELF 范围仅可见与己账号相关的告警 */
     private final DataScopeHelper dataScopeHelper;
+    /** R2 事件中心：MTTR 等运营指标 */
+    private final IncidentService incidentService;
+    /** R2 误报治理：生效中的抑制规则计数 */
+    private final AlertSuppressionService suppressionService;
 
     @Override
     public void createAlert(AlertEvent alert) {
         alertEventMapper.insert(alert);
+        // R2 事件中心：告警按 同实体/同规则族/同 ATT&CK 战术 在时间窗内归并（失败不影响告警落库与通知）
+        try {
+            incidentService.onAlert(alert);
+        } catch (Exception ignored) {
+        }
         // 多渠道通知分发（站内消息必达，邮件/短信/Webhook 异步尽力而为）
         try {
             notificationDispatcher.onAlert(alert);
@@ -93,6 +105,101 @@ public class AlertServiceImpl implements AlertService {
         pendingQ.status = 0;
         result.put("pending", alertEventMapper.countByStatus(pendingQ));
         return result;
+    }
+
+    @Override
+    public boolean feedback(Long id, String verdict, String operator, String remark) {
+        if (!"TRUE_POSITIVE".equals(verdict) && !"FALSE_POSITIVE".equals(verdict)) {
+            throw new IllegalArgumentException("verdict 仅允许 TRUE_POSITIVE / FALSE_POSITIVE");
+        }
+        AlertEventQuery visible = new AlertEventQuery();
+        visible.id = id;
+        visible.scope = dataScopeHelper.current();
+        AlertEvent current = id == null ? null : alertEventMapper.searchByIdScoped(visible);
+        if (current == null) {
+            return false;
+        }
+        AlertEvent a = new AlertEvent();
+        a.setId(id);
+        a.setFeedback(verdict);
+        a.setFeedbackBy(operator);
+        a.setFeedbackTime(LocalDateTime.now());
+        // 判误报：未处置（0/1）的告警同步置为已忽略（2），并记录处置备注；已闭环（3）保持原状态
+        if ("FALSE_POSITIVE".equals(verdict) && current.getStatus() != null
+                && (current.getStatus() == 0 || current.getStatus() == 1)) {
+            a.setStatus(2);
+            a.setHandleBy(operator);
+            if (remark != null && !remark.isBlank()) {
+                a.setHandleRemark(remark.length() > 500 ? remark.substring(0, 500) : remark);
+            }
+        }
+        alertEventMapper.updateById(a);
+        return true;
+    }
+
+    @Override
+    public Map<String, Object> governanceOverview(Integer days) {
+        int d = days == null || days <= 0 ? 30 : Math.min(days, 365);
+        AlertEventQuery q = new AlertEventQuery();
+        q.from = LocalDateTime.now().minusDays(d);
+        q.scope = dataScopeHelper.current();
+        Map<String, Object> stats = alertEventMapper.feedbackStats(q);
+        long total = longVal(stats, "total");
+        long tp = longVal(stats, "tp");
+        long fp = longVal(stats, "fp");
+        long undecided = Math.max(0, total - tp - fp);
+        long mttd = longVal(stats, "mttdSeconds");
+
+        Map<String, Object> inc = incidentService.statistics(d);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("days", d);
+        out.put("total", total);
+        out.put("tp", tp);
+        out.put("fp", fp);
+        out.put("undecided", undecided);
+        out.put("fpRate", total > 0 ? Math.round(fp * 10000.0 / total) / 100.0 : 0.0);
+        out.put("mttdSeconds", mttd);
+        out.put("mttrSeconds", inc.getOrDefault("mttrSeconds", 0L));
+        out.put("incidentsOpen", inc.getOrDefault("open", 0L));
+        out.put("incidentsOverdue", inc.getOrDefault("overdue", 0L));
+        out.put("activeSuppressions", suppressionService.activeCount());
+        return out;
+    }
+
+    @Override
+    public List<Map<String, Object>> governanceRules(Integer days, Integer limit) {
+        int d = days == null || days <= 0 ? 30 : Math.min(days, 365);
+        int n = limit == null || limit <= 0 ? 10 : Math.min(limit, 50);
+        AlertEventQuery q = new AlertEventQuery();
+        q.from = LocalDateTime.now().minusDays(d);
+        q.scope = dataScopeHelper.current();
+        List<Map<String, Object>> rows = alertEventMapper.ruleGovernance(q, n);
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (rows == null) return out;
+        for (Map<String, Object> row : rows) {
+            if (row == null) continue;
+            long total = longVal(row, "total");
+            long tp = longVal(row, "tp");
+            long fp = longVal(row, "fp");
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("ruleId", row.get("ruleId"));
+            item.put("ruleName", row.get("ruleName"));
+            item.put("total", total);
+            item.put("tp", tp);
+            item.put("fp", fp);
+            item.put("undecided", Math.max(0, total - tp - fp));
+            item.put("fpRate", total > 0 ? Math.round(fp * 10000.0 / total) / 100.0 : 0.0);
+            out.add(item);
+        }
+        return out;
+    }
+
+    private static long longVal(Map<String, Object> m, String key) {
+        if (m == null) return 0L;
+        Object v = m.get(key);
+        if (v instanceof Number n) return n.longValue();
+        if (v == null) return 0L;
+        try { return (long) Double.parseDouble(String.valueOf(v)); } catch (Exception e) { return 0L; }
     }
 
     private static String str(Object o) { return o == null ? null : String.valueOf(o); }

@@ -201,6 +201,31 @@ audit:
     # 命中记录保留天数（0 不清理）
     hit-retention-days: ${AUDIT_TI_HIT_RETENTION_DAYS:90}
     alert-type: ${AUDIT_TI_ALERT_TYPE:威胁情报命中}
+    # R2 回溯狩猎：新 IOC 入库后异步回溯近 N 天日志命中（单次最多处理 retro-hunt-max-iocs 条）
+    retro-hunt-auto: ${AUDIT_RETRO_HUNT_AUTO:true}
+    retro-hunt-days: ${AUDIT_RETRO_HUNT_DAYS:7}
+    retro-hunt-max-iocs: ${AUDIT_RETRO_HUNT_MAX_IOCS:20}
+    retro-hunt-sample-limit: ${AUDIT_RETRO_HUNT_SAMPLE_LIMIT:50}
+  # ============ R2 事件中心（Incident/Case）============
+  incident:
+    # 告警归并总开关：false 时新告警不建单/不归并（已存在事件仍可查询与流转）
+    enabled: ${AUDIT_INCIDENT_ENABLED:true}
+    # 归并时间窗（分钟）：窗口内同实体 + 同规则族/同 ATT&CK 战术的开放事件才归并
+    merge-window-minutes: ${AUDIT_INCIDENT_MERGE_WINDOW_MINUTES:60}
+    # 各严重度 SLA 小时数（严重度:小时，逗号分隔）
+    sla-hours: "${AUDIT_INCIDENT_SLA_HOURS:1:4,2:8,3:24,4:48,5:72}"
+  # ============ R2 检测工程（Sigma 导入 / 规则回测）============
+  detection:
+    backtest:
+      # 单次回测最多扫描的日志条数（防止大时间范围拖垮库/ES）
+      max-scan: ${AUDIT_BACKTEST_MAX_SCAN:200000}
+      # 每批扫描条数
+      batch-size: ${AUDIT_BACKTEST_BATCH_SIZE:1000}
+      # 单次回测允许的最大时间跨度（天）
+      max-range-days: ${AUDIT_BACKTEST_MAX_RANGE_DAYS:31}
+  alert:
+    # 告警抑制规则快照刷新间隔（秒）；到期自动失效
+    suppression-refresh-seconds: ${AUDIT_SUPPRESSION_REFRESH_SECONDS:30}
   # 前端允许的 Origin 白名单，生产必须配置为真实域名
   cors.allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   # 可信反向代理（精确 IP 或 CIDR）：只有来自这些地址的请求才采信 X-Forwarded-For，

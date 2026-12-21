@@ -135,4 +135,60 @@ class EsQueryBuilderTest {
         }
         assertTrue(List.of(fields).contains("rawMessage^3"));
     }
+
+    // ===== R2：dimensions 扩展维度过滤修复（此前忽略 field 与 op） =====
+
+    private static String json(List<Map<String, Object>> filters) {
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(filters);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    @Test
+    void dimensionEqUsesFieldNameInJsonPhrase() {
+        AuditLogQuery q = new AuditLogQuery();
+        q.dimensions = List.of(new AuditLogQuery.Dim("action", "eq", "login"));
+        String j = json(filters(EsQueryBuilder.build(q)));
+        assertTrue(j.contains("\\\"action\\\":\\\"login\\\""), "eq 必须把 field 编入 JSON 键值对短语: " + j);
+        assertTrue(j.contains("minimum_should_match"), "eq 同时尝试字符串/数字两种 JSON 形态");
+    }
+
+    @Test
+    void dimensionNeqWrapsMustNot() {
+        AuditLogQuery q = new AuditLogQuery();
+        q.dimensions = List.of(new AuditLogQuery.Dim("status", "neq", "ok"));
+        String j = json(filters(EsQueryBuilder.build(q)));
+        assertTrue(j.contains("must_not"));
+        assertTrue(j.contains("\\\"status\\\":\\\"ok\\\""), j);
+    }
+
+    @Test
+    void dimensionLikeRequiresFieldKeyAndValue() {
+        AuditLogQuery q = new AuditLogQuery();
+        q.dimensions = List.of(new AuditLogQuery.Dim("path", "like", "admin"));
+        String j = json(filters(EsQueryBuilder.build(q)));
+        assertTrue(j.contains("\\\"path\\\":"), "like 必须包含字段键短语: " + j);
+        assertTrue(j.contains("admin"));
+    }
+
+    @Test
+    void dimensionNumericRangeFailsFastInsteadOfSilentlyIgnoring() {
+        AuditLogQuery q = new AuditLogQuery();
+        q.dimensions = List.of(new AuditLogQuery.Dim("port", "gt", "1024"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> EsQueryBuilder.build(q));
+        assertTrue(ex.getMessage().contains("port"));
+    }
+
+    @Test
+    void dimensionRejectsIllegalFieldNameAndOverlongValue() {
+        AuditLogQuery bad = new AuditLogQuery();
+        bad.dimensions = List.of(new AuditLogQuery.Dim("a\" or 1=1", "eq", "x"));
+        assertThrows(IllegalArgumentException.class, () -> EsQueryBuilder.build(bad));
+
+        AuditLogQuery longVal = new AuditLogQuery();
+        longVal.dimensions = List.of(new AuditLogQuery.Dim("k", "eq", "x".repeat(201)));
+        assertThrows(IllegalArgumentException.class, () -> EsQueryBuilder.build(longVal));
+    }
 }

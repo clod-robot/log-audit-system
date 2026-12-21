@@ -48,4 +48,16 @@ public class ThreatIntelProperties {
 
     /** 提权告警的接收角色（占位，实际由 AlertService 分发） */
     private String alertType = "威胁情报命中";
+
+    /** R2 新 IOC 入库后是否自动回溯近 N 天日志（异步执行；默认开启，失败不影响入库） */
+    private boolean retroHuntAuto = true;
+
+    /** R2 回溯天数（默认近 7 天） */
+    private int retroHuntDays = 7;
+
+    /** R2 单次回溯最多处理的 IOC 数（防大批量导入拖垮检索引擎） */
+    private int retroHuntMaxIocs = 20;
+
+    /** R2 单个 IOC 回溯源日志条数（每页样本数上限） */
+    private int retroHuntSampleLimit = 50;
 }

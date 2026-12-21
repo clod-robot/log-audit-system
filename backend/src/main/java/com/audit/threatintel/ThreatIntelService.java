@@ -1,6 +1,7 @@
 package com.audit.threatintel;
 
 import com.audit.config.ThreatIntelProperties;
+import com.audit.detection.AlertSuppressionService;
 import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.AlertEvent;
 import com.audit.entity.IocHit;
@@ -51,6 +52,10 @@ public class ThreatIntelService {
     private final RedisTemplate<String, Object> redisTemplate;
     private final IocMatcher matcher = new IocMatcher();
     private final ThreadPoolManager poolManager;
+    /** R2 误报治理：抑制规则匹配（命中则只留痕不提权） */
+    private final AlertSuppressionService suppressionService;
+    /** R2 情报回溯：新 IOC 入库后对近 N 天日志回溯命中 */
+    private final RetroHuntService retroHuntService;
 
     private final Map<String, FeedParser> parsers = Map.of(
             "text", new PlainListParser(),
@@ -173,7 +178,15 @@ public class ThreatIntelService {
         hit.setEventTime(nowOr(record.get("logTime")));
         hitMapper.insert(hit);
 
-        if (confidence < props.getMinConfidence() || risk < props.getMinRiskScore() || deduped) {
+        // R2 误报治理：命中抑制规则时仍保留 ioc_hit 取证记录，但不提权告警
+        boolean suppressed = false;
+        try {
+            suppressed = suppressionService.isSuppressed(null, "IOC-" + ioc.getIocType(),
+                    str(record.get("sourceIp")), str(record.get("userName")), str(record.get("hostName")));
+        } catch (Exception e) {
+            log.debug("抑制规则匹配异常: {}", e.getMessage());
+        }
+        if (suppressed || confidence < props.getMinConfidence() || risk < props.getMinRiskScore() || deduped) {
             return false;
         }
 
@@ -238,6 +251,14 @@ public class ThreatIntelService {
         ioc.setIocValue(value);
         iocMapper.upsert(ioc);
         refreshCache();
+        // R2：新 IOC 入库后异步回溯近 N 天日志命中（失败只记日志，不影响入库）
+        if (props.isRetroHuntAuto()) {
+            try {
+                retroHuntService.huntAsync(List.of(ioc), props.getRetroHuntDays());
+            } catch (Exception e) {
+                log.warn("IOC 回溯任务提交失败: {}", e.getMessage());
+            }
+        }
         return true;
     }
 

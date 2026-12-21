@@ -27,6 +27,9 @@ public interface SecurityRuleMapper extends BaseMapper<SecurityRule> {
     /** 按 ATT&CK 战术统计启用规则数 */
     List<java.util.Map<String, Object>> countByTactic();
 
+    /** 按规则编码查询存活规则（Sigma 导入去重/更新用） */
+    SecurityRule selectByCode(@Param("ruleCode") String ruleCode);
+
     /** 全部生效规则（规则引擎装载用） */
     List<SecurityRule> selectEnabled();
 

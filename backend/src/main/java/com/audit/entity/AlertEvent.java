@@ -51,6 +51,16 @@ public class AlertEvent implements Serializable {
     /** 状态 0未处理 1处理中 2已忽略 3已闭环 */
     private Integer status;
 
+    /** 归并到的安全事件ID（R2 事件中心） */
+    private Long incidentId;
+
+    /** 人工反馈：TRUE_POSITIVE 真报 / FALSE_POSITIVE 误报 */
+    private String feedback;
+
+    private String feedbackBy;
+
+    private java.time.LocalDateTime feedbackTime;
+
     /** 处置人 */
     private String handleBy;
 
