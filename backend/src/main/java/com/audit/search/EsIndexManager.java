@@ -192,6 +192,32 @@ public class EsIndexManager {
         }
     }
 
+    /**
+     * 字段治理：统计读别名下当前 mapping 的字段总数（_field_caps?fields=* 的 fields 键数），
+     * 与 index.mapping.total_fields.limit 对比，用于防字段爆炸（≥80% 由调用方告警）。
+     * 查询失败时 fieldCount 为 -1（状态接口其余字段不受影响）。
+     */
+    public Map<String, Object> fieldStats() {
+        int limit = props.getEsTotalFieldsLimit() > 0 ? props.getEsTotalFieldsLimit() : DEFAULT_TOTAL_FIELDS_LIMIT;
+        int count = -1;
+        try {
+            Request req = new Request("GET", "/" + alias() + "/_field_caps?fields=*");
+            Map<String, Object> body = readMap(restClient.performRequest(req));
+            Object fields = body == null ? null : body.get("fields");
+            if (fields instanceof Map<?, ?> fm) {
+                count = fm.size();
+            }
+        } catch (Exception e) {
+            log.debug("[ES] 字段数统计失败: {}", e.getMessage());
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("fieldCount", count);
+        m.put("fieldLimit", limit);
+        m.put("fieldUsagePct", count < 0 ? null : Math.min(100, count * 100 / limit));
+        m.put("fieldWarning", count >= 0 && count * 100 / limit >= 80);
+        return m;
+    }
+
     public String alias() {
         return props.getEsIndex();
     }
@@ -252,12 +278,16 @@ public class EsIndexManager {
      * @param analyzer  目标分词器
      * @param bulkBuild 大批量灌入期间关闭自动刷新（refresh_interval=-1），完成后再恢复并 refresh
      */
+    /** 默认字段数上限（防字段爆炸）/ 默认 ES 侧慢查询日志阈值 */
+    static final int DEFAULT_TOTAL_FIELDS_LIMIT = 200;
+    static final String DEFAULT_SLOWLOG_QUERY_WARN = "2s";
+
     static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild) {
         return buildIndexTemplate(analyzer, bulkBuild, 1, 0, null);
     }
 
     /**
-     * 带分片/副本/ILM 的索引模板。
+     * 带分片/副本/ILM 的索引模板（字段上限与 slowlog 取默认值）。
      *
      * @param shards    主分片数（单节点保守默认 3）
      * @param replicas  副本数（单节点默认 0）
@@ -265,6 +295,17 @@ public class EsIndexManager {
      */
     static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild,
                                      int shards, int replicas, String ilmPolicy) {
+        return buildIndexTemplate(analyzer, bulkBuild, shards, replicas, ilmPolicy,
+                DEFAULT_TOTAL_FIELDS_LIMIT, DEFAULT_SLOWLOG_QUERY_WARN);
+    }
+
+    /**
+     * R1：增加字段数上限（index.mapping.total_fields.limit）与 ES 侧 slowlog 阈值。
+     * 这些 settings 只对新建周索引生效，存量索引不受影响。
+     */
+    static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild,
+                                     int shards, int replicas, String ilmPolicy,
+                                     int totalFieldsLimit, String slowlogQueryWarn) {
         EsAnalyzer a = analyzer == null ? EsAnalyzer.NGRAM : analyzer;
         String analyzerRef;
         String ngramSetting;
@@ -300,6 +341,8 @@ public class EsIndexManager {
         }
         int safeShards = shards > 0 ? shards : 1;
         int safeReplicas = Math.max(0, replicas);
+        int safeFieldsLimit = totalFieldsLimit > 0 ? totalFieldsLimit : DEFAULT_TOTAL_FIELDS_LIMIT;
+        String safeSlowlog = normalizeSlowlog(slowlogQueryWarn);
         String ilmSetting = (ilmPolicy == null || ilmPolicy.isBlank()) ? ""
                 : ",\n        \"index.lifecycle.name\": \"" + ilmPolicy + "\"";
         return """
@@ -307,7 +350,11 @@ public class EsIndexManager {
                   "settings": {
                     "number_of_shards": %d,
                     "number_of_replicas": %d,
-                    "refresh_interval": "%s"%s%s%s
+                    "refresh_interval": "%s"%s%s%s,
+                    "index.mapping.total_fields.limit": %d,
+                    "index.search.slowlog.threshold.query.warn": "%s",
+                    "index.search.slowlog.threshold.fetch.warn": "1s",
+                    "index.indexing.slowlog.threshold.index.warn": "5s"
                   },
                   "mappings": {
                     "properties": {
@@ -346,7 +393,20 @@ public class EsIndexManager {
                   }
                 }
                 """.formatted(safeShards, safeReplicas, bulkBuild ? "-1" : "1s", ngramSetting, analysisBlock, ilmSetting,
-                analyzerRef, analyzerRef, analyzerRef);
+                safeFieldsLimit, safeSlowlog, analyzerRef, analyzerRef, analyzerRef);
+    }
+
+    /** slowlog 阈值只允许“数字+时间单位”（如 2s / 500ms / 1m），防配置注入破坏模板 JSON；非法回退默认 */
+    static String normalizeSlowlog(String raw) {
+        if (raw == null) {
+            return DEFAULT_SLOWLOG_QUERY_WARN;
+        }
+        String v = raw.trim();
+        if (!v.matches("\\d{1,6}(ms|s|m|h|d)")) {
+            log.warn("[ES] slowlog 阈值配置 '{}' 非法，回退默认 {}", raw, DEFAULT_SLOWLOG_QUERY_WARN);
+            return DEFAULT_SLOWLOG_QUERY_WARN;
+        }
+        return v;
     }
 
     /** 物理索引命名：{alias}-{analyzer}-{时间戳}，可读且不与历史索引冲突 */
@@ -363,7 +423,8 @@ public class EsIndexManager {
         Request req = new Request("PUT", "/" + physical);
         String ilm = props.isEsIlmEnabled() ? props.getEsIlmPolicy() : null;
         req.setJsonEntity(buildIndexTemplate(analyzer, bulkBuild,
-                props.getEsShards(), props.getEsReplicas(), ilm));
+                props.getEsShards(), props.getEsReplicas(), ilm,
+                props.getEsTotalFieldsLimit(), props.getEsSlowlogQueryWarn()));
         try {
             restClient.performRequest(req);
             log.info("[ES] 物理索引 {} 创建成功（分词器 {}，bulkBuild={}）", physical, analyzer.code(), bulkBuild);
@@ -650,6 +711,8 @@ public class EsIndexManager {
         m.put("currentWeek", currentWeekKey());
         m.put("indexCount", indices.size());
         m.put("indices", indices);
+        // R1 字段治理：mapping 字段总数 / 上限 / 使用率（查询失败时 fieldCount=-1，不影响其余状态）
+        m.putAll(fieldStats());
         return m;
     }
 

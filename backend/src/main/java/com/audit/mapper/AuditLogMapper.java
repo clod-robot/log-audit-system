@@ -29,6 +29,15 @@ public interface AuditLogMapper extends BaseMapper<AuditLog> {
     /** 组合检索总数 */
     long countSearch(@Param("q") AuditLogQuery q);
 
+    /**
+     * 字段 TopN 聚合（/logs/aggregate 版本A实现）。与检索共用同一 WHERE（含数据范围过滤），
+     * field 必须先经 {@code LogAggregateSupport.normalizeField} 白名单校验，XML 内按字段名 choose 列，杜绝拼接。
+     * 返回列：val（字段值）、cnt（条数）。
+     */
+    List<Map<String, Object>> aggregateByField(@Param("q") AuditLogQuery q,
+                                               @Param("field") String field,
+                                               @Param("limit") int limit);
+
     /** 事件时间轴（按时间正序，最多 500 条） */
     List<AuditLog> searchTimeline(@Param("q") AuditLogQuery q);
 

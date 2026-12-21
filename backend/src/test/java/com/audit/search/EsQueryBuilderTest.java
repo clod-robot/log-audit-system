@@ -119,4 +119,20 @@ class EsQueryBuilderTest {
         assertEquals("match_all", must.get(0).keySet().iterator().next());
         assertFalse(must.get(0).containsKey("multi_match"));
     }
+
+    @Test
+    void keywordFieldsExcludeUselessKeywordSubfield() {
+        // R1：rawMessage.keyword 是 keyword 字段（整段不分词），参与 multi_match 无召回还增加开销，必须移除
+        AuditLogQuery q = new AuditLogQuery();
+        q.keyword = "error";
+        Map<String, Object> query = EsQueryBuilder.build(q);
+        Map<String, Object> bool = (Map<String, Object>) query.get("bool");
+        List<Map<String, Object>> must = (List<Map<String, Object>>) bool.get("must");
+        Map<String, Object> mm = (Map<String, Object>) must.get(0).get("multi_match");
+        String[] fields = (String[]) mm.get("fields");
+        for (String f : fields) {
+            assertFalse(f.startsWith("rawMessage.keyword"), "不应包含 rawMessage.keyword: " + f);
+        }
+        assertTrue(List.of(fields).contains("rawMessage^3"));
+    }
 }

@@ -43,6 +43,11 @@ class SearchEngineAutoConfigTest {
         EsIndexManager esIndexManager() {
             return org.mockito.Mockito.mock(EsIndexManager.class);
         }
+
+        @Bean
+        com.audit.metrics.SearchMetrics searchMetrics() {
+            return new com.audit.metrics.SearchMetrics();
+        }
     }
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()

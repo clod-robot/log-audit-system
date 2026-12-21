@@ -400,6 +400,36 @@
     GROUP BY bucket ORDER BY bucket
   </select>
 
+  <!-- /logs/aggregate 版本A：字段 TopN。列名用 choose 白名单映射（不拼接 ${field}）；
+       field 已在 Java 侧经 LogAggregateSupport 白名单校验。与 search 共用 WHERE（含数据范围） -->
+  <sql id="AggregateFieldColumn">
+    <choose>
+      <when test="field == 'logType'">log_type</when>
+      <when test="field == 'sourceIp'">source_ip</when>
+      <when test="field == 'destIp'">dest_ip</when>
+      <when test="field == 'userName'">user_name</when>
+      <when test="field == 'hostName'">host_name</when>
+      <when test="field == 'eventCategory'">event_category</when>
+      <when test="field == 'eventName'">event_name</when>
+      <when test="field == 'threatLevel'">threat_level</when>
+      <when test="field == 'parseStatus'">parse_status</when>
+      <when test="field == 'vendor'">vendor</when>
+      <when test="field == 'product'">product</when>
+      <when test="field == 'protocol'">protocol</when>
+      <otherwise>log_type</otherwise>
+    </choose>
+  </sql>
+
+  <select id="aggregateByField" resultType="java.util.LinkedHashMap">
+    SELECT <include refid="AggregateFieldColumn"/> AS val, COUNT(*) AS cnt
+    FROM audit_log
+    <include refid="LogSearchWhere"/>
+    AND <include refid="AggregateFieldColumn"/> IS NOT NULL
+    GROUP BY <include refid="AggregateFieldColumn"/>
+    ORDER BY cnt DESC
+    LIMIT #{limit}
+  </select>
+
   <!-- ES 索引重建：主键游标顺序扫描，走 PRIMARY，避免深分页 OFFSET 退化 -->
   <select id="scanAfter" resultMap="BaseResultMap">
     SELECT <include refid="Base_Column_List"/> FROM audit_log

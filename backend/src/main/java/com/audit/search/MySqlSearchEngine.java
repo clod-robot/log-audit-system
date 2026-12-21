@@ -8,7 +8,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 版本A检索引擎：纯 MySQL。
@@ -36,5 +39,30 @@ public class MySqlSearchEngine implements LogSearchEngine {
         long total = auditLogMapper.countSearch(q);
         List<AuditLog> records = total == 0 ? List.of() : auditLogMapper.search(q);
         return PageResult.of(records, total, page, size);
+    }
+
+    @Override
+    public Map<String, Object> aggregate(AuditLogQuery q, String field, int size) {
+        String f = LogAggregateSupport.normalizeField(field);
+        int n = LogAggregateSupport.normalizeSize(size);
+        List<Map<String, Object>> rows = auditLogMapper.aggregateByField(q, f, n);
+        List<Map<String, Object>> buckets = new ArrayList<>();
+        if (rows != null) {
+            for (Map<String, Object> row : rows) {
+                if (row == null) {
+                    continue;
+                }
+                Object val = row.get("val");
+                Object cnt = row.get("cnt");
+                Map<String, Object> b = new LinkedHashMap<>();
+                b.put("value", val);
+                b.put("count", cnt instanceof Number num ? num.longValue() : 0L);
+                buckets.add(b);
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("field", f);
+        out.put("buckets", buckets);
+        return out;
     }
 }

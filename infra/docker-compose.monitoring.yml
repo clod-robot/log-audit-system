@@ -1,0 +1,37 @@
+# R1 监控栈示例：Prometheus + Grafana（仅监听回环，按需启用）
+# 前置：后端已设置 AUDIT_METRICS_TOKEN，并生成令牌文件 infra/prometheus/metrics_token（内容与令牌一致）
+# 启动：docker compose -f infra/docker-compose.monitoring.yml up -d
+# 访问：Prometheus http://127.0.0.1:9090 ，Grafana http://127.0.0.1:3000（默认 admin/admin，首次登录强制改密）
+services:
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: audit-prometheus
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/metrics_token:/etc/prometheus/metrics_token:ro
+      - prom_data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+
+  grafana:
+    image: grafana/grafana:11.0.0
+    container_name: audit-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?请在 .env 中设置 GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
+
+volumes:
+  prom_data:
+  grafana_data:

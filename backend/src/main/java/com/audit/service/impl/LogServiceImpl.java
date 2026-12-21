@@ -322,6 +322,22 @@ public class LogServiceImpl implements LogService {
 
     @Override
     public PageResult<AuditLog> search(Map<String, Object> query, long page, long size) {
+        AuditLogQuery q = toQuery(query, page, size);
+        // 按配置委托给版本A(MySQL) / 版本B(ES) 引擎，数据范围过滤由引擎内保证
+        return searchEngine.search(q, page, size);
+    }
+
+    @Override
+    public Map<String, Object> aggregate(Map<String, Object> query, String field, int size) {
+        // 与检索共用同一条件解析（含数据范围 scope），聚合口径与检索结果一致
+        AuditLogQuery q = toQuery(query, 1, 1);
+        String f = com.audit.search.LogAggregateSupport.normalizeField(field);
+        int n = com.audit.search.LogAggregateSupport.normalizeSize(size);
+        return searchEngine.aggregate(q, f, n);
+    }
+
+    /** 统一的检索条件解析：查询参数 -> AuditLogQuery（scope 强制由当前登录用户数据范围决定） */
+    private AuditLogQuery toQuery(Map<String, Object> query, long page, long size) {
         AuditLogQuery q = new AuditLogQuery();
         // 分级分权数据面：按当前登录用户的数据范围做行级过滤（ALL 不过滤，SELF 仅看与己相关）
         q.scope = dataScopeHelper.current();
@@ -341,8 +357,7 @@ public class LogServiceImpl implements LogService {
         q.eventCategory = nz(query.get("eventCategory"));
         q.offset = Math.max(0, (page - 1) * size);
         q.limit = size;
-        // 按配置委托给版本A(MySQL) / 版本B(ES) 引擎，数据范围过滤由引擎内保证
-        return searchEngine.search(q, page, size);
+        return q;
     }
 
     @Override

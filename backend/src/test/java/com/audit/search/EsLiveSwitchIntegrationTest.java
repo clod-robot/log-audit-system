@@ -160,7 +160,8 @@ class EsLiveSwitchIntegrationTest {
         this.indexManager = new EsIndexManager(client, props);
         this.reindexService = new EsReindexService(mapper, docMapper, indexManager, client, props,
                 mock(ArchiveReplayService.class));
-        this.engine = new ElasticsearchSearchEngine(client, props, docMapper, indexManager);
+        this.engine = new ElasticsearchSearchEngine(client, props, docMapper, indexManager,
+                new com.audit.metrics.SearchMetrics());
         this.controller = new SearchController.EsAdminController(
                 reindexService, mock(EsLogIndexWriter.class), indexManager);
     }

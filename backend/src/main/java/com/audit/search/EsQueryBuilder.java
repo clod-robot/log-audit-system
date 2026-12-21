@@ -30,7 +30,7 @@ public final class EsQueryBuilder {
             must.add(Map.of("multi_match", Map.of(
                     "query", q.keyword,
                     "fields", new String[]{
-                            "rawMessage^3", "rawMessage.keyword", "eventName.text",
+                            "rawMessage^3", "eventName.text",
                             "userName^2", "sourceIp", "destIp", "hostName"},
                     "type", "best_fields",
                     "operator", "or",

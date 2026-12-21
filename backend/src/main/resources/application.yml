@@ -166,6 +166,23 @@ audit:
     # 全量重建（/reindex）是否从归档回灌历史：默认 true，恢复 MySQL 短留期外的一年历史
     # 关闭则只从 MySQL 短留期回灌（历史归档不进新索引）
     es-replay-archives: ${AUDIT_ES_REPLAY_ARCHIVES:true}
+    # ===== R1 检索吞吐与索引治理 =====
+    # 按查询时间范围裁剪候选周索引（只查命中周索引，单请求多索引）；false=回退整别名（一键回滚）
+    es-prune-indices: ${AUDIT_ES_PRUNE_INDICES:true}
+    # 总数统计上限（track_total_hits）：防亿级范围做全量计数；与 max_result_window 对齐
+    es-track-total-hits: ${AUDIT_ES_TRACK_TOTAL_HITS:10000}
+    # 深分页保护：from+size 超过该值返回 400 明确提示（ES 默认 max_result_window=10000）
+    es-max-result-window: ${AUDIT_ES_MAX_RESULT_WINDOW:10000}
+    # 慢查询阈值（毫秒）：超过计入 slow 指标并打 WARN 日志
+    es-slow-query-ms: ${AUDIT_ES_SLOW_QUERY_MS:1000}
+    # 新建索引 mapping 字段数上限（防字段爆炸；只对新建周索引生效）
+    es-total-fields-limit: ${AUDIT_ES_TOTAL_FIELDS_LIMIT:200}
+    # 新建索引 ES 侧 search slowlog 阈值（index.search.slowlog.threshold.query.warn）
+    es-slowlog-query-warn: ${AUDIT_ES_SLOWLOG_QUERY_WARN:2s}
+  # ============ 运行指标（R1）============
+  metrics:
+    # Prometheus 抓取 /api/metrics 的 Bearer 令牌；为空时仅允许回环地址访问（经 Nginx 反代必须配置）
+    token: ${AUDIT_METRICS_TOKEN:}
   # ============ 威胁情报（P0）============
   # 默认全部关闭：生产需先确认出站白名单放通情报源域名，再显式开启
   threat-intel:

@@ -33,9 +33,10 @@
 - 水位线机制（`WatermarkService`）与归一化统计。
 
 ### 3. 日志检索与取证
-- 多条件组合检索、全文检索、时间范围过滤、分页查询。
+- 多条件组合检索、全文检索、时间范围过滤、分页查询、字段 TopN 聚合统计（`GET /logs/aggregate`，双引擎一致）。
 - 双版本检索引擎（`AUDIT_SEARCH_ENGINE`）：精简版纯 MySQL、全文检索版 Elasticsearch（中文分词可配置、切换只影响新索引）。
 - 大规模落地：按周索引 + 分片/副本可配 + ILM 生命周期 + 读写别名，支持日增 1000 万 / 留存 1 年（详见 [`docs/单节点容量规划与落地.md`](./docs/单节点容量规划与落地.md)）。
+- 检索优化与可观测性（R1）：按时间范围裁剪候选周索引、总数统计上限、深分页保护、慢查询计数、mapping 字段上限检测；运行指标 `GET /api/metrics`（Prometheus 文本，令牌或仅回环）；压测脚本 `tools/bench/bench.py`（见 [`docs/压测报告.md`](./docs/压测报告.md)、[`docs/ES端到端验证清单.md`](./docs/ES端到端验证清单.md)）。
 - 事件溯源（`ForensicQuery` / `EventChain`）：按会话/资产/账号串联攻击链。
 - 检索结果支持 Excel 导出（EasyExcel）。
 

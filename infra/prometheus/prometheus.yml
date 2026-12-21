@@ -1,0 +1,23 @@
+# Prometheus 抓取配置示例（R1 运行指标）
+# 用法：
+#   1) 后端已配置 AUDIT_METRICS_TOKEN 后，把令牌写入同目录 metrics_token 文件（勿加换行）：
+#        printf '%s' "$AUDIT_METRICS_TOKEN" > infra/prometheus/metrics_token
+#   2) docker compose -f infra/docker-compose.monitoring.yml up -d
+#   3) 打开 http://127.0.0.1:9090 查看 target 状态
+# 说明：后端未配置令牌时 /api/metrics 仅回环可访问——容器内抓 host.docker.internal 不属于回环，
+#       因此容器化抓取必须配置令牌。
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: audit-backend
+    metrics_path: /api/metrics
+    scheme: http
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+        labels:
+          service: log-audit-system

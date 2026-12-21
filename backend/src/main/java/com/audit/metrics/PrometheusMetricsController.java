@@ -1,0 +1,195 @@
+package com.audit.metrics;
+
+import com.audit.concurrent.MetricsCollector;
+import com.audit.concurrent.ThreadPoolManager;
+import com.audit.search.EsLogIndexWriter;
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.HttpServletRequest;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
+import java.lang.management.MemoryUsage;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 轻量 Prometheus 指标端点（{@code GET /api/metrics}，text/plain 0.0.4 格式）。
+ *
+ * <p>不引入 actuator/micrometer 依赖，直接读取进程内已有的无锁计数器：</p>
+ * <ul>
+ *   <li>采集/告警/情报丢弃：{@link MetricsCollector}（logs.* / alerts.* / ti.* / sse.*）</li>
+ *   <li>线程池队列深度/活跃任务：{@link ThreadPoolManager#metrics()}</li>
+ *   <li>ES 写入成功/失败：{@link EsLogIndexWriter#stats()}（仅 ES 版本存在）</li>
+ *   <li>ES 检索耗时直方图/错误/慢查询：{@link SearchMetrics}</li>
+ *   <li>JVM 堆与线程数：{@link ManagementFactory}</li>
+ * </ul>
+ *
+ * <p><b>访问控制</b>（SecurityConfig 对 /metrics 放行后由此处把关）：
+ * 配置了 {@code audit.metrics.token}（env {@code AUDIT_METRICS_TOKEN}）时要求
+ * {@code Authorization: Bearer <token>} 且常量时间比较；未配置时仅允许回环地址访问。
+ * 注意：若部署在 Nginx 反向代理之后，回环判断看到的是代理地址，生产必须配置令牌。</p>
+ */
+@Slf4j
+@RestController
+public class PrometheusMetricsController {
+
+    private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "0:0:0:0:0:0:0:1", "::1");
+    private static final MediaType PROM_TEXT = MediaType.parseMediaType("text/plain; version=0.0.4; charset=utf-8");
+
+    private final MetricsCollector collector;
+    private final ThreadPoolManager poolManager;
+    private final ObjectProvider<EsLogIndexWriter> esWriterProvider;
+    private final SearchMetrics searchMetrics;
+    private final String metricsToken;
+
+    public PrometheusMetricsController(MetricsCollector collector,
+                                       ThreadPoolManager poolManager,
+                                       ObjectProvider<EsLogIndexWriter> esWriterProvider,
+                                       SearchMetrics searchMetrics,
+                                       @Value("${audit.metrics.token:}") String metricsToken) {
+        this.collector = collector;
+        this.poolManager = poolManager;
+        this.esWriterProvider = esWriterProvider;
+        this.searchMetrics = searchMetrics;
+        this.metricsToken = metricsToken == null ? "" : metricsToken.trim();
+    }
+
+    @PostConstruct
+    public void warnIfOpen() {
+        if (metricsToken.isEmpty()) {
+            log.info("[指标] 未配置 AUDIT_METRICS_TOKEN：/api/metrics 仅允许回环地址访问（经反向代理部署时必须配置令牌）");
+        }
+    }
+
+    @GetMapping(value = "/metrics", produces = "text/plain; version=0.0.4; charset=utf-8")
+    public ResponseEntity<String> metrics(HttpServletRequest request) {
+        if (!authorized(request)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .contentType(MediaType.TEXT_PLAIN)
+                    .body("forbidden\n");
+        }
+        return ResponseEntity.ok()
+                .contentType(PROM_TEXT)
+                .body(render());
+    }
+
+    /** 令牌优先；未配置令牌时仅回环来源允许 */
+    boolean authorized(HttpServletRequest request) {
+        if (!metricsToken.isEmpty()) {
+            String auth = request.getHeader(HttpHeaders.AUTHORIZATION);
+            if (auth == null || !auth.startsWith("Bearer ")) {
+                return false;
+            }
+            byte[] expected = metricsToken.getBytes(StandardCharsets.UTF_8);
+            byte[] actual = auth.substring("Bearer ".length()).trim().getBytes(StandardCharsets.UTF_8);
+            return MessageDigest.isEqual(expected, actual);
+        }
+        String remote = request.getRemoteAddr();
+        return remote != null && LOOPBACK.contains(remote);
+    }
+
+    /** 渲染 Prometheus 文本格式（包内可见便于单测） */
+    String render() {
+        StringBuilder sb = new StringBuilder(2048);
+
+        counter(sb, "audit_logs_received_total", "采集收到的日志条数", collector.get("logs.received"));
+        counter(sb, "audit_logs_persisted_total", "落库持久化成功的日志条数", collector.get("logs.persisted"));
+        counter(sb, "audit_logs_suppressed_total", "被重复聚合抑制的日志条数", collector.get("logs.suppressed"));
+        counter(sb, "audit_logs_backpressure_total", "触发背压的日志条数", collector.get("logs.backpressure"));
+        counter(sb, "audit_logs_raw_dropped_total", "原始通道丢弃的日志条数", collector.get("logs.raw_dropped"));
+        counter(sb, "audit_logs_direct_persist_total", "直写落库的日志条数", collector.get("logs.direct_persist"));
+        counter(sb, "audit_alerts_evaluated_total", "进入规则评估的日志条数", collector.get("logs.evaluated"));
+        counter(sb, "audit_alerts_raised_total", "触发的告警数", collector.get("alerts.raised"));
+        counter(sb, "audit_alerts_eval_dropped_total", "告警评估线程池满被丢弃的评估数", collector.get("alerts.eval.dropped"));
+        counter(sb, "audit_threatintel_pool_dropped_total", "情报匹配线程池满被丢弃的匹配数", collector.get("ti.pool_dropped"));
+        counter(sb, "audit_sse_sent_total", "SSE 推送成功次数", collector.get("sse.sent"));
+        counter(sb, "audit_sse_dropped_total", "SSE 推送丢弃次数", collector.get("sse.dropped"));
+
+        // 线程池队列深度与活跃任务数
+        Map<String, Object> pools = poolManager == null ? null : poolManager.metrics();
+        if (pools != null) {
+            sb.append("# HELP audit_pool_queue_depth 线程池队列积压任务数\n");
+            sb.append("# TYPE audit_pool_queue_depth gauge\n");
+            for (String name : new String[]{"parse", "compress", "index", "alert"}) {
+                Object info = pools.get(name);
+                if (info instanceof Map<?, ?> pm && pm.get("queue") instanceof Number n) {
+                    sb.append("audit_pool_queue_depth{pool=\"").append(name).append("\"} ").append(n).append('\n');
+                }
+            }
+            sb.append("# HELP audit_pool_active_tasks 线程池活跃任务数\n");
+            sb.append("# TYPE audit_pool_active_tasks gauge\n");
+            for (String name : new String[]{"parse", "compress", "index", "alert"}) {
+                Object info = pools.get(name);
+                if (info instanceof Map<?, ?> pm && pm.get("active") instanceof Number n) {
+                    sb.append("audit_pool_active_tasks{pool=\"").append(name).append("\"} ").append(n).append('\n');
+                }
+            }
+        }
+
+        // ES 写入计数（仅 ES 版本存在）
+        EsLogIndexWriter esWriter = esWriterProvider == null ? null : esWriterProvider.getIfAvailable();
+        if (esWriter != null) {
+            Map<String, Object> st = esWriter.stats();
+            counter(sb, "audit_es_index_write_total", "ES 写入成功的日志条数", asLong(st.get("indexedTotal")));
+            counter(sb, "audit_es_index_write_failed_total", "ES 写入失败的日志条数", asLong(st.get("failedTotal")));
+        }
+
+        // ES 检索耗时/错误/慢查询
+        counter(sb, "audit_es_search_requests_total", "ES 检索/聚合请求总次数", searchMetrics.count());
+        counter(sb, "audit_es_search_errors_total", "ES 检索/聚合失败次数", searchMetrics.errors());
+        counter(sb, "audit_es_search_slow_queries_total", "ES 检索/聚合慢查询次数", searchMetrics.slow());
+        sb.append("# HELP audit_es_search_duration_ms_sum ES 检索/聚合耗时总和（毫秒）\n");
+        sb.append("# TYPE audit_es_search_duration_ms_sum summary\n");
+        sb.append("audit_es_search_duration_ms_sum ").append(searchMetrics.sumMs()).append('\n');
+        sb.append("# HELP audit_es_search_duration_ms ES 检索/聚合耗时直方图（毫秒）\n");
+        sb.append("# TYPE audit_es_search_duration_ms histogram\n");
+        long[] bounds = searchMetrics.bucketBoundsMs();
+        long[] raw = searchMetrics.bucketCounts();
+        long cumulative = 0;
+        for (int i = 0; i < bounds.length; i++) {
+            cumulative += raw[i];
+            sb.append("audit_es_search_duration_ms_bucket{le=\"").append(bounds[i]).append("\"} ")
+                    .append(cumulative).append('\n');
+        }
+        cumulative += raw[bounds.length];
+        sb.append("audit_es_search_duration_ms_bucket{le=\"+Inf\"} ").append(cumulative).append('\n');
+        sb.append("audit_es_search_duration_ms_sum ").append(searchMetrics.sumMs()).append('\n');
+        sb.append("audit_es_search_duration_ms_count ").append(searchMetrics.count()).append('\n');
+
+        // JVM
+        MemoryMXBean mem = ManagementFactory.getMemoryMXBean();
+        MemoryUsage heap = mem.getHeapMemoryUsage();
+        sb.append("# HELP audit_jvm_memory_used_bytes JVM 堆已用字节\n");
+        sb.append("# TYPE audit_jvm_memory_used_bytes gauge\n");
+        sb.append("audit_jvm_memory_used_bytes ").append(heap.getUsed()).append('\n');
+        sb.append("# HELP audit_jvm_memory_max_bytes JVM 堆最大字节（-1 表示未设上限）\n");
+        sb.append("# TYPE audit_jvm_memory_max_bytes gauge\n");
+        sb.append("audit_jvm_memory_max_bytes ").append(heap.getMax()).append('\n');
+        sb.append("# HELP audit_jvm_threads_live JVM 存活线程数\n");
+        sb.append("# TYPE audit_jvm_threads_live gauge\n");
+        sb.append("audit_jvm_threads_live ").append(ManagementFactory.getThreadMXBean().getThreadCount()).append('\n');
+
+        return sb.toString();
+    }
+
+    private static void counter(StringBuilder sb, String name, String help, long value) {
+        sb.append("# HELP ").append(name).append(' ').append(help).append('\n');
+        sb.append("# TYPE ").append(name).append(" counter\n");
+        sb.append(name).append(' ').append(value).append('\n');
+    }
+
+    private static long asLong(Object o) {
+        return o instanceof Number n ? n.longValue() : 0L;
+    }
+}

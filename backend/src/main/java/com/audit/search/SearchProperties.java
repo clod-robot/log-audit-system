@@ -54,6 +54,68 @@ public class SearchProperties {
      *  关闭则只从 MySQL 短留期回灌（历史归档数据不会进入新索引）。 */
     private boolean esReplayArchives = true;
 
+    // ===== R1 检索吞吐与索引治理 =====
+    /** 是否按查询时间范围裁剪候选周索引（true 时只查询命中周索引；false 回退整别名，一键回滚） */
+    private boolean esPruneIndices = true;
+    /** 单次检索精确统计总数上限（ES track_total_hits）：防止亿级范围做全量计数 */
+    private int esTrackTotalHits = 10000;
+    /** 深分页保护窗口（from+size 上限），对齐 ES index.max_result_window 默认 10000 */
+    private int esMaxResultWindow = 10000;
+    /** 慢查询阈值（毫秒）：超过则计入 slow 指标并打 WARN 日志 */
+    private long esSlowQueryMs = 1000;
+    /** 新建索引 mapping 字段数上限（index.mapping.total_fields.limit），防字段爆炸 */
+    private int esTotalFieldsLimit = 200;
+    /** 新建索引 ES 侧 search slowlog 阈值（index.search.slowlog.threshold.query.warn） */
+    private String esSlowlogQueryWarn = "2s";
+
+    public boolean isEsPruneIndices() {
+        return esPruneIndices;
+    }
+
+    public void setEsPruneIndices(boolean esPruneIndices) {
+        this.esPruneIndices = esPruneIndices;
+    }
+
+    public int getEsTrackTotalHits() {
+        return esTrackTotalHits;
+    }
+
+    public void setEsTrackTotalHits(int esTrackTotalHits) {
+        this.esTrackTotalHits = esTrackTotalHits;
+    }
+
+    public int getEsMaxResultWindow() {
+        return esMaxResultWindow;
+    }
+
+    public void setEsMaxResultWindow(int esMaxResultWindow) {
+        this.esMaxResultWindow = esMaxResultWindow;
+    }
+
+    public long getEsSlowQueryMs() {
+        return esSlowQueryMs;
+    }
+
+    public void setEsSlowQueryMs(long esSlowQueryMs) {
+        this.esSlowQueryMs = esSlowQueryMs;
+    }
+
+    public int getEsTotalFieldsLimit() {
+        return esTotalFieldsLimit;
+    }
+
+    public void setEsTotalFieldsLimit(int esTotalFieldsLimit) {
+        this.esTotalFieldsLimit = esTotalFieldsLimit;
+    }
+
+    public String getEsSlowlogQueryWarn() {
+        return esSlowlogQueryWarn;
+    }
+
+    public void setEsSlowlogQueryWarn(String esSlowlogQueryWarn) {
+        this.esSlowlogQueryWarn = esSlowlogQueryWarn;
+    }
+
     public boolean isEsReplayArchives() {
         return esReplayArchives;
     }

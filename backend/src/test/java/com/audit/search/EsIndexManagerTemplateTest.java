@@ -148,4 +148,37 @@ class EsIndexManagerTemplateTest {
         assertTrue(EsIndexManager.indexSettings(Map.of()).isEmpty());
         assertTrue(EsIndexManager.indexSettings(null).isEmpty());
     }
+
+    @Test
+    void templateCarriesFieldLimitAndSlowlogSettings() throws Exception {
+        String json = EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false, 3, 0, "audit-log-fulltext-ilm", 150, "3s");
+        Map<String, Object> settings = map(parse(json).get("settings"));
+        assertEquals(150, settings.get("index.mapping.total_fields.limit"));
+        assertEquals("3s", settings.get("index.search.slowlog.threshold.query.warn"));
+        assertEquals("1s", settings.get("index.search.slowlog.threshold.fetch.warn"));
+        assertEquals("5s", settings.get("index.indexing.slowlog.threshold.index.warn"));
+        assertEquals("audit-log-fulltext-ilm", settings.get("index.lifecycle.name"));
+        // 分片/副本可配保持不变
+        assertEquals(3, settings.get("number_of_shards"));
+        assertEquals(0, settings.get("number_of_replicas"));
+    }
+
+    @Test
+    void defaultTemplateUsesDefaultFieldLimitAndSlowlog() throws Exception {
+        Map<String, Object> settings = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false)).get("settings"));
+        assertEquals(EsIndexManager.DEFAULT_TOTAL_FIELDS_LIMIT, settings.get("index.mapping.total_fields.limit"));
+        assertEquals(EsIndexManager.DEFAULT_SLOWLOG_QUERY_WARN, settings.get("index.search.slowlog.threshold.query.warn"));
+    }
+
+    @Test
+    void slowlogConfigSanitizedAgainstInjection() {
+        assertEquals("2s", EsIndexManager.normalizeSlowlog(null));
+        assertEquals("2s", EsIndexManager.normalizeSlowlog(""));
+        assertEquals("500ms", EsIndexManager.normalizeSlowlog("500ms"));
+        assertEquals("1m", EsIndexManager.normalizeSlowlog(" 1m "));
+        // 非法/注入形态一律回退默认，保证模板仍是合法 JSON
+        assertEquals("2s", EsIndexManager.normalizeSlowlog("2s\", \"evil\": true"));
+        assertEquals("2s", EsIndexManager.normalizeSlowlog("abc"));
+        assertEquals("2s", EsIndexManager.normalizeSlowlog("99999999s")); // 位数超限
+    }
 }

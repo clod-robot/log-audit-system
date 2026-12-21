@@ -175,6 +175,8 @@ public class SecurityConfig {
                 auth.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll();
                 // 蓝绿发布健康探针：仅本地回环可达（nginx 不对外暴露 /health），必须免认证
                 auth.requestMatchers("/health", "/health/**").permitAll();
+                // 运行指标（Prometheus 抓取）：访问控制（Bearer 令牌/仅回环）在 PrometheusMetricsController 内完成
+                auth.requestMatchers(HttpMethod.GET, "/metrics").permitAll();
                 auth.requestMatchers("/auth/login", "/auth/captcha", "/auth/lock-status",
                         "/auth/mfa/verify").permitAll();
                 // Agent 自注册/心跳/上报与 HTTP 推送接入：使用独立令牌鉴权，无需管理端 JWT

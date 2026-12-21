@@ -14,6 +14,14 @@ public interface LogService {
     /** 多条件组合检索（ES 全文 + 过滤） */
     PageResult<AuditLog> search(Map<String, Object> query, long page, long size);
 
+    /**
+     * 字段 TopN 聚合统计（双引擎实现：MySQL GROUP BY / ES terms 聚合，返回结构一致）。
+     * query 条件与 {@link #search} 相同并强制应用当前用户数据范围；field 限白名单，size 上限 50。
+     *
+     * @return {"field": "...", "buckets": [{"value": ..., "count": n}, ...]}
+     */
+    Map<String, Object> aggregate(Map<String, Object> query, String field, int size);
+
     /** 根据ID查询详情 */
     AuditLog getById(Long id);
 }

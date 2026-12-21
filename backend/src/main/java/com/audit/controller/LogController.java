@@ -40,11 +40,14 @@ public class LogController {
         return log == null ? Result.fail(404, "日志不存在") : Result.ok(log);
     }
 
-    @Operation(summary = "日志字段聚合统计")
+    @Operation(summary = "日志字段聚合统计（TopN，双引擎：MySQL GROUP BY / ES terms 聚合）",
+            description = "field 取白名单字段：logType/sourceIp/destIp/userName/hostName/eventCategory/eventName/"
+                    + "threatLevel/parseStatus/vendor/product/protocol；其余条件与 /logs/search 相同并叠加数据范围过滤")
     @GetMapping("/aggregate")
-    public Result<Map<String, Object>> aggregate() {
-        // 生产环境下推 ES terms 聚合
-        return Result.ok(new HashMap<>());
+    public Result<Map<String, Object>> aggregate(@RequestParam("field") String field,
+                                                 @RequestParam(defaultValue = "10") int size,
+                                                 @RequestParam Map<String, String> params) {
+        return Result.ok(logService.aggregate(new java.util.HashMap<>(params), field, size));
     }
 
     private static long safePage(long page) {

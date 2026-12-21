@@ -4,6 +4,8 @@ import com.audit.common.PageResult;
 import com.audit.entity.AuditLog;
 import com.audit.query.AuditLogQuery;
 
+import java.util.Map;
+
 /**
  * 审计日志检索引擎统一契约。
  *
@@ -31,6 +33,13 @@ public interface LogSearchEngine {
      * @param size 每页条数
      */
     PageResult<AuditLog> search(AuditLogQuery q, long page, long size);
+
+    /**
+     * 字段 TopN 聚合统计（/logs/aggregate）。两引擎返回结构一致：
+     * {@code {"field": "<字段>", "buckets": [{"value": <值>, "count": <条数>}, ...]}}。
+     * 仅允许 {@link LogAggregateSupport#ALLOWED_FIELDS} 白名单字段；数据范围过滤与 {@link #search} 一致。
+     */
+    Map<String, Object> aggregate(AuditLogQuery q, String field, int size);
 
     /** 引擎运行时是否可用（版本B在 ES 不可达时返回 false，便于降级告警） */
     default boolean isAvailable() {
