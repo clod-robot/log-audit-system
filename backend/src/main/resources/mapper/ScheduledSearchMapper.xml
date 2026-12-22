@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ScheduledSearchMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ScheduledSearch">
+    <result column="id" property="id"/>
+    <result column="saved_id" property="savedId"/>
+    <result column="name" property="name"/>
+    <result column="cron" property="cron"/>
+    <result column="enabled" property="enabled"/>
+    <result column="notify_mode" property="notifyMode"/>
+    <result column="owner" property="owner"/>
+    <result column="next_run_at" property="nextRunAt"/>
+    <result column="last_run_at" property="lastRunAt"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, saved_id, name, cron, enabled, notify_mode, owner, next_run_at, last_run_at, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ScheduledSearch">
+    INSERT INTO scheduled_search
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="savedId != null">saved_id,</if>
+      <if test="name != null">name,</if>
+      <if test="cron != null">cron,</if>
+      <if test="enabled != null">enabled,</if>
+      <if test="notifyMode != null">notify_mode,</if>
+      <if test="owner != null">owner,</if>
+      <if test="nextRunAt != null">next_run_at,</if>
+      <if test="lastRunAt != null">last_run_at,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="savedId != null">#{savedId},</if>
+      <if test="name != null">#{name},</if>
+      <if test="cron != null">#{cron},</if>
+      <if test="enabled != null">#{enabled},</if>
+      <if test="notifyMode != null">#{notifyMode},</if>
+      <if test="owner != null">#{owner},</if>
+      <if test="nextRunAt != null">#{nextRunAt},</if>
+      <if test="lastRunAt != null">#{lastRunAt},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ScheduledSearch">
+    UPDATE scheduled_search
+    <set>
+      <if test="savedId != null">saved_id = #{savedId},</if>
+      <if test="name != null">name = #{name},</if>
+      <if test="cron != null">cron = #{cron},</if>
+      <if test="enabled != null">enabled = #{enabled},</if>
+      <if test="notifyMode != null">notify_mode = #{notifyMode},</if>
+      <if test="owner != null">owner = #{owner},</if>
+      <if test="nextRunAt != null">next_run_at = #{nextRunAt},</if>
+      <if test="lastRunAt != null">last_run_at = #{lastRunAt},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE scheduled_search SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search
+    WHERE id IN <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach> AND deleted = 0
+  </select>
+
+  <select id="selectDue" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search
+    WHERE deleted = 0 AND enabled = 1 AND next_run_at &lt;= #{now}
+    ORDER BY next_run_at ASC, id ASC LIMIT #{limit}
+  </select>
+  <update id="claim">
+    UPDATE scheduled_search SET next_run_at = #{now}, update_time = #{now}
+    WHERE id = #{id} AND deleted = 0 AND enabled = 1 AND next_run_at &lt;= #{now}
+  </update>
+  <update id="finish">
+    UPDATE scheduled_search SET next_run_at = #{nextRunAt}, last_run_at = #{now}, update_time = #{now}
+    WHERE id = #{id} AND deleted = 0
+  </update>
+  <select id="selectPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC LIMIT #{offset}, #{limit}
+  </select>
+  <select id="countAll" resultType="long">SELECT COUNT(*) FROM scheduled_search WHERE deleted = 0</select>
+
+</mapper>

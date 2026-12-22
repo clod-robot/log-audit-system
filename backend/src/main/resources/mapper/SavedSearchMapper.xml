@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SavedSearchMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SavedSearch">
+    <result column="id" property="id"/>
+    <result column="name" property="name"/>
+    <result column="pipe_query" property="pipeQuery"/>
+    <result column="query_json" property="queryJson"/>
+    <result column="created_by" property="createdBy"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, name, pipe_query, query_json, created_by, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SavedSearch">
+    INSERT INTO saved_search
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="name != null">name,</if>
+      <if test="pipeQuery != null">pipe_query,</if>
+      <if test="queryJson != null">query_json,</if>
+      <if test="createdBy != null">created_by,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="name != null">#{name},</if>
+      <if test="pipeQuery != null">#{pipeQuery},</if>
+      <if test="queryJson != null">#{queryJson},</if>
+      <if test="createdBy != null">#{createdBy},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SavedSearch">
+    UPDATE saved_search
+    <set>
+      <if test="name != null">name = #{name},</if>
+      <if test="pipeQuery != null">pipe_query = #{pipeQuery},</if>
+      <if test="queryJson != null">query_json = #{queryJson},</if>
+      <if test="createdBy != null">created_by = #{createdBy},</if>
+      <if test="createTime != null">create_time = #{createTime},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM saved_search WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE saved_search SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM saved_search
+    WHERE id IN <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach> AND deleted = 0
+  </select>
+
+  <select id="selectPage" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM saved_search WHERE deleted = 0
+    ORDER BY create_time DESC, id DESC LIMIT #{offset}, #{limit}
+  </select>
+  <select id="countAll" resultType="long">SELECT COUNT(*) FROM saved_search WHERE deleted = 0</select>
+
+</mapper>

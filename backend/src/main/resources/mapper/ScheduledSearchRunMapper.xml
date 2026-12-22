@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.ScheduledSearchRunMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.ScheduledSearchRun">
+    <result column="id" property="id"/>
+    <result column="scheduled_id" property="scheduledId"/>
+    <result column="saved_id" property="savedId"/>
+    <result column="started_at" property="startedAt"/>
+    <result column="finished_at" property="finishedAt"/>
+    <result column="hit_count" property="hitCount"/>
+    <result column="status" property="status"/>
+    <result column="error_msg" property="errorMsg"/>
+    <result column="alert_id" property="alertId"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, scheduled_id, saved_id, started_at, finished_at, hit_count, status, error_msg, alert_id
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.ScheduledSearchRun">
+    INSERT INTO scheduled_search_run
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="scheduledId != null">scheduled_id,</if>
+      <if test="savedId != null">saved_id,</if>
+      <if test="startedAt != null">started_at,</if>
+      <if test="finishedAt != null">finished_at,</if>
+      <if test="hitCount != null">hit_count,</if>
+      <if test="status != null">status,</if>
+      <if test="errorMsg != null">error_msg,</if>
+      <if test="alertId != null">alert_id,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="scheduledId != null">#{scheduledId},</if>
+      <if test="savedId != null">#{savedId},</if>
+      <if test="startedAt != null">#{startedAt},</if>
+      <if test="finishedAt != null">#{finishedAt},</if>
+      <if test="hitCount != null">#{hitCount},</if>
+      <if test="status != null">#{status},</if>
+      <if test="errorMsg != null">#{errorMsg},</if>
+      <if test="alertId != null">#{alertId},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.ScheduledSearchRun">
+    UPDATE scheduled_search_run
+    <set>
+      <if test="scheduledId != null">scheduled_id = #{scheduledId},</if>
+      <if test="savedId != null">saved_id = #{savedId},</if>
+      <if test="startedAt != null">started_at = #{startedAt},</if>
+      <if test="finishedAt != null">finished_at = #{finishedAt},</if>
+      <if test="hitCount != null">hit_count = #{hitCount},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="errorMsg != null">error_msg = #{errorMsg},</if>
+      <if test="alertId != null">alert_id = #{alertId},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search_run WHERE id = #{id} LIMIT 1
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM scheduled_search_run WHERE id = #{id}
+  </delete>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search_run
+    WHERE id IN <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach>
+  </select>
+
+  <select id="selectByScheduled" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM scheduled_search_run WHERE scheduled_id = #{scheduledId}
+    ORDER BY started_at DESC, id DESC LIMIT #{offset}, #{limit}
+  </select>
+  <select id="countByScheduled" resultType="long">SELECT COUNT(*) FROM scheduled_search_run WHERE scheduled_id = #{scheduledId}</select>
+
+  <select id="countAlertSince" resultType="long">
+    SELECT COUNT(*) FROM scheduled_search_run
+    WHERE scheduled_id = #{scheduledId} AND alert_id IS NOT NULL AND started_at &gt;= #{since}
+  </select>
+
+</mapper>

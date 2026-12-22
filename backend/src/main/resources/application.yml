@@ -149,6 +149,16 @@ audit:
     # audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写）
     # 仅当仍有外部 Logstash 消费者时设为 true
     raw-channel-enabled: ${AUDIT_RAW_CHANNEL_ENABLED:false}
+    # ===== R5 类 SPL 管道与定时检索 =====
+    # 管道语句长度/段数/扫描行数/时间范围上限（防 DoS）
+    pipe-max-length: ${AUDIT_SEARCH_PIPE_MAX_LENGTH:4000}
+    pipe-max-stages: ${AUDIT_SEARCH_PIPE_MAX_STAGES:8}
+    pipe-max-rows: ${AUDIT_SEARCH_PIPE_MAX_ROWS:1000}
+    pipe-max-range-days: ${AUDIT_SEARCH_PIPE_MAX_RANGE_DAYS:90}
+    # 定时检索：仅 web 进程执行，条件更新抢占防多实例重复
+    schedule-enabled: ${AUDIT_SEARCH_SCHEDULE_ENABLED:true}
+    schedule:
+      poll-ms: ${AUDIT_SEARCH_SCHEDULE_POLL_MS:30000}
     # ===== P1 单节点保守配置（按周索引 + 分片 + ILM）=====
     # 每索引主分片数：单节点保守 3（每周约133GB/3≈44GB/片）；多节点可按需调大
     es-shards: ${AUDIT_ES_SHARDS:3}

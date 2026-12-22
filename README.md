@@ -122,6 +122,12 @@
 - **补丁式热升级**：Redis 分布式锁避免并发升级，主进程与采集进程解耦。
 - Jenkins CI/CD（`Jenkinsfile`）与一键部署脚本。
 
+### 14. R5 类 SPL 管道分析与定时检索
+- 管道语法：`search <字段><op><值> | where ... | stats count|sum|avg|min|max(<数值字段>) by <字段> | sort | top | head`，自研解析器（无脚本引擎），字段白名单 + 语句/段数/行数/时间范围硬上限；MySQL `GROUP BY` 与 ES `terms` 聚合双引擎等价，同一结构返回（`POST /api/logs/pipe`）。
+- 保存检索（`saved_search`）支持新建/改名/删除/立即执行；定时检索（`scheduled_search`）按 cron 执行，条件更新抢占防多实例重复，命中可生成告警（同日去重），每次执行写 `scheduled_search_run` 留痕且失败不静默。
+- 前端「日志检索」页增加管道模式与结果表，`/saved-searches` 管理保存检索与定时任务；详见 [`docs/R5第一阶段-管道分析与定时检索.md`](./docs/R5第一阶段-管道分析与定时检索.md)。
+- 测试机 `192.168.100.21` 已验证：DDL 幂等两遍、管道查询 200、非法管道 400、保存检索创建、定时任务 22 秒内 2 次 SUCCESS 留痕与启停删除；全量 401 用例通过。
+
 ---
 
 ## 系统架构

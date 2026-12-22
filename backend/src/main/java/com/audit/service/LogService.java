@@ -2,6 +2,7 @@ package com.audit.service;
 
 import com.audit.common.PageResult;
 import com.audit.entity.AuditLog;
+import com.audit.query.AuditLogQuery;
 import java.util.Map;
 
 public interface LogService {
@@ -24,4 +25,7 @@ public interface LogService {
 
     /** 根据ID查询详情 */
     AuditLog getById(Long id);
+
+    /** 把前端检索条件 Map 解析为统一查询对象（含当前用户数据范围），供管道等模块复用 */
+    AuditLogQuery toQuery(Map<String, Object> query, long page, long size);
 }

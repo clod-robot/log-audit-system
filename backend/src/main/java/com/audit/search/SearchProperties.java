@@ -262,6 +262,34 @@ public class SearchProperties {
         this.esFailFast = esFailFast;
     }
 
+
+    // ===== R5 类 SPL 管道与定时检索 =====
+    /** 管道语句最大字符数 */
+    private int pipeMaxLength = 4000;
+    /** 管道最大段数 */
+    private int pipeMaxStages = 8;
+    /** 单次管道扫描/分组的最大行数 */
+    private int pipeMaxRows = 1000;
+    /** 单次管道最大时间范围（天）；未传时间时按该天数回溯 */
+    private int pipeMaxRangeDays = 90;
+    /** 定时检索扫描开关（仅 web 进程生效） */
+    private boolean scheduleEnabled = true;
+    /** 定时检索轮询间隔（毫秒） */
+    private long schedulePollMs = 30000;
+
+    public int getPipeMaxLength() { return pipeMaxLength; }
+    public void setPipeMaxLength(int pipeMaxLength) { this.pipeMaxLength = pipeMaxLength; }
+    public int getPipeMaxStages() { return pipeMaxStages; }
+    public void setPipeMaxStages(int pipeMaxStages) { this.pipeMaxStages = pipeMaxStages; }
+    public int getPipeMaxRows() { return pipeMaxRows; }
+    public void setPipeMaxRows(int pipeMaxRows) { this.pipeMaxRows = pipeMaxRows; }
+    public int getPipeMaxRangeDays() { return pipeMaxRangeDays; }
+    public void setPipeMaxRangeDays(int pipeMaxRangeDays) { this.pipeMaxRangeDays = pipeMaxRangeDays; }
+    public boolean isScheduleEnabled() { return scheduleEnabled; }
+    public void setScheduleEnabled(boolean scheduleEnabled) { this.scheduleEnabled = scheduleEnabled; }
+    public long getSchedulePollMs() { return schedulePollMs; }
+    public void setSchedulePollMs(long schedulePollMs) { this.schedulePollMs = schedulePollMs; }
+
     public boolean isElasticsearch() {
         return "elasticsearch".equalsIgnoreCase(engine);
     }

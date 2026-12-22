@@ -78,4 +78,20 @@ class MapperXmlValidityTest {
         assertTrue(failures.isEmpty(), "以下 MyBatis XML 不是良构 XML（常见原因：裸 & 未写成 &amp;）:\n"
                 + String.join("\n", failures));
     }
+
+    /** R5 回归：手写/生成 XML 时容易把 #{...} 写成 "# {...}"，MyBatis 会原样发成非法 SQL */
+    @Test
+    void allParameterPlaceholdersAreConcatenated() throws Exception {
+        Path dir = Path.of("src/main/resources/mapper");
+        List<String> failures = new ArrayList<>();
+        try (Stream<Path> files = Files.list(dir)) {
+            for (Path xml : files.filter(p -> p.getFileName().toString().endsWith(".xml")).sorted().toList()) {
+                String text = Files.readString(xml);
+                if (text.contains("# {")) {
+                    failures.add(xml.getFileName() + " 含非法占位符 '# {'（应为 '#{'）");
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "MyBatis 参数占位符门禁失败:\n" + String.join("\n", failures));
+    }
 }

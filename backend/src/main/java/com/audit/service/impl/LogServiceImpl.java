@@ -345,7 +345,8 @@ public class LogServiceImpl implements LogService {
     }
 
     /** 统一的检索条件解析：查询参数 -> AuditLogQuery（scope 强制由当前登录用户数据范围决定） */
-    private AuditLogQuery toQuery(Map<String, Object> query, long page, long size) {
+    @Override
+    public AuditLogQuery toQuery(Map<String, Object> query, long page, long size) {
         AuditLogQuery q = new AuditLogQuery();
         // 分级分权数据面：按当前登录用户的数据范围做行级过滤（ALL 不过滤，SELF 仅看与己相关）
         q.scope = dataScopeHelper.current();

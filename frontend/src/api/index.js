@@ -32,6 +32,29 @@ export const logApi = {
   detail: (id) => request.get(`/logs/${id}`)
 }
 
+/** R5 类 SPL 管道检索（双引擎等价） */
+export const pipeApi = {
+  run: (pipe, query) => request.post('/logs/pipe', { pipe, query })
+}
+
+/** R5 保存的检索 */
+export const savedSearchApi = {
+  list: (page, size) => request.get('/saved-searches', { params: { page, size } }),
+  create: (data) => request.post('/saved-searches', data),
+  rename: (id, name) => request.put(`/saved-searches/${id}`, { name }),
+  remove: (id) => request.delete(`/saved-searches/${id}`),
+  run: (id) => request.post(`/saved-searches/${id}/run`)
+}
+
+/** R5 定时检索 */
+export const scheduledSearchApi = {
+  list: (page, size) => request.get('/scheduled-searches', { params: { page, size } }),
+  create: (data) => request.post('/scheduled-searches', data),
+  toggle: (id, enabled) => request.put(`/scheduled-searches/${id}/toggle`, { enabled }),
+  remove: (id) => request.delete(`/scheduled-searches/${id}`),
+  runs: (id, page, size) => request.get(`/scheduled-searches/${id}/runs`, { params: { page, size } })
+}
+
 export const alertApi = {
   page: (query, page, size) => request.post('/alerts/page', query, { params: { page, size } }),
   handle: (id, data) => request.put(`/alerts/handle/${id}`, data),

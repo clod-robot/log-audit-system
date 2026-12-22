@@ -455,4 +455,103 @@
     SELECT MAX(id) FROM audit_log WHERE deleted = 0
   </select>
 
+
+  <!-- ===== R5 类 SPL 管道：字段/操作符全部走白名单 choose，值仅用 #{} 绑定 ===== -->
+  <sql id="PipeFilterWhere">
+    <foreach collection="filters" item="f">
+      AND
+      <choose>
+        <when test="f.field == 'logType'">log_type</when>
+        <when test="f.field == 'sourceIp'">source_ip</when>
+        <when test="f.field == 'destIp'">dest_ip</when>
+        <when test="f.field == 'userName'">user_name</when>
+        <when test="f.field == 'hostName'">host_name</when>
+        <when test="f.field == 'eventCategory'">event_category</when>
+        <when test="f.field == 'eventName'">event_name</when>
+        <when test="f.field == 'threatLevel'">threat_level</when>
+        <when test="f.field == 'riskScore'">risk_score</when>
+        <when test="f.field == 'parseStatus'">parse_status</when>
+        <when test="f.field == 'vendor'">vendor</when>
+        <when test="f.field == 'product'">product</when>
+        <when test="f.field == 'protocol'">protocol</when>
+        <when test="f.field == 'logTime'">log_time</when>
+        <otherwise>1 = 0</otherwise>
+      </choose>
+      <choose>
+        <when test="f.op == 'eq'"> = #{f.value} </when>
+        <when test="f.op == 'neq'"> &lt;&gt; #{f.value} </when>
+        <when test="f.op == 'gt'"> &gt; #{f.value} </when>
+        <when test="f.op == 'gte'"> &gt;= #{f.value} </when>
+        <when test="f.op == 'lt'"> &lt; #{f.value} </when>
+        <when test="f.op == 'lte'"> &lt;= #{f.value} </when>
+        <when test="f.op == 'like'"> LIKE CONCAT('%', #{f.value}, '%') </when>
+        <otherwise>1 = 0</otherwise>
+      </choose>
+    </foreach>
+  </sql>
+
+  <sql id="PipeGroupColumn">
+    <choose>
+      <when test="g == 'logType'">log_type</when>
+      <when test="g == 'sourceIp'">source_ip</when>
+      <when test="g == 'destIp'">dest_ip</when>
+      <when test="g == 'userName'">user_name</when>
+      <when test="g == 'hostName'">host_name</when>
+      <when test="g == 'eventCategory'">event_category</when>
+      <when test="g == 'eventName'">event_name</when>
+      <when test="g == 'threatLevel'">threat_level</when>
+      <when test="g == 'riskScore'">risk_score</when>
+      <when test="g == 'parseStatus'">parse_status</when>
+      <when test="g == 'vendor'">vendor</when>
+      <when test="g == 'product'">product</when>
+      <when test="g == 'protocol'">protocol</when>
+      <when test="g == 'logTime'">log_time</when>
+      <otherwise>1 = 0</otherwise>
+    </choose>
+  </sql>
+
+  <sql id="PipeAggColumn">
+    <choose>
+      <when test="aggField == 'threatLevel'">threat_level</when>
+      <when test="aggField == 'riskScore'">risk_score</when>
+      <otherwise>0</otherwise>
+    </choose>
+  </sql>
+
+  <select id="pipeScan" resultType="java.util.LinkedHashMap">
+    SELECT id, log_time AS logTime, log_type AS logType, source_ip AS sourceIp, dest_ip AS destIp,
+           user_name AS userName, host_name AS hostName, event_category AS eventCategory,
+           event_name AS eventName, threat_level AS threatLevel, risk_score AS riskScore,
+           parse_status AS parseStatus, vendor, product, protocol
+    FROM audit_log
+    <include refid="LogSearchWhere"/>
+    <include refid="PipeFilterWhere"/>
+    ORDER BY log_time DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="pipeAggregate" resultType="java.util.LinkedHashMap">
+    SELECT CONCAT_WS('|',
+      <foreach collection="groups" item="g" separator=",">
+        <include refid="PipeGroupColumn"/>
+      </foreach>) AS val,
+      COUNT(*) AS cnt,
+      <choose>
+        <when test="func == 'sum'">SUM(<include refid="PipeAggColumn"/>)</when>
+        <when test="func == 'avg'">AVG(<include refid="PipeAggColumn"/>)</when>
+        <when test="func == 'min'">MIN(<include refid="PipeAggColumn"/>)</when>
+        <when test="func == 'max'">MAX(<include refid="PipeAggColumn"/>)</when>
+        <otherwise>NULL</otherwise>
+      </choose> AS metric
+    FROM audit_log
+    <include refid="LogSearchWhere"/>
+    <include refid="PipeFilterWhere"/>
+    GROUP BY
+    <foreach collection="groups" item="g" separator=",">
+      <include refid="PipeGroupColumn"/>
+    </foreach>
+    ORDER BY cnt DESC
+    LIMIT #{limit}
+  </select>
+
 </mapper>

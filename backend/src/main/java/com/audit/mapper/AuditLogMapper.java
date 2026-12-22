@@ -3,6 +3,7 @@ package com.audit.mapper;
 import com.audit.entity.AuditLog;
 import com.audit.mybatis.BaseMapper;
 import com.audit.query.AuditLogQuery;
+import com.audit.search.pipe.PipeModel;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -37,6 +38,27 @@ public interface AuditLogMapper extends BaseMapper<AuditLog> {
     List<Map<String, Object>> aggregateByField(@Param("q") AuditLogQuery q,
                                                @Param("field") String field,
                                                @Param("limit") int limit);
+
+    /**
+     * R5 类 SPL 管道（版本A）：扫描白名单字段行，叠加管道 where/search 条件与数据范围；
+     * 字段名在 XML 内按白名单 choose 固定列名，值全部 #{...} 绑定。
+     * 返回列与 ES 侧 _source 对齐：id/logTime/logType/sourceIp/destIp/userName/hostName/
+     * eventCategory/eventName/threatLevel/riskScore/parseStatus/vendor/product/protocol。
+     */
+    List<Map<String, Object>> pipeScan(@Param("q") AuditLogQuery q,
+                                       @Param("filters") List<PipeModel.Condition> filters,
+                                       @Param("limit") int limit);
+
+    /**
+     * R5 类 SPL 管道（版本A）：stats 聚合下推为 GROUP BY + 聚合函数。
+     * 返回 val（分组键，多字段用 | 拼接）、cnt（条数）、metric（sum/avg/min/max 结果；count 时为 null）。
+     */
+    List<Map<String, Object>> pipeAggregate(@Param("q") AuditLogQuery q,
+                                            @Param("filters") List<PipeModel.Condition> filters,
+                                            @Param("groups") List<String> groups,
+                                            @Param("func") String func,
+                                            @Param("aggField") String aggField,
+                                            @Param("limit") int limit);
 
     /**
      * R2 规则回测：按 (log_time, id) 键集顺序扫描时间范围内的日志（只读）。

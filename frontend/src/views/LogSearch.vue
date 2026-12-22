@@ -33,6 +33,12 @@
                           start-placeholder="开始" end-placeholder="结束" size="default"
                           style="width:300px" />
         </el-form-item>
+        <el-form-item label="检索模式">
+          <el-radio-group v-model="mode">
+            <el-radio-button label="struct">结构化</el-radio-button>
+            <el-radio-button label="pipe">管道模式</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="doSearch">检索</el-button>
           <el-button icon="Refresh" @click="resetSearch">重置</el-button>
@@ -41,15 +47,38 @@
       </el-form>
     </div>
 
+    <!-- R5 管道模式 -->
+    <div v-if="mode === 'pipe'" class="pipe-bar">
+      <el-input v-model="pipeExpr" type="textarea" :rows="2" spellcheck="false"
+                placeholder="search threatLevel>=4 | where sourceIp=203.0.113.77 | stats count by sourceIp | sort count desc | head 10" />
+      <div class="pipe-actions">
+        <el-button type="primary" :loading="pipeLoading" @click="runPipe">执行管道</el-button>
+        <el-button @click="savePipe">保存为检索</el-button>
+        <el-button link type="primary" @click="$router.push('/saved-searches')">保存的检索 / 定时检索 →</el-button>
+      </div>
+    </div>
+    <div v-if="mode === 'pipe'" class="pipe-result">
+      <div class="result-info">
+        <span>引擎 <b>{{ pipeEngine || '-' }}</b></span>
+        <span>模式 <b>{{ pipeMode || '-' }}</b></span>
+        <span>返回 <b>{{ pipeRows.length }}</b> 行</span>
+        <span>耗时 <b>{{ pipeElapsed }}</b> ms</span>
+        <el-tag v-if="pipeTruncated" type="warning" size="small" effect="plain">结果可能被上限截断</el-tag>
+      </div>
+      <el-table :data="pipeRows" border stripe size="small" v-loading="pipeLoading" style="width:100%">
+        <el-table-column v-for="col in pipeColumns" :key="col" :prop="col" :label="col" show-overflow-tooltip />
+      </el-table>
+    </div>
+
     <!-- 结果统计条 -->
-    <div class="result-info">
+    <div class="result-info" :class="{ 'hidden-pane': mode === 'pipe' }">
       <span>共检索到 <b>{{ total }}</b> 条日志</span>
       <span>耗时 <b>{{ searchTime }}</b> ms</span>
       <el-tag type="success" size="small" effect="plain">结构化条件检索</el-tag>
     </div>
 
     <!-- 数据表格 -->
-    <div class="table-card">
+    <div class="table-card" :class="{ 'hidden-pane': mode === 'pipe' }">
       <el-table :data="tableData" border stripe v-loading="loading" size="small" style="width:100%"
                 row-key="id">
         <el-table-column type="expand">
@@ -248,8 +277,8 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { logApi } from '@/api'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { logApi, pipeApi, savedSearchApi } from '@/api'
 
 const logTypes = ['syslog', 'snmp_trap', 'file', 'agent', 'database', 'web']
 const levels = [
@@ -339,7 +368,57 @@ async function fetchLogs() {
   }
 }
 
+// ---- R5 类 SPL 管道模式 ----
+const mode = ref('struct')
+const pipeExpr = ref('search threatLevel>=4 | stats count by sourceIp | sort count desc | head 10')
+const pipeRows = ref([])
+const pipeColumns = ref([])
+const pipeEngine = ref('')
+const pipeMode = ref('')
+const pipeElapsed = ref(0)
+const pipeTruncated = ref(false)
+const pipeLoading = ref(false)
+const pipeBaseQuery = () => {
+  const payload = { ...query }
+  if (dateRange.value && dateRange.value.length === 2) {
+    payload.startTime = fmtDate(new Date(dateRange.value[0]))
+    payload.endTime = fmtDate(new Date(dateRange.value[1]))
+  }
+  return payload
+}
+async function runPipe() {
+  if (!pipeExpr.value || !pipeExpr.value.trim()) { ElMessage.warning('请输入管道语句'); return }
+  pipeLoading.value = true
+  try {
+    const res = await pipeApi.run(pipeExpr.value.trim(), pipeBaseQuery())
+    const d = res?.data || {}
+    pipeRows.value = d.rows || []
+    const keys = new Set()
+    pipeRows.value.forEach(r => Object.keys(r).forEach(k => keys.add(k)))
+    pipeColumns.value = Array.from(keys)
+    pipeEngine.value = d.engine || ''
+    pipeMode.value = d.mode || ''
+    pipeElapsed.value = d.elapsedMs || 0
+    pipeTruncated.value = !!d.truncated
+    if (!pipeRows.value.length) ElMessage.info('管道执行完成，未命中数据')
+  } catch (e) {
+    pipeRows.value = []
+    pipeColumns.value = []
+    ElMessage.error(e?.response?.data?.message || e?.message || '管道执行失败')
+  } finally { pipeLoading.value = false }
+}
+async function savePipe() {
+  if (!pipeExpr.value || !pipeExpr.value.trim()) { ElMessage.warning('请输入管道语句'); return }
+  try {
+    const { value } = await ElMessageBox.prompt('给保存的检索起个名字', '保存检索', {
+      inputPlaceholder: '例如：高危源IP TOP10', inputValidator: v => v && v.trim() ? true : '名称不能为空'
+    })
+    await savedSearchApi.create({ name: value.trim(), pipe: pipeExpr.value.trim(), queryJson: JSON.stringify(pipeBaseQuery()) })
+    ElMessage.success('已保存到「保存的检索」')
+  } catch (e) { if (e && e !== 'cancel' && e?.message) ElMessage.error(e.message) }
+}
 function doSearch() {
+  if (mode.value === 'pipe') { runPipe(); return }
   if (page.value !== 1) {
     page.value = 1 // 触发 pagination current-change -> loadData
   } else {
@@ -381,6 +460,10 @@ onMounted(fetchLogs)
 
 <style scoped>
 .search-form { flex-wrap: wrap; gap: 4px; }
+.hidden-pane { display: none; }
+.pipe-bar { padding: 12px 16px; background: #fff; border-radius: 8px; margin-bottom: 12px; }
+.pipe-actions { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.pipe-result { background: #fff; border-radius: 8px; padding: 4px 16px 16px; }
 .result-info {
   display: flex; align-items: center; gap: 24px;
   font-size: 13px; color: #606266; margin-bottom: 12px; padding: 0 4px;

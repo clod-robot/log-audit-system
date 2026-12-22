@@ -1437,3 +1437,54 @@ PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
 SET @c = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sys_user' AND COLUMN_NAME='password_must_change');
 SET @s = IF(@c=0, 'ALTER TABLE sys_user ADD COLUMN password_must_change TINYINT DEFAULT 0 COMMENT ''下次登录必须修改密码 1是0否'' AFTER password_update_time', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- ============ R5 第一阶段：类 SPL 保存检索 / 定时检索（幂等追加） ============
+-- 容量估算：saved_search 单条约 1KB（管道语句+条件JSON），1000 条约 1MB；
+-- scheduled_search 单条约 0.5KB，500 条约 0.25MB；
+-- scheduled_search_run 单条约 0.4KB，500 任务 × 24 次/天 × 365 天 ≈ 438 万条 ≈ 1.8GB，
+-- 需按 retention 策略定期归档/清理（定时检索默认 30s 轮询，实际执行次数由各任务 cron 决定）。
+CREATE TABLE IF NOT EXISTS saved_search (
+  id          BIGINT       NOT NULL COMMENT '主键',
+  name        VARCHAR(100) NOT NULL COMMENT '检索名称',
+  pipe_query  TEXT         NOT NULL COMMENT '类SPL管道语句（保存前已解析校验）',
+  query_json  TEXT         COMMENT '基础检索条件JSON',
+  created_by  VARCHAR(64)  COMMENT '创建人',
+  create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted     BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_saved_created (deleted, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5保存的检索';
+
+CREATE TABLE IF NOT EXISTS scheduled_search (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  saved_id     BIGINT       NOT NULL COMMENT 'saved_search.id',
+  name         VARCHAR(100) NOT NULL COMMENT '任务名称',
+  cron         VARCHAR(100) NOT NULL COMMENT 'cron表达式(Spring 6字段)',
+  enabled      TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用0停用',
+  notify_mode  VARCHAR(16)  NOT NULL DEFAULT 'NONE' COMMENT 'ALERT=命中生成告警/NONE=仅留痕',
+  owner        VARCHAR(64)  COMMENT '创建人',
+  next_run_at  DATETIME     NOT NULL COMMENT '下次执行时间（条件更新抢占）',
+  last_run_at  DATETIME     COMMENT '最近执行时间',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  KEY idx_sched_due (deleted, enabled, next_run_at),
+  KEY idx_sched_saved (saved_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5定时检索任务';
+
+CREATE TABLE IF NOT EXISTS scheduled_search_run (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  scheduled_id BIGINT       NOT NULL COMMENT '定时检索任务ID',
+  saved_id     BIGINT       NOT NULL COMMENT '保存的检索ID',
+  started_at   DATETIME     NOT NULL COMMENT '开始时间',
+  finished_at  DATETIME     COMMENT '结束时间',
+  hit_count    INT          NOT NULL DEFAULT 0 COMMENT '命中数',
+  status       VARCHAR(16)  NOT NULL COMMENT 'SUCCESS/FAILED',
+  error_msg    VARCHAR(1000) COMMENT '失败原因（不静默）',
+  alert_id     BIGINT       COMMENT '生成的告警ID（同日去重）',
+  PRIMARY KEY (id),
+  KEY idx_sched_run_task (scheduled_id, started_at),
+  KEY idx_sched_run_alert (scheduled_id, alert_id, started_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5定时检索执行留痕';
