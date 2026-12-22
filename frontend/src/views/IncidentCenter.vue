@@ -528,12 +528,12 @@ async function saveSup() {
   if (!supForm.expireTime) { ElMessage.warning('请选择过期时间'); return }
   const payload = {
     name: supForm.name.trim(), ruleCode: supForm.ruleCode.trim() || null,
-    ruleId: supForm.ruleId === '' ? null : Number(supForm.ruleId),
+    ruleId: supForm.ruleId === '' ? null : String(supForm.ruleId).trim(),
     sourceIp: supForm.sourceIp.trim() || null, userName: supForm.userName.trim() || null,
     assetName: supForm.assetName.trim() || null, expireTime: supForm.expireTime, reason: supForm.reason || null,
     enabled: supForm.enabled
   }
-  if (supForm.ruleId !== '' && (!Number.isFinite(payload.ruleId) || payload.ruleId < 1)) {
+  if (supForm.ruleId !== '' && !/^[1-9]\d*$/.test(String(payload.ruleId))) {
     ElMessage.warning('规则 ID 必须为正整数'); return
   }
   try {

@@ -96,7 +96,7 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 
 ### 2.4 无环校验
 
-对 `next`、`nextOnFailure`、条件分支 `next`、并行分支节点展开做三色 DFS，存在环即拒绝保存。
+对 `next`、`nextOnFailure`、条件分支 `next`、并行分支节点展开做三色 DFS，存在环即拒绝保存。`SUBPLAYBOOK` 节点另做递归引用校验：沿已保存剧本的 SUBPLAYBOOK 引用做 DFS，若间接回指当前剧本（A→B→A）同样拒绝（「存在循环引用」）。
 
 ---
 
@@ -285,6 +285,27 @@ R1–R4 代码已整体部署到测试机 `192.168.100.21`（web 8080 + collecto
 
 **测试机状态说明**：admin 账号已走真实流程绑定 MFA（TOTP 密钥记录在本地 `deploy/.env` 的 `ADMIN_MFA_SECRET_10021`，不进仓库）；审批验证使用的 `soar_approver` 账号已禁用，可删除。`192.168.100.3` 的 22 端口当前不可达，未同步。
 
+**提示词 D 真机补验（2026-12-22 10:20–10:51，D1–D6）**
+
+部署：jar 106,648,810 字节（含 `PlaybookValidator.referencesPlaybook` 间接循环校验），前端重建后同步替换 `/usr/local/nginx/html/log-audit`；重启 `log-audit` / `log-audit-collector` 后 `/api/health/ready` 均 UP。测试数据统一 `e2e-` 前缀，验证后已物理清除（剧本/执行/节点/审批/动作/数据源/告警/日志），临时审批账号 `e2e_appr_*` 已禁用并删除角色绑定。
+
+| 项 | 场景 | 原始结果摘要 | 结论 |
+|---|---|---|---|
+| D1 | 告警自动触发 `onAlert` | 数据源 `e2e-onalert2-1797906279`（HTTP 令牌）+ 剧本 `autoExecute=1, triggerAlertType=权限提升, dryRun=1`；warmup 后发 `procdump -ma lsass.exe lsass.dmp` 日志 → 告警 `393589726776467456` → 执行 `393589728303194112`：`triggerType=AUTO`、`alertId` 匹配、`dryRun=1`、`SUCCEEDED`，notify 节点 SUCCEEDED | 通过 |
+| D2 | PARALLEL / SUBPLAYBOOK / 循环校验 | 并行剧本执行 `393590850665390080` 四节点（`par/a1/b1/join`）全 SUCCEEDED；父子剧本执行 `393590856524832768` + 子执行 `393590857028149248`（`parentExecutionId`/`parentNodeKey=sub`）均 SUCCEEDED；自引用被 400 拒绝；A→B→A 间接循环返回 400「存在循环引用（间接调用回当前剧本）」 | 通过 |
+| D3 | 过期清理真实删除 | 终态执行 `393591101866450944` 等 `update_time` 改到 200 天前 → `POST /soar/executions/cleanup` 返回 `cleaned=2` / `cleaned=1`；`soar_execution`、`soar_node_run`、`soar_approval` 三表 `deleted=id`；详情返回 `{"code":404,"message":"执行记录不存在"}`，列表 `list:[]` | 通过 |
+| D4 | 真实外呼与 SSRF 拦截 | 同机 `19090` 端口监听收到真实 POST（`Authorization: Bearer d4-token-…`、`X-Secret: header-secret-…`、body 含标题），执行 `393591864118288384` SUCCEEDED；`/soar/actions/save` 返回 `authToken=******`、headersJson 掩码、库内为 `gcm:` 密文；3 条 SSRF 目标（`127.0.0.1` / `localhost` / `169.254.169.254`）执行均 FAILED（「禁止访问回环/链路本地/元数据地址」「禁止访问本机地址」），监听计数未增加 | 通过 |
+| D5 | 多实例 reaper 抢占 | 同机起第二 web 实例（`SERVER_PORT=8180`）与主实例并存；WAIT 3s → WEBHOOK 剧本执行 `393592737452072960` 观测到 WAITING→SUCCEEDED，`resume_at` 清空，节点 `w`/`h` 各 1 条，监听 `/reap/…` 仅命中 **1** 次（无重复补偿）；结束 kill 临时实例 | 通过 |
+| D6 | 前端浏览器全流程 | Playwright-core + 本机 Chrome headless，16 步全 PASS（见下） | 通过 |
+
+**D6 明细**（脚本 `e2e-tmp/d6_ui.js`，截图 `output/r4-d6/`）：登录并打开「自动化响应」→ 新建剧本 `e2e-ui-1797907716`（DAG 保存校验通过）→ 运行弹窗提交（执行 `393595685120843776` 进入待审批）→ 执行轨迹抽屉（WAITING_APPROVAL/人工审批）→ 第二账号（临时 SEC_ADMIN）浏览器审批通过 → 执行自动推进 `SUCCEEDED`、轨迹审批节点与 `notify` 均成功 → 再次运行并由审批人驳回 → 执行 `FAILED`、轨迹显示「已驳回」→ 执行/审批导出 CSV（UTF-8 BOM、含本次记录）→ 点「清理过期」提示「已清理 0 条过期执行记录（保留 180 天）」→ 界面删除测试剧本成功。
+
+**本阶段发现并修复的 3 个缺陷**（均已入库）：
+
+1. `PlaybookValidator.validateSub` 仅校验直接自引用，A→B→A 可保存 → 新增 `referencesPlaybook` 沿已保存剧本的 SUBPLAYBOOK 引用做 DFS，回指当前剧本即拒绝（`PlaybookValidatorTest.subPlaybookValidation` 追加断言）。
+2. `SoarAutomation.vue` 运行/演练弹窗与执行/审批筛选用 `Number()` 转换雪花 ID（> 2^53 精度丢失），告警 ID `393592422283681792` 被发成 `…681800` 导致运行接口报错、弹窗不关闭 → 改为字符串传递；`IncidentCenter.vue` 抑制规则 `ruleId` 同类问题一并改为字符串校验。
+3. `SoarAutomation.vue` 的 `cleanupExecutions()` 被误嵌在 `cancelExecution()` 函数体内，模板绑定的顶层函数不存在，点「清理过期」无任何反应 → 移回顶层。
+
 **9.2 仍需在测试环境逐项人工确认的项**（下列清单中尚未在 9.1 实测覆盖的部分）：
 
 
@@ -321,7 +342,7 @@ R1–R4 代码已整体部署到测试机 `192.168.100.21`（web 8080 + collecto
 - **补偿栈为线性逆序**：对并行节点内的动作不参与补偿栈回滚（校验期已禁止并行分支配置补偿）；补偿动作失败不会中断其余回滚，但会使执行 `error_msg` 记录失败项。
 - **审批人范围**：任意具备 `ADMIN / SEC_ADMIN` 写权限且非发起人的用户可审批；未按组织结构做更细粒度的审批组隔离。
 - **前端取数约定**：`request.js` 拦截器直接返回响应体 `{code, message, data}`，正确写法是 `const res = await api(); res?.data`；`Result` 提示字段为 `message`（不是 `msg`）。本次已修复 6 个旧页面，后续新增页面沿用此约定。
-- **动态验证范围**：已在 `192.168.100.21` 真机验证冒烟 22 项、WAIT+reaper、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口（见 §9.1）；**仍未经真机验证**的有：告警自动触发 `onAlert`（依赖新告警产生）、PARALLEL/SUBPLAYBOOK 真机执行（单测覆盖）、清理任务真实删除与定时调度（保留期未到）、真实外部防火墙/EDR 调用与 SSRF 白名单拦截（内网 IP fail-closed 仅单测 + 部署后未指向真实目标）、多实例 reaper 竞争、前端浏览器点击交互。
+- **动态验证范围**：已在 `192.168.100.21` 真机验证冒烟 22 项、WAIT+reaper、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口（§9.1），以及 2026-12-22 上午的 D1–D6 补验：告警自动触发 `onAlert`、PARALLEL 并行与 SUBPLAYBOOK 子流程（含间接循环校验）、清理任务真实删除与三表级联、真实 HTTP 外呼与 SSRF 拦截、双 Web 实例 reaper 单次推进、前端浏览器 16 步全流程（§9.1 提示词 D 段）。**仍未经真机验证**的仅有：真实外部防火墙/EDR 动作（需目标环境白名单与接口）、审批超时自动过期（`approval-timeout-seconds` 调小后等待）、重试/失败分支/补偿回滚的真实多节点编排、AUDITOR/VIEWER 角色越权 403（单测覆盖 RBAC 切面）。
 
 ---
 

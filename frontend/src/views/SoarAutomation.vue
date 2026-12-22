@@ -587,7 +587,7 @@ async function loadExecutions() {
     if (eQuery.status) params.status = eQuery.status
     if (eQuery.playbookCode?.trim()) params.playbookCode = eQuery.playbookCode.trim()
     if (eQuery.dryRun === 0 || eQuery.dryRun === 1) params.dryRun = eQuery.dryRun
-    if (eQuery.alertId?.toString().trim()) params.alertId = Number(eQuery.alertId)
+    if (eQuery.alertId?.toString().trim()) params.alertId = eQuery.alertId.toString().trim()
     const res = await soarApi.executions(params)
     executions.value = res?.data?.list || []
     eTotal.value = res?.data?.total || 0
@@ -598,7 +598,7 @@ async function loadApprovals() {
   try {
     const params = { page: aPage.value, size: aSize.value }
     if (aQuery.status) params.status = aQuery.status
-    if (aQuery.executionId?.toString().trim()) params.executionId = Number(aQuery.executionId)
+    if (aQuery.executionId?.toString().trim()) params.executionId = aQuery.executionId.toString().trim()
     const res = await soarApi.approvals(params)
     approvals.value = res?.data?.list || []
     aTotal.value = res?.data?.total || 0
@@ -697,7 +697,7 @@ async function runDryQuick(row) {
     const { value } = await ElMessageBox.prompt(`演练运行「${row.name}」：输入触发告警 ID（只记录轨迹，不发起外部调用）`, '演练运行', {
       inputPlaceholder: '告警 ID', inputPattern: /^\d+$/, inputErrorMessage: '告警 ID 必须为数字'
     })
-    const res = await soarApi.runPlaybook(row.id, Number(value), true)
+    const res = await soarApi.runPlaybook(row.id, String(value).trim(), true)
     ElMessage.success(`演练已发起，执行 ID：${res?.data?.id ?? '-'}`)
     activeTab.value = 'executions'
     reloadExecutions(); loadSummary()
@@ -708,7 +708,7 @@ async function submitRun() {
   const dryRun = runForm.mode === 'dry' ? true : (runForm.mode === 'real' ? false : undefined)
   running.value = true
   try {
-    const res = await soarApi.runPlaybook(runForm.playbookId, Number(runForm.alertId), dryRun)
+    const res = await soarApi.runPlaybook(runForm.playbookId, String(runForm.alertId).trim(), dryRun)
     ElMessage.success(`已提交运行，执行 ID：${res?.data?.id ?? '-'}（${dryRun === undefined ? '按剧本配置' : (dryRun ? '演练' : '真实执行')}）`)
     runDialog.value = false
     activeTab.value = 'executions'
@@ -734,7 +734,6 @@ async function reloadTrace(id) {
     if (res?.data) trace.value = res.data
   } catch (e) { /* ignore */ } finally { traceLoading.value = false }
 }
-async function cancelExecution(row) {
 async function cleanupExecutions() {
   try {
     await ElMessageBox.confirm('将按后端配置的保留天数（audit.soar.retention-days）逻辑删除已完结（成功/失败/已取消）的过期执行记录，并级联删除其节点轨迹与审批记录；进行中的执行不受影响。是否继续？', '清理过期执行记录', { type: 'warning' })
@@ -745,6 +744,7 @@ async function cleanupExecutions() {
     loadExecutions(); loadApprovals(); loadSummary()
   } catch (e) { /* ignore */ }
 }
+async function cancelExecution(row) {
   try {
     await ElMessageBox.confirm(`确认取消执行 ${row.id}？已完成的节点不会回滚。`, '取消执行', { type: 'warning' })
   } catch (e) { return }
@@ -849,7 +849,7 @@ function executionFilters() {
   if (eQuery.status) params.status = eQuery.status
   if (eQuery.playbookCode?.trim()) params.playbookCode = eQuery.playbookCode.trim()
   if (eQuery.dryRun === 0 || eQuery.dryRun === 1) params.dryRun = eQuery.dryRun
-  if (eQuery.alertId?.toString().trim()) params.alertId = Number(eQuery.alertId)
+  if (eQuery.alertId?.toString().trim()) params.alertId = eQuery.alertId.toString().trim()
   return params
 }
 function exportExecutions() {
@@ -858,7 +858,7 @@ function exportExecutions() {
 function exportApprovals() {
   const params = {}
   if (aQuery.status) params.status = aQuery.status
-  if (aQuery.executionId?.toString().trim()) params.executionId = Number(aQuery.executionId)
+  if (aQuery.executionId?.toString().trim()) params.executionId = aQuery.executionId.toString().trim()
   downloadBlob(soarApi.exportApprovals(params), 'soar-approvals.csv')
 }
 

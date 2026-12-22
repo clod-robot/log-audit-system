@@ -160,9 +160,48 @@ public final class PlaybookValidator {
         if (playbookId != null && playbookId.equals(target.getId())) {
             throw new IllegalArgumentException("节点 " + n.key + " 子流程不能引用剧本自身（循环调用）");
         }
+        // 间接循环：A→B→A（沿已保存剧本的 SUBPLAYBOOK 引用回溯，能回到当前剧本即拒绝）
+        if (playbookId != null && target.getId() != null
+                && referencesPlaybook(target, playbookId, playbooks, new HashSet<>())) {
+            throw new IllegalArgumentException("节点 " + n.key + " 子流程存在循环引用（间接调用回当前剧本）: " + code.trim());
+        }
         if (target.getEnabled() != null && target.getEnabled() != 1) {
             throw new IllegalArgumentException("节点 " + n.key + " 引用的子流程未启用: " + code);
         }
+    }
+
+    /** 从 from 出发沿已保存剧本的 SUBPLAYBOOK 引用 DFS，判断是否引用到 targetId */
+    private static boolean referencesPlaybook(SoarPlaybook from, Long targetId,
+                                              Function<String, SoarPlaybook> playbooks, Set<Long> visited) {
+        if (from == null || from.getId() == null || !visited.add(from.getId())) {
+            return false;
+        }
+        if (targetId.equals(from.getId())) {
+            return true;
+        }
+        if (from.getGraphJson() == null || from.getGraphJson().isBlank()) {
+            return false;
+        }
+        PlaybookGraph g;
+        try {
+            g = PlaybookGraph.parse(from.getGraphJson());
+        } catch (Exception e) {
+            return false;
+        }
+        for (PlaybookGraph.Node bn : g.nodes.values()) {
+            if (!"SUBPLAYBOOK".equals(bn.type)) {
+                continue;
+            }
+            String childCode = bn.cfgString("playbookCode");
+            if (childCode == null || childCode.isBlank()) {
+                continue;
+            }
+            SoarPlaybook next = playbooks.apply(childCode.trim());
+            if (next != null && referencesPlaybook(next, targetId, playbooks, visited)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void validateParallel(PlaybookGraph g, PlaybookGraph.Node n, Function<Long, ResponseAction> actions) {

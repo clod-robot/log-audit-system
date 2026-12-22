@@ -80,6 +80,7 @@
   - 端到端冒烟脚本 `infra/scripts/soar_smoke.py`（部署环境执行，演练模式验证 告警→条件→封禁→通知 剧本与轨迹/CSV 导出）。
   - 审查整改（2026-12-22，V1–V5 / B1–B5 / G4）：动作目录 `authToken`/敏感头 AES-GCM 加密落库且接口脱敏、CSV 公式注入防护、高危动作双人复核（`AUDIT_SOAR_HIGH_RISK_REQUIRED_APPROVALS=2`）、执行锁 + 审批/超时/reaper 条件更新抢占、告警后置失败计数与日志、`/api/metrics` 新增 `audit_alerts_posthook_failed_total` 与 `audit_logs_ingest_rate_limited_total`；执行/审批/UEBA 风险榜/情报命中/规则回测均接入分级分权数据范围；详见 `docs/SOAR剧本编排R4落地说明.md` §11。
   - 已在测试机 `192.168.100.21`（MySQL/Kafka/Redis 独立环境）完成部署与真机验证：冒烟脚本 22/22、WAIT 节点 reaper 恢复、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口；详见 `docs/SOAR剧本编排R4落地说明.md` §9.1。
+  - 真机补验（2026-12-22 上午，提示词 D，D1–D6 全通过）：告警自动触发 `onAlert`、PARALLEL 并行与 SUBPLAYBOOK 子流程（新增 A→B→A 间接循环拒绝）、过期清理真实删除三表级联、真实 HTTP 外呼（`gcm:` 密文解密后带 `Authorization` 发出）与 127.0.0.1/169.254.169.254 SSRF 拦截、双 Web 实例 reaper 单次推进、前端浏览器 16 步全流程（建剧本→运行→待审批→通过/驳回→轨迹→导出 CSV→清理过期→删除）；期间修复前端雪花 ID `Number()` 精度丢失与「清理过期」按钮函数误嵌套两处缺陷。详见 `docs/SOAR剧本编排R4落地说明.md` §9.1 提示词 D 段。
 
 ### 7. 威胁情报（P0）
 - IOC 指标库（ip/domain/url/md5/sha256）+ 内存匹配引擎（精确 + 域名后缀），命中按置信度/风险分阈值提权告警并留痕。

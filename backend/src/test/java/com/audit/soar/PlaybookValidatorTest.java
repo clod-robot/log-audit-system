@@ -174,6 +174,26 @@ class PlaybookValidatorTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () ->
                 PlaybookValidator.validate(self, 1L, actions::get, c -> "self-pb".equals(c) ? me : null));
         assertTrue(e.getMessage().contains("自身"), e.getMessage());
+
+        // 间接循环 A→B→A：保存 A 时沿 B 的已保存引用回溯到 A，应被拒绝
+        String graphA = "{\"start\":\"s\",\"nodes\":[{\"key\":\"s\",\"type\":\"SUBPLAYBOOK\",\"config\":{\"playbookCode\":\"cyc-b\"}}]}";
+        String graphB = "{\"start\":\"s\",\"nodes\":[{\"key\":\"s\",\"type\":\"SUBPLAYBOOK\",\"config\":{\"playbookCode\":\"cyc-a\"}}]}";
+        SoarPlaybook pbA = new SoarPlaybook();
+        pbA.setId(1L);
+        pbA.setPlaybookCode("cyc-a");
+        pbA.setEnabled(1);
+        pbA.setGraphJson(graphA);
+        SoarPlaybook pbB = new SoarPlaybook();
+        pbB.setId(2L);
+        pbB.setPlaybookCode("cyc-b");
+        pbB.setEnabled(1);
+        pbB.setGraphJson(graphB);
+        Map<String, SoarPlaybook> cycle = new HashMap<>();
+        cycle.put("cyc-a", pbA);
+        cycle.put("cyc-b", pbB);
+        IllegalArgumentException cyc = assertThrows(IllegalArgumentException.class, () ->
+                PlaybookValidator.validate(PlaybookGraph.parse(graphA), 1L, actions::get, cycle::get));
+        assertTrue(cyc.getMessage().contains("循环"), cyc.getMessage());
     }
 
     @Test
