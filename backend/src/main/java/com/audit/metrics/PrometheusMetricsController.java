@@ -115,6 +115,8 @@ public class PrometheusMetricsController {
         counter(sb, "audit_threatintel_pool_dropped_total", "情报匹配线程池满被丢弃的匹配数", collector.get("ti.pool_dropped"));
         counter(sb, "audit_sse_sent_total", "SSE 推送成功次数", collector.get("sse.sent"));
         counter(sb, "audit_sse_dropped_total", "SSE 推送丢弃次数", collector.get("sse.dropped"));
+        counter(sb, "audit_alerts_posthook_failed_total", "告警后置链路（归并/通知/响应/SOAR）失败次数", collector.get("alerts.posthook_failed"));
+        counter(sb, "audit_logs_ingest_rate_limited_total", "接入通道被限流拒绝的请求次数", collector.get("ingest.rate_limited"));
 
         // 线程池队列深度与活跃任务数
         Map<String, Object> pools = poolManager == null ? null : poolManager.metrics();

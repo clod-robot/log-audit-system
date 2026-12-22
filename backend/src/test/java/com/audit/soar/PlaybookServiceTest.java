@@ -415,6 +415,28 @@ class PlaybookServiceTest {
     }
 
     @Test
+    void deleteRejectsPlaybookWithActiveExecutions() {
+        SoarPlaybook pb = service.save(input("pb-del-active", VALID_GRAPH), "alice");
+        SoarExecution e = new SoarExecution();
+        e.setPlaybookId(pb.getId());
+        e.setPlaybookCode(pb.getPlaybookCode());
+        e.setStatus(SoarExecution.STATUS_WAITING_APPROVAL);
+        e.setTriggerType(PlaybookEngine.TRIGGER_MANUAL);
+        e.setDryRun(0);
+        store.executionMapper().insert(e);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.delete(pb.getId()));
+        assertTrue(msg(ex).contains("运行中"), msg(ex));
+        assertNotNull(store.playbookMapper().selectById(pb.getId()), "存在活跃执行时剧本不得被删除");
+
+        // 执行进入终态后允许删除
+        e.setStatus(SoarExecution.STATUS_SUCCEEDED);
+        store.executionMapper().updateById(e);
+        service.delete(pb.getId());
+        assertNull(store.playbookMapper().selectById(pb.getId()), "执行结束后可正常删除");
+    }
+
+    @Test
     void normalizeRiskAcceptsKnownLevelsOnly() {
         assertEquals("LOW", PlaybookService.normalizeRisk(null));
         assertEquals("LOW", PlaybookService.normalizeRisk(" "));

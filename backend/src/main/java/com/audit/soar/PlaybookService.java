@@ -122,6 +122,10 @@ public class PlaybookService {
         if (pb == null) {
             throw new IllegalArgumentException("剧本不存在");
         }
+        // B5：存在运行中/待审批/等待中的执行时禁止删除，避免审计链路与执行详情断裂
+        if (executionMapper.countActiveByPlaybook(id) > 0) {
+            throw new IllegalArgumentException("剧本存在运行中的执行，请先取消或等待执行结束");
+        }
         playbookMapper.deleteById(id);
     }
 
@@ -155,7 +159,7 @@ public class PlaybookService {
             return null;
         }
         List<SoarNodeRun> runs = nodeRunMapper.listByExecution(executionId, 500);
-        List<SoarApproval> approvals = approvalMapper.page(null, executionId, 0, 200);
+        List<SoarApproval> approvals = approvalMapper.page(null, executionId, 0, 200, null);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("execution", exec);
         m.put("nodeRuns", runs == null ? List.of() : runs);

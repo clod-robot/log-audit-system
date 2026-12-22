@@ -104,8 +104,17 @@ public class InMemorySoarStore {
     };
 
     private final SoarExecutionMapper executionMapper = new SoarExecutionMapper() {
-        private boolean match(SoarExecution e, String status, String playbookCode, Long alertId, Integer dryRun) {
-            return alive(e.getDeleted())
+        private boolean match(SoarExecution e, String status, String playbookCode, Long alertId, Integer dryRun,
+                              com.audit.security.DataScopeHelper.Scope scope) {
+            boolean scoped = true;
+            if (scope != null) {
+                if ("SELF".equals(scope.mode())) {
+                    scoped = Objects.equals(scope.username(), e.getOperator());
+                } else {
+                    scoped = scope.showUnassigned();
+                }
+            }
+            return alive(e.getDeleted()) && scoped
                     && (status == null || status.equals(e.getStatus()))
                     && (playbookCode == null || playbookCode.equals(e.getPlaybookCode()))
                     && (alertId == null || alertId.equals(e.getAlertId()))
@@ -113,9 +122,10 @@ public class InMemorySoarStore {
         }
 
         @Override
-        public List<SoarExecution> page(String status, String playbookCode, Long alertId, Integer dryRun, long offset, long limit) {
+        public List<SoarExecution> page(String status, String playbookCode, Long alertId, Integer dryRun, long offset, long limit,
+                                        com.audit.security.DataScopeHelper.Scope scope) {
             List<SoarExecution> list = executions.values().stream()
-                    .filter(e -> match(e, status, playbookCode, alertId, dryRun))
+                    .filter(e -> match(e, status, playbookCode, alertId, dryRun, scope))
                     .map(InMemorySoarStore::copyOf)
                     .sorted(Comparator.comparing((SoarExecution e) -> e.getCreateTime(),
                             Comparator.nullsLast(Comparator.reverseOrder()))
@@ -127,8 +137,9 @@ public class InMemorySoarStore {
         }
 
         @Override
-        public long countPage(String status, String playbookCode, Long alertId, Integer dryRun) {
-            return executions.values().stream().filter(e -> match(e, status, playbookCode, alertId, dryRun)).count();
+        public long countPage(String status, String playbookCode, Long alertId, Integer dryRun,
+                              com.audit.security.DataScopeHelper.Scope scope) {
+            return executions.values().stream().filter(e -> match(e, status, playbookCode, alertId, dryRun, scope)).count();
         }
 
         @Override
@@ -154,9 +165,34 @@ public class InMemorySoarStore {
         @Override
         public int clearResumeAt(Long id) {
             SoarExecution e = executions.get(id);
-            if (e == null || !alive(e.getDeleted())) return 0;
+            // 与 Mapper XML 一致：仅当 resume_at 非空时清空并返回 1（兼作多实例 WAIT 抢占）
+            if (e == null || !alive(e.getDeleted()) || e.getResumeAt() == null) return 0;
             setField(e, "resumeAt", null);
             return 1;
+        }
+
+        @Override
+        public int claimTimeout(Long id, LocalDateTime now) {
+            SoarExecution e = executions.get(id);
+            if (e == null || !alive(e.getDeleted())) return 0;
+            boolean active = SoarExecution.STATUS_RUNNING.equals(e.getStatus())
+                    || SoarExecution.STATUS_WAITING.equals(e.getStatus())
+                    || SoarExecution.STATUS_WAITING_APPROVAL.equals(e.getStatus());
+            if (!active || e.getDeadline() == null || e.getDeadline().isAfter(now)) return 0;
+            setField(e, "status", SoarExecution.STATUS_FAILED);
+            setField(e, "errorMsg", "执行超时");
+            setField(e, "finishedAt", now);
+            return 1;
+        }
+
+        @Override
+        public long countActiveByPlaybook(Long playbookId) {
+            return executions.values().stream()
+                    .filter(e -> alive(e.getDeleted()) && Objects.equals(playbookId, e.getPlaybookId()))
+                    .filter(e -> SoarExecution.STATUS_RUNNING.equals(e.getStatus())
+                            || SoarExecution.STATUS_WAITING.equals(e.getStatus())
+                            || SoarExecution.STATUS_WAITING_APPROVAL.equals(e.getStatus()))
+                    .count();
         }
 
         @Override
@@ -343,10 +379,18 @@ public class InMemorySoarStore {
     };
 
     private final SoarApprovalMapper approvalMapper = new SoarApprovalMapper() {
+        private boolean approvalScoped(SoarApproval a, com.audit.security.DataScopeHelper.Scope scope) {
+            if (scope == null) return true;
+            if ("SELF".equals(scope.mode())) return Objects.equals(scope.username(), a.getRequestedBy());
+            return scope.showUnassigned();
+        }
+
         @Override
-        public List<SoarApproval> page(String status, Long executionId, long offset, long limit) {
+        public List<SoarApproval> page(String status, Long executionId, long offset, long limit,
+                                       com.audit.security.DataScopeHelper.Scope scope) {
             List<SoarApproval> list = approvals.values().stream()
                     .filter(a -> alive(a.getDeleted()))
+                    .filter(a -> approvalScoped(a, scope))
                     .filter(a -> status == null || status.equals(a.getStatus()))
                     .filter(a -> executionId == null || executionId.equals(a.getExecutionId()))
                     .map(InMemorySoarStore::copyOf)
@@ -360,8 +404,9 @@ public class InMemorySoarStore {
         }
 
         @Override
-        public long countPage(String status, Long executionId) {
+        public long countPage(String status, Long executionId, com.audit.security.DataScopeHelper.Scope scope) {
             return approvals.values().stream().filter(a -> alive(a.getDeleted()))
+                    .filter(a -> approvalScoped(a, scope))
                     .filter(a -> status == null || status.equals(a.getStatus()))
                     .filter(a -> executionId == null || executionId.equals(a.getExecutionId())).count();
         }

@@ -37,6 +37,7 @@ public class ThreatIntelController {
     private final ThreatIocMapper iocMapper;
     private final ThreatFeedMapper feedMapper;
     private final IocHitMapper hitMapper;
+    private final com.audit.security.DataScopeHelper dataScopeHelper;
 
     // ---------- IOC 管理 ----------
 
@@ -171,8 +172,10 @@ public class ThreatIntelController {
         long s = Math.max(1, Math.min(size, MAX_PAGE));
         String type = clean(iocType, 16);
         String kw = clean(keyword, 128);
-        List<IocHit> rows = hitMapper.searchPage((p - 1) * s, s, type, kw);
-        long total = hitMapper.countSearch(type, kw);
+        // G4：按数据范围过滤（SELF 仅本人账号命中；NODE 默认拒绝）
+        com.audit.security.DataScopeHelper.Scope scope = dataScopeHelper.current();
+        List<IocHit> rows = hitMapper.searchPage((p - 1) * s, s, type, kw, scope);
+        long total = hitMapper.countSearch(type, kw, scope);
         return Result.ok(PageResult.of(rows, total, p, s));
     }
 

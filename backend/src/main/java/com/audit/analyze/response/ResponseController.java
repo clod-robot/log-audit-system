@@ -5,6 +5,7 @@ import com.audit.common.Result;
 import com.audit.entity.ResponseAction;
 import com.audit.entity.ResponseExecution;
 import com.audit.entity.ResponseRule;
+import com.audit.soar.action.ActionSecretService;
 import com.audit.mapper.ResponseActionMapper;
 import com.audit.mapper.ResponseExecutionMapper;
 import com.audit.mapper.ResponseRuleMapper;
@@ -36,14 +37,21 @@ public class ResponseController {
     private final ResponseRuleMapper ruleMapper;
     private final ResponseExecutionMapper executionMapper;
     private final ResponseOrchestrator orchestrator;
+    private final ActionSecretService actionSecrets;
 
     // ============ 动作 ============
 
-    @Operation(summary = "查询联动动作")
+    @Operation(summary = "查询联动动作（令牌与敏感请求头脱敏）")
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/actions")
     public Result<java.util.List<ResponseAction>> actions() {
-        return Result.ok(actionMapper.selectAllOrderedByCreateDesc());
+        java.util.List<ResponseAction> list = actionMapper.selectAllOrderedByCreateDesc();
+        if (list != null) {
+            for (ResponseAction a : list) {
+                actionSecrets.maskInPlace(a);
+            }
+        }
+        return Result.ok(list);
     }
 
     @Operation(summary = "保存联动动作")
@@ -54,23 +62,32 @@ public class ResponseController {
         if (!TARGETS.contains(a.getTargetType())) return Result.fail(400, "目标类型仅支持 FIREWALL/EDR/WEBHOOK/OTHER");
         if (a.getMethod() != null && !METHODS.contains(a.getMethod().toUpperCase())) return Result.fail(400, "HTTP 方法仅支持 POST/PUT");
         if (a.getUrl() != null && !a.getUrl().matches("https?://.*")) return Result.fail(400, "URL 仅允许 http/https");
-        if (a.getId() == null) {
-            a.setEnabled(1);
-            actionMapper.insert(a);
-        } else {
-            if (actionMapper.selectById(a.getId()) == null) return Result.fail(404, "动作不存在");
-            ResponseAction u = new ResponseAction();
-            u.setId(a.getId());
-            u.setActionName(a.getActionName());
-            u.setTargetType(a.getTargetType());
-            u.setUrl(a.getUrl());
-            u.setMethod(a.getMethod());
-            u.setHeadersJson(a.getHeadersJson());
-            u.setBodyTemplate(a.getBodyTemplate());
-            u.setAuthToken(a.getAuthToken());
-            u.setTimeoutMs(a.getTimeoutMs());
-            u.setRemark(a.getRemark());
-            actionMapper.updateById(u);
+        try {
+            if (a.getId() == null) {
+                a.setEnabled(1);
+                a.setAuthToken(a.getAuthToken() == null || a.getAuthToken().isBlank()
+                        ? a.getAuthToken() : actionSecrets.tokenForSave(null, a.getAuthToken()));
+                a.setHeadersJson(a.getHeadersJson() == null || a.getHeadersJson().isBlank()
+                        ? a.getHeadersJson() : actionSecrets.headersForSave(null, a.getHeadersJson()));
+                actionMapper.insert(a);
+            } else {
+                ResponseAction old = actionMapper.selectById(a.getId());
+                if (old == null) return Result.fail(404, "动作不存在");
+                ResponseAction u = new ResponseAction();
+                u.setId(a.getId());
+                u.setActionName(a.getActionName());
+                u.setTargetType(a.getTargetType());
+                u.setUrl(a.getUrl());
+                u.setMethod(a.getMethod());
+                u.setHeadersJson(actionSecrets.headersForSave(old.getHeadersJson(), a.getHeadersJson()));
+                u.setBodyTemplate(a.getBodyTemplate());
+                u.setAuthToken(actionSecrets.tokenForSave(old.getAuthToken(), a.getAuthToken()));
+                u.setTimeoutMs(a.getTimeoutMs());
+                u.setRemark(a.getRemark());
+                actionMapper.updateById(u);
+            }
+        } catch (IllegalStateException e) {
+            return Result.fail(500, "动作密钥加密失败，请检查服务端加密密钥配置");
         }
         return Result.ok();
     }

@@ -11,10 +11,12 @@ import com.audit.mapper.EntityRiskSnapshotMapper;
 import com.audit.mapper.IocHitMapper;
 import com.audit.mapper.ResponseExecutionMapper;
 import com.audit.mybatis.IdGen;
+import com.audit.security.DataScopeHelper;
 import com.audit.utils.RoleGuard;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -56,6 +58,15 @@ public class EntityRiskService {
     private final EntityRiskSnapshotMapper snapshotMapper;
     private final RiskScoringService scoring;
     private final UebaProperties props;
+
+    /** G4 数据范围（可选注入：单测/系统调用无上下文时为空，视作 ALL 不过滤） */
+    @Autowired(required = false)
+    private DataScopeHelper dataScopeHelper;
+
+    private DataScopeHelper.Scope currentScope() {
+        DataScopeHelper h = dataScopeHelper;
+        return h == null ? null : h.current();
+    }
 
     /** 实体键（类型 + 标识） */
     public record EntityKey(String type, String value) {
@@ -336,16 +347,23 @@ public class EntityRiskService {
         String kw = keyword == null || keyword.isBlank() ? null : truncate(keyword.trim(), 64);
         long p = Math.max(1, page);
         long s = Math.max(1, Math.min(size, 200));
-        List<EntityRiskSnapshot> list = nvl(snapshotMapper.selectPageRisk(type, min, kw, (p - 1) * s, s));
+        DataScopeHelper.Scope scope = currentScope();
+        List<EntityRiskSnapshot> list = nvl(scope == null
+                ? snapshotMapper.selectPageRisk(type, min, kw, (p - 1) * s, s)
+                : snapshotMapper.selectPageRiskScoped(type, min, kw, scope, (p - 1) * s, s));
         list.forEach(x -> x.setFactorsJson(null));
-        long total = snapshotMapper.countPageRisk(type, min, kw);
+        long total = scope == null ? snapshotMapper.countPageRisk(type, min, kw)
+                : snapshotMapper.countPageRiskScoped(type, min, kw, scope);
         return PageResult.of(list, total, p, s);
     }
 
     public List<EntityRiskSnapshot> top(String entityType, int limit) {
         String type = normalizeType(entityType, true);
         int n = Math.max(1, Math.min(limit, 50));
-        List<EntityRiskSnapshot> list = nvl(snapshotMapper.selectTopRisk(type, n));
+        DataScopeHelper.Scope scope = currentScope();
+        List<EntityRiskSnapshot> list = nvl(scope == null
+                ? snapshotMapper.selectTopRisk(type, n)
+                : snapshotMapper.selectTopRiskScoped(type, n, scope));
         list.forEach(x -> x.setFactorsJson(null));
         return list;
     }
@@ -358,6 +376,7 @@ public class EntityRiskService {
         }
         EntityRiskSnapshot snap = snapshotMapper.selectByEntity(type, truncate(entityValue.trim(), 128));
         if (snap == null) return null;
+        if (!visible(snap, currentScope())) return null;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("snapshot", snap);
         Object explain;
@@ -371,9 +390,20 @@ public class EntityRiskService {
         return m;
     }
 
+    /** G4 单条快照可见性：SELF 仅本人 USER 实体；NODE 无归属列默认拒绝（showUnassigned 放行） */
+    private static boolean visible(EntityRiskSnapshot snap, DataScopeHelper.Scope scope) {
+        if (scope == null) return true;
+        if ("SELF".equals(scope.mode())) {
+            return "USER".equals(snap.getEntityType()) && scope.username() != null
+                    && scope.username().equals(snap.getEntityValue());
+        }
+        return scope.showUnassigned();
+    }
+
     /** 风险总览 */
     public Map<String, Object> summary() {
-        Map<String, Object> raw = snapshotMapper.summary();
+        DataScopeHelper.Scope scope = currentScope();
+        Map<String, Object> raw = scope == null ? snapshotMapper.summary() : snapshotMapper.summaryScoped(scope);
         if (raw == null) raw = Map.of();
         long total = longVal(raw.get("total"));
         long critical = longVal(raw.get("critical"));
@@ -387,7 +417,7 @@ public class EntityRiskService {
         m.put("low", longVal(raw.get("low")));
         m.put("avgScore", doubleVal(raw.get("avgScore")));
         m.put("maxScore", longVal(raw.get("maxScore")));
-        List<Map<String, Object>> byType = snapshotMapper.countByType();
+        List<Map<String, Object>> byType = scope == null ? snapshotMapper.countByType() : snapshotMapper.countByTypeScoped(scope);
         m.put("byType", byType == null ? List.of() : byType);
         EntityRiskSnapshot latest = snapshotMapper.selectLatestCalc();
         m.put("lastCalcTime", latest == null || latest.getCalcTime() == null ? null : latest.getCalcTime().toString());

@@ -1,5 +1,6 @@
 package com.audit.soar;
 
+import com.audit.collector.cloud.CloudSecretCipher;
 import com.audit.common.PageResult;
 import com.audit.common.Result;
 import com.audit.entity.*;
@@ -8,6 +9,8 @@ import com.audit.mapper.SoarApprovalMapper;
 import com.audit.mapper.SoarExecutionMapper;
 import com.audit.mapper.SoarNodeRunMapper;
 import com.audit.mapper.SoarPlaybookMapper;
+import com.audit.security.DataScopeHelper;
+import com.audit.soar.action.ActionSecretService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,6 +38,8 @@ class SoarControllerTest {
     private PlaybookService service;
     private PlaybookEngine engine;
     private SoarRetentionService retentionService;
+    private ActionSecretService actionSecrets;
+    private DataScopeHelper dataScopeHelper;
     private SoarController controller;
 
     @BeforeEach
@@ -47,8 +52,16 @@ class SoarControllerTest {
         service = mock(PlaybookService.class);
         engine = mock(PlaybookEngine.class);
         retentionService = mock(SoarRetentionService.class);
+        CloudSecretCipher cipher = mock(CloudSecretCipher.class);
+        when(cipher.encrypt(anyString())).thenAnswer(inv -> "gcm:" + inv.getArgument(0));
+        when(cipher.decrypt(anyString())).thenAnswer(inv -> {
+            String v = inv.getArgument(0);
+            return v != null && v.startsWith("gcm:") ? v.substring(4) : v;
+        });
+        actionSecrets = new ActionSecretService(cipher);
+        dataScopeHelper = mock(DataScopeHelper.class);
         controller = new SoarController(actionMapper, playbookMapper, executionMapper, nodeRunMapper,
-                approvalMapper, service, engine, retentionService);
+                approvalMapper, service, engine, retentionService, actionSecrets, dataScopeHelper);
     }
 
     private static Authentication auth(String name) {
@@ -158,7 +171,7 @@ class SoarControllerTest {
         verify(actionMapper).updateById(cap.capture());
         assertEquals(7L, cap.getValue().getId());
         assertEquals(0, cap.getValue().getEnabled());
-        assertEquals("secret", cap.getValue().getAuthToken());
+        assertEquals("gcm:secret", cap.getValue().getAuthToken(), "authToken 必须加密落库");
         assertEquals("{\"ip\":\"1.2.3.4\"}", cap.getValue().getParamsJson());
     }
 
@@ -238,16 +251,16 @@ class SoarControllerTest {
         assertEquals(400, controller.executions(1, 20, "WHATEVER", null, null, null).getCode());
         assertEquals(400, controller.executions(1, 20, null, null, null, 3).getCode());
 
-        when(executionMapper.countPage(null, "pb", null, null)).thenReturn(0L);
+        when(executionMapper.countPage(null, "pb", null, null, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(0L);
         Result<PageResult<SoarExecution>> empty = controller.executions(1, 20, " ", " pb ", null, null);
         assertEquals(200, empty.getCode());
         assertEquals(0L, empty.getData().getTotal());
         assertTrue(empty.getData().getList().isEmpty());
-        verify(executionMapper, never()).page(any(), any(), any(), any(), anyLong(), anyLong());
+        verify(executionMapper, never()).page(any(), any(), any(), any(), anyLong(), anyLong(), any());
 
         // page<1 归 1，size>200 夹到 200
-        when(executionMapper.countPage("FAILED", null, 5L, 1)).thenReturn(3L);
-        when(executionMapper.page("FAILED", null, 5L, 1, 0L, 200L)).thenReturn(List.of(new SoarExecution()));
+        when(executionMapper.countPage("FAILED", null, 5L, 1, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(3L);
+        when(executionMapper.page("FAILED", null, 5L, 1, 0L, 200L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of(new SoarExecution()));
         Result<PageResult<SoarExecution>> r = controller.executions(0, 9999, "FAILED", "", 5L, 1);
         assertEquals(1L, r.getData().getPage());
         assertEquals(200L, r.getData().getSize());
@@ -255,10 +268,10 @@ class SoarControllerTest {
         assertEquals(1, r.getData().getList().size());
 
         // 第二页偏移 = (page-1)*size
-        when(executionMapper.countPage(null, null, null, null)).thenReturn(10L);
-        when(executionMapper.page(null, null, null, null, 20L, 20L)).thenReturn(List.of());
+        when(executionMapper.countPage(null, null, null, null, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(10L);
+        when(executionMapper.page(null, null, null, null, 20L, 20L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of());
         controller.executions(2, 20, null, null, null, null);
-        verify(executionMapper).page(null, null, null, null, 20L, 20L);
+        verify(executionMapper).page(null, null, null, null, 20L, 20L, (com.audit.security.DataScopeHelper.Scope) null);
     }
 
     @Test
@@ -297,7 +310,7 @@ class SoarControllerTest {
         e2.setId(1002L);
         e2.setStatus(SoarExecution.STATUS_SUCCEEDED);
         e2.setDryRun(0);
-        when(executionMapper.page("FAILED", "pb-brute", null, 1, 0L, 5000L)).thenReturn(List.of(e1, e2));
+        when(executionMapper.page("FAILED", "pb-brute", null, 1, 0L, 5000L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of(e1, e2));
 
         ResponseEntity<byte[]> resp = controller.exportExecutions(" FAILED ", " pb-brute ", null, 1);
         assertEquals(200, resp.getStatusCode().value());
@@ -319,7 +332,7 @@ class SoarControllerTest {
         assertEquals("1002,,,,,SUCCEEDED,否,,,,,", lines[2]);
 
         // 空参数：透传 null 过滤
-        when(executionMapper.page(null, null, null, null, 0L, 5000L)).thenReturn(null);
+        when(executionMapper.page(null, null, null, null, 0L, 5000L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(null);
         String onlyHeader = new String(controller.exportExecutions("", " ", null, null).getBody(), StandardCharsets.UTF_8);
         assertEquals(1, onlyHeader.substring(1).split("\n").length);
     }
@@ -330,13 +343,13 @@ class SoarControllerTest {
     @SuppressWarnings("unchecked")
     void approvalsValidateAndPage() {
         assertEquals(400, controller.approvals(1, 20, "BAD", null).getCode());
-        when(approvalMapper.countPage("PENDING", null)).thenReturn(0L);
+        when(approvalMapper.countPage("PENDING", null, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(0L);
         Result<PageResult<SoarApproval>> empty = controller.approvals(1, 20, "PENDING", null);
         assertEquals(0L, empty.getData().getTotal());
-        verify(approvalMapper, never()).page(any(), any(), anyLong(), anyLong());
+        verify(approvalMapper, never()).page(any(), any(), anyLong(), anyLong(), any());
 
-        when(approvalMapper.countPage(null, 9L)).thenReturn(2L);
-        when(approvalMapper.page(null, 9L, 0L, 10L)).thenReturn(List.of(new SoarApproval(), new SoarApproval()));
+        when(approvalMapper.countPage(null, 9L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(2L);
+        when(approvalMapper.page(null, 9L, 0L, 10L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of(new SoarApproval(), new SoarApproval()));
         Result<PageResult<SoarApproval>> r = controller.approvals(-3, 10, null, 9L);
         assertEquals(1L, r.getData().getPage());
         assertEquals(2, r.getData().getList().size());
@@ -387,7 +400,7 @@ class SoarControllerTest {
         a.setDecideRemark("同意, 已核实");
         a.setDecideTime(LocalDateTime.of(2026, 12, 20, 11, 1, 30));
         a.setExpireTime(LocalDateTime.of(2026, 12, 21, 11, 0, 0));
-        when(approvalMapper.page("APPROVED", 88L, 0L, 5000L)).thenReturn(List.of(a));
+        when(approvalMapper.page("APPROVED", 88L, 0L, 5000L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of(a));
 
         ResponseEntity<byte[]> resp = controller.exportApprovals(" APPROVED ", 88L);
         assertEquals("text/csv;charset=UTF-8", resp.getHeaders().getContentType().toString());
@@ -401,7 +414,7 @@ class SoarControllerTest {
         assertEquals("501,88,pb-brute,block,封禁源IP,203.0.113.9,HIGH,APPROVED,SYSTEM,2026-12-20 11:00:00,"
                 + "bob,\"同意, 已核实\",2026-12-20 11:01:30,2026-12-21 11:00:00", lines[1]);
 
-        when(approvalMapper.page(null, null, 0L, 5000L)).thenReturn(List.of());
+        when(approvalMapper.page(null, null, 0L, 5000L, (com.audit.security.DataScopeHelper.Scope) null)).thenReturn(List.of());
         String head = new String(controller.exportApprovals(null, null).getBody(), StandardCharsets.UTF_8);
         assertEquals(1, head.substring(1).split("\n").length);
     }
@@ -448,4 +461,57 @@ class SoarControllerTest {
         assertEquals(0, res.getData().get("cleaned"));
         assertEquals(30, res.getData().get("retentionDays"));
     }
+
+    // ==================== V1 脱敏 / V2 CSV 注入 / G4 数据范围 ====================
+
+    @Test
+    void csvExportNeutralizesFormulaInjection() {
+        SoarApproval a = new SoarApproval();
+        a.setId(1L);
+        a.setExecutionId(2L);
+        a.setDecideRemark("=cmd|' /C calc'!A0");
+        a.setActionName("+1+1");
+        when(approvalMapper.page(null, null, 0L, 5000L, (com.audit.security.DataScopeHelper.Scope) null))
+                .thenReturn(List.of(a));
+        String csv = new String(controller.exportApprovals(null, null).getBody(), StandardCharsets.UTF_8);
+        String line = csv.substring(1).split("\n")[1];
+        assertTrue(line.contains("\'=cmd") || line.contains("'=cmd"), "公式应前置单引号: " + line);
+        assertTrue(line.contains("'+1+1"), "以 + 开头的动作名应前置单引号: " + line);
+        assertFalse(line.contains(",=cmd"), "不得出现裸 = 开头的单元格");
+    }
+
+    @Test
+    void actionsListMasksSecretTokenAndHeaders() {
+        ResponseAction a = new ResponseAction();
+        a.setId(1L);
+        a.setActionName("封禁");
+        a.setAuthToken("gcm:real-secret");
+        a.setHeadersJson("gcm:{\"Authorization\":\"Bearer abc\",\"X-Tenant\":\"audit\"}");
+        when(actionMapper.selectAllOrderedByCreateDesc()).thenReturn(List.of(a));
+
+        Result<List<ResponseAction>> r = controller.actions();
+        ResponseAction v = r.getData().get(0);
+        assertEquals("******", v.getAuthToken(), "authToken 必须脱敏返回");
+        assertFalse(v.getHeadersJson().contains("abc"), "headersJson 中的密钥不得回传");
+        assertTrue(v.getHeadersJson().contains("******"));
+        assertTrue(v.getHeadersJson().contains("X-Tenant"), "非敏感头保留");
+    }
+
+    @Test
+    void executionDetailRespectsDataScope() {
+        SoarExecution e = new SoarExecution();
+        e.setId(9L);
+        e.setOperator("alice");
+        when(service.executionDetail(9L)).thenReturn(Map.of("execution", e));
+
+        when(dataScopeHelper.current()).thenReturn(new com.audit.security.DataScopeHelper.Scope("SELF", "bob", null, false));
+        assertEquals(404, controller.executionDetail(9L).getCode(), "SELF 用户不得查看他人执行");
+        when(dataScopeHelper.current()).thenReturn(new com.audit.security.DataScopeHelper.Scope("SELF", "alice", null, false));
+        assertEquals(200, controller.executionDetail(9L).getCode());
+        when(dataScopeHelper.current()).thenReturn(new com.audit.security.DataScopeHelper.Scope("NODE", "alice", "N1", false));
+        assertEquals(404, controller.executionDetail(9L).getCode(), "NODE 无归属列默认拒绝");
+        when(dataScopeHelper.current()).thenReturn(null);
+        assertEquals(200, controller.executionDetail(9L).getCode(), "ALL 不过滤");
+    }
+
 }

@@ -7,13 +7,16 @@ import com.audit.mybatis.IdGen;
 import com.audit.soar.action.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * SOAR 剧本执行引擎。
@@ -46,6 +49,53 @@ public class PlaybookEngine {
     private final SoarActionRegistry registry;
     private final SoarProperties props;
     private final ThreadPoolManager poolManager;
+    private final ActionSecretService actionSecrets;
+    /** B4：多表同步写库段的事务模板（单测手工构造时为 null，退化为逐条写） */
+    @Autowired(required = false)
+    private TransactionTemplate txTemplate;
+
+    /**
+     * 按执行 ID 分片的进程内互斥锁（B1）：同一执行的推进、审批决策、取消、超时与过期收尾全部串行化，
+     * 避免并发审批/审批与超时竞态/取消与节点执行并发时重复执行高危动作（如重复封禁 IP）。
+     * 固定 64 条纹数组，无清理竞态、无内存泄漏；跨实例安全由 DB 条件更新（CAS/抢占）保证。
+     */
+    private static final int LOCK_STRIPES = 64;
+    private final ReentrantLock[] execLocks = createExecLocks();
+
+    private static ReentrantLock[] createExecLocks() {
+        ReentrantLock[] arr = new ReentrantLock[LOCK_STRIPES];
+        for (int i = 0; i < arr.length; i++) {
+            arr[i] = new ReentrantLock();
+        }
+        return arr;
+    }
+
+    private ReentrantLock lockOf(Long executionId) {
+        long h = executionId == null ? 0L : executionId;
+        return execLocks[(int) Math.floorMod(h, (long) LOCK_STRIPES)];
+    }
+
+    /** 取动作目录并解密密钥（库中为 AES-GCM 密文，历史明文无前缀原样返回） */
+    /** 在事务内执行同步写库段；无事务模板（单测）时直接执行，异常原样抛出 */
+    private void inTx(Runnable work) {
+        TransactionTemplate tt = txTemplate;
+        if (tt == null) {
+            work.run();
+            return;
+        }
+        tt.executeWithoutResult(status -> work.run());
+    }
+
+    private ResponseAction loadAction(Long id) {
+        ResponseAction a = actionMapper.selectById(id);
+        actionSecrets.decryptForUse(a);
+        return a;
+    }
+
+    /** 原子认领执行超时：仅当执行仍活跃且已过 deadline 时置 FAILED 成功（多实例只有一个赢家） */
+    private boolean claimTimeout(Long executionId) {
+        return executionMapper.claimTimeout(executionId, LocalDateTime.now()) > 0;
+    }
 
     // ==================== 运行态模型 ====================
 
@@ -61,6 +111,8 @@ public class PlaybookEngine {
         public List<String> compensateStack = new ArrayList<>();
         /** 已执行过补偿的节点 key（避免重复补偿） */
         public List<String> compensated = new ArrayList<>();
+        /** 高危动作节点已投通过票的审批人（节点 key → 审批人列表），用于双人复核计数（V3） */
+        public Map<String, List<String>> approvers = new LinkedHashMap<>();
         /** 等待中的子流程 */
         public Sub sub;
 
@@ -174,15 +226,32 @@ public class PlaybookEngine {
 
     // ==================== 主循环 ====================
 
-    /** 推进执行直到暂停（等待 / 待审批 / 子流程运行中）或终态 */
+    /** 推进执行直到暂停（等待 / 待审批 / 子流程运行中）或终态；同一执行串行推进 */
     public void advance(Long executionId) {
+        if (executionId == null) {
+            return;
+        }
+        ReentrantLock lock = lockOf(executionId);
+        lock.lock();
+        try {
+            advanceInternal(executionId);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 推进主循环（调用方须持有该执行的分片锁；ReentrantLock 可重入） */
+    private void advanceInternal(Long executionId) {
         for (int step = 0; step < MAX_STEPS; step++) {
             SoarExecution exec = executionMapper.selectById(executionId);
             if (exec == null || isTerminal(exec.getStatus())) {
                 return;
             }
             if (exec.getDeadline() != null && LocalDateTime.now().isAfter(exec.getDeadline())) {
-                timeoutExecution(exec);
+                // 先 CAS 认领再收尾：多实例/并发推进只有一个推进者执行超时回滚
+                if (claimTimeout(exec.getId())) {
+                    timeoutExecution(exec);
+                }
                 return;
             }
             RuntimeState rt;
@@ -280,7 +349,7 @@ public class PlaybookEngine {
                                  PlaybookGraph.Node node) {
         ActionDef def;
         try {
-            def = ActionDef.resolve(node.config, id -> actionMapper.selectById(id));
+            def = ActionDef.resolve(node.config, this::loadAction);
         } catch (IllegalArgumentException e) {
             SoarNodeRun run = beginRun(exec, node.key, "ACTION", node.name, SoarNodeRun.STATUS_RUNNING, null);
             finishRun(run, SoarNodeRun.STATUS_FAILED, null, e.getMessage());
@@ -303,7 +372,11 @@ public class PlaybookEngine {
             String reason = "高危动作需人工审批：" + def.name + "（操作对象：" + target + "）";
             int timeout = node.timeoutSeconds != null && node.timeoutSeconds > 0
                     ? node.timeoutSeconds : props.getApprovalTimeoutSeconds();
-            createApproval(exec, node, run, target, def.name, reason, "HIGH", timeout);
+            // 双人复核：required=2 时生成两张待审批单，须两名不同审批人通过才执行
+            int required = Math.max(1, props.getHighRiskRequiredApprovals());
+            for (int i = 0; i < required; i++) {
+                createApproval(exec, node, run, target, def.name, reason, "HIGH", timeout);
+            }
             exec.setStatus(SoarExecution.STATUS_WAITING_APPROVAL);
             persist(exec, rt, ctx);
             return StepOutcome.STOP;
@@ -603,7 +676,7 @@ public class PlaybookEngine {
                 if ("ACTION".equals(n.type)) {
                     ActionDef def;
                     try {
-                        def = ActionDef.resolve(n.config, id -> actionMapper.selectById(id));
+                        def = ActionDef.resolve(n.config, this::loadAction);
                     } catch (IllegalArgumentException e) {
                         SoarNodeRun bad = beginRun(exec, n.key, "ACTION", n.name, SoarNodeRun.STATUS_RUNNING, null);
                         finishRun(bad, SoarNodeRun.STATUS_FAILED, null, e.getMessage());
@@ -891,7 +964,7 @@ public class PlaybookEngine {
         run.setStartedAt(LocalDateTime.now());
         run.setDeleted(0L);
         try {
-            ActionDef def = ActionDef.resolve(compConfig, id -> actionMapper.selectById(id));
+            ActionDef def = ActionDef.resolve(compConfig, this::loadAction);
             Map<String, Object> input = new LinkedHashMap<>();
             input.put("actionId", def.actionId);
             input.put("actionType", def.actionType);
@@ -999,6 +1072,21 @@ public class PlaybookEngine {
      * 驳回或过期按节点失败处理（补偿 / 失败分支 / 回滚）。审批人不得与发起人相同（SYSTEM 自动触发除外）。
      */
     public SoarApproval decide(Long approvalId, boolean approve, String remark, String operator) {
+        SoarApproval snapshot = approvalMapper.selectById(approvalId);
+        if (snapshot == null) {
+            throw new IllegalArgumentException("审批记录不存在");
+        }
+        ReentrantLock lock = lockOf(snapshot.getExecutionId());
+        lock.lock();
+        try {
+            return decideLocked(approvalId, approve, remark, operator);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 审批决策主体：须持有该执行的分片锁；以 DB 条件更新（status='PENDING'）做 CAS，失败即中止 */
+    private SoarApproval decideLocked(Long approvalId, boolean approve, String remark, String operator) {
         SoarApproval ap = approvalMapper.selectById(approvalId);
         if (ap == null) {
             throw new IllegalArgumentException("审批记录不存在");
@@ -1019,52 +1107,96 @@ public class PlaybookEngine {
                 && exec.getOperator().equals(operator)) {
             throw new IllegalArgumentException("审批人不能与发起人相同（职责分离）");
         }
+        RuntimeState rt = safeRuntime(exec);
+        PlaybookGraph g = safeGraph(rt);
+        Map<String, Object> ctx = safeContext(exec);
+        PlaybookGraph.Node node = g == null ? null : g.node(ap.getNodeKey());
+        if (rt == null || g == null || node == null) {
+            throw new IllegalArgumentException("执行上下文缺失，无法恢复");
+        }
+        // V3 双人复核：同一审批人不得对同一高危节点重复投票（防止一人占两张票绕过复核）
+        if (approve && !"APPROVAL".equals(node.type) && rt.approvers != null) {
+            List<String> voted = rt.approvers.get(node.key);
+            if (voted != null && voted.contains(operator)) {
+                throw new IllegalArgumentException("同一审批人不能重复审批同一节点（双人复核需不同审批人）");
+            }
+        }
+        SoarNodeRun run = ap.getNodeRunId() == null ? null : nodeRunMapper.selectById(ap.getNodeRunId());
         SoarApproval patch = new SoarApproval();
         patch.setId(ap.getId());
         patch.setStatus(approve ? SoarApproval.STATUS_APPROVED : SoarApproval.STATUS_REJECTED);
         patch.setDecidedBy(operator);
         patch.setDecideRemark(limit(remark == null ? "" : remark, 500));
         patch.setDecideTime(now);
-        approvalMapper.updateById(patch);
-
-        RuntimeState rt = safeRuntime(exec);
-        PlaybookGraph g = safeGraph(rt);
-        Map<String, Object> ctx = safeContext(exec);
-        PlaybookGraph.Node node = g == null ? null : g.node(ap.getNodeKey());
-        SoarNodeRun run = ap.getNodeRunId() == null ? null : nodeRunMapper.selectById(ap.getNodeRunId());
-        if (rt == null || g == null || node == null) {
-            throw new IllegalArgumentException("执行上下文缺失，无法恢复");
-        }
         if (approve) {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("approvedBy", operator);
             out.put("remark", remark == null ? "" : limit(remark, 300));
-            if ("APPROVAL".equals(node.type)) {
-                if (run != null) {
-                    finishRun(run, SoarNodeRun.STATUS_SUCCEEDED, toJson(out), null);
+            final boolean approvalNode = "APPROVAL".equals(node.type);
+            final boolean[] partialVote = {false};
+            // B4：审批 CAS + 节点轨迹 + 关闭同执行其余审批单 + 执行状态/游标 同一事务提交；
+            // B1：CAS 影响 0 行说明已被并发处理，抛错中止（事务回滚，不推进也不回滚执行）。
+            // 动作执行（advanceInternal）放在事务提交后、执行锁内进行，外呼不纳入数据库事务。
+            inTx(() -> {
+                if (approvalMapper.updateById(patch) == 0) {
+                    throw new IllegalArgumentException("审批已被处理，请刷新后查看最新状态");
                 }
-                rt.cursor = node.next;
-            } else {
-                if (!rt.approved.contains(node.key)) {
-                    rt.approved.add(node.key);
+                if (approvalNode) {
+                    if (run != null) {
+                        finishRun(run, SoarNodeRun.STATUS_SUCCEEDED, toJson(out), null);
+                    }
+                    rt.cursor = node.next;
+                    closePendingApprovals(exec.getId(), SoarApproval.STATUS_CANCELLED, "审批已通过，关闭同执行其余待审批");
+                } else {
+                    // V3 双人复核：高危动作需 audit.soar.high-risk-required-approvals 名不同审批人通过
+                    int required = Math.max(1, props.getHighRiskRequiredApprovals());
+                    if (rt.approvers == null) {
+                        rt.approvers = new LinkedHashMap<>();
+                    }
+                    List<String> approvers = rt.approvers.computeIfAbsent(node.key, k -> new ArrayList<>());
+                    if (!approvers.contains(operator)) {
+                        approvers.add(operator);
+                    }
+                    if (approvers.size() < required) {
+                        // 复核未满：记录本票并保持等待，不推进执行
+                        exec.setStatus(SoarExecution.STATUS_WAITING_APPROVAL);
+                        persist(exec, rt, ctx);
+                        partialVote[0] = true;
+                        return;
+                    }
+                    if (!rt.approved.contains(node.key)) {
+                        rt.approved.add(node.key);
+                    }
+                    // 关闭同执行其余待审批单，避免被过期扫描误判为超时失败
+                    closePendingApprovals(exec.getId(), SoarApproval.STATUS_CANCELLED, "已满足审批人数，关闭同执行其余待审批");
                 }
+                exec.setStatus(SoarExecution.STATUS_RUNNING);
+                persist(exec, rt, ctx);
+            });
+            if (partialVote[0]) {
+                return approvalMapper.selectById(approvalId);
             }
-            exec.setStatus(SoarExecution.STATUS_RUNNING);
-            persist(exec, rt, ctx);
-            advance(exec.getId());
+            advanceInternal(exec.getId());
             afterAdvance(exec.getId());
         } else {
             String reason = "审批被拒绝" + (remark == null || remark.isBlank() ? "" : "：" + remark);
-            if (run != null) {
-                Map<String, Object> out = new LinkedHashMap<>();
-                out.put("rejectedBy", operator);
-                out.put("remark", remark == null ? "" : limit(remark, 300));
-                finishRun(run, SoarNodeRun.STATUS_REJECTED, toJson(out), reason);
-            }
+            // B4：审批 CAS + 关闭同执行其余待审批单 + 节点轨迹 同事务；补偿/失败分支可能外呼，提交后再执行
+            inTx(() -> {
+                if (approvalMapper.updateById(patch) == 0) {
+                    throw new IllegalArgumentException("审批已被处理，请刷新后查看最新状态");
+                }
+                closePendingApprovals(exec.getId(), SoarApproval.STATUS_CANCELLED, "审批被驳回，关闭同执行其余待审批");
+                if (run != null) {
+                    Map<String, Object> out = new LinkedHashMap<>();
+                    out.put("rejectedBy", operator);
+                    out.put("remark", remark == null ? "" : limit(remark, 300));
+                    finishRun(run, SoarNodeRun.STATUS_REJECTED, toJson(out), reason);
+                }
+            });
             exec.setStatus(SoarExecution.STATUS_RUNNING);
             StepOutcome outcome = handleFailure(exec, g, rt, ctx, node, run, reason);
             if (outcome == StepOutcome.CONTINUE) {
-                advance(exec.getId());
+                advanceInternal(exec.getId());
             }
             afterAdvance(exec.getId());
         }
@@ -1079,7 +1211,10 @@ public class PlaybookEngine {
         patch.setDecidedBy(OPERATOR_SYSTEM);
         patch.setDecideRemark("审批超时自动过期");
         patch.setDecideTime(LocalDateTime.now());
-        approvalMapper.updateById(patch);
+        // CAS：仅当仍为 PENDING 时过期生效；已被人工处理（0 行）则不重复回滚失败
+        if (approvalMapper.updateById(patch) == 0) {
+            return;
+        }
         SoarExecution exec = executionMapper.selectById(ap.getExecutionId());
         if (exec == null || isTerminal(exec.getStatus())) {
             return;
@@ -1106,7 +1241,7 @@ public class PlaybookEngine {
 
     private void closePendingApprovals(Long executionId, String status, String remark) {
         try {
-            List<SoarApproval> list = approvalMapper.page(null, executionId, 0, 200);
+            List<SoarApproval> list = approvalMapper.page(null, executionId, 0, 200, null);
             if (list == null) {
                 return;
             }
@@ -1128,37 +1263,46 @@ public class PlaybookEngine {
 
     /** 取消执行（人工停止）：挂起节点与待审批作废，不触发补偿 */
     public SoarExecution cancel(Long executionId, String operator) {
-        SoarExecution exec = executionMapper.selectById(executionId);
-        if (exec == null) {
+        if (executionId == null) {
             throw new IllegalArgumentException("执行不存在");
         }
-        if (isTerminal(exec.getStatus())) {
-            throw new IllegalArgumentException("执行已结束，无法取消");
-        }
-        List<SoarNodeRun> runs = nodeRunMapper.listByExecution(executionId, 500);
-        if (runs != null) {
-            for (SoarNodeRun r : runs) {
-                if (r == null) {
-                    continue;
-                }
-                if (SoarNodeRun.STATUS_RUNNING.equals(r.getStatus()) || SoarNodeRun.STATUS_WAITING.equals(r.getStatus())
-                        || SoarNodeRun.STATUS_WAITING_APPROVAL.equals(r.getStatus())) {
-                    finishRun(r, SoarNodeRun.STATUS_CANCELLED, null, "执行已取消");
+        ReentrantLock lock = lockOf(executionId);
+        lock.lock();
+        try {
+            SoarExecution exec = executionMapper.selectById(executionId);
+            if (exec == null) {
+                throw new IllegalArgumentException("执行不存在");
+            }
+            if (isTerminal(exec.getStatus())) {
+                throw new IllegalArgumentException("执行已结束，无法取消");
+            }
+            List<SoarNodeRun> runs = nodeRunMapper.listByExecution(executionId, 500);
+            if (runs != null) {
+                for (SoarNodeRun r : runs) {
+                    if (r == null) {
+                        continue;
+                    }
+                    if (SoarNodeRun.STATUS_RUNNING.equals(r.getStatus()) || SoarNodeRun.STATUS_WAITING.equals(r.getStatus())
+                            || SoarNodeRun.STATUS_WAITING_APPROVAL.equals(r.getStatus())) {
+                        finishRun(r, SoarNodeRun.STATUS_CANCELLED, null, "执行已取消");
+                    }
                 }
             }
+            closePendingApprovals(executionId, SoarApproval.STATUS_CANCELLED, "执行已取消");
+            LocalDateTime now = LocalDateTime.now();
+            exec.setStatus(SoarExecution.STATUS_CANCELLED);
+            exec.setErrorMsg(limit("人工取消：" + operator, 500));
+            exec.setFinishedAt(now);
+            if (exec.getStartedAt() != null) {
+                exec.setDurationMs(Duration.between(exec.getStartedAt(), now).toMillis());
+            }
+            executionMapper.updateById(exec);
+            executionMapper.clearResumeAt(executionId);
+            afterAdvance(executionId);
+            return executionMapper.selectById(executionId);
+        } finally {
+            lock.unlock();
         }
-        closePendingApprovals(executionId, SoarApproval.STATUS_CANCELLED, "执行已取消");
-        LocalDateTime now = LocalDateTime.now();
-        exec.setStatus(SoarExecution.STATUS_CANCELLED);
-        exec.setErrorMsg(limit("人工取消：" + operator, 500));
-        exec.setFinishedAt(now);
-        if (exec.getStartedAt() != null) {
-            exec.setDurationMs(Duration.between(exec.getStartedAt(), now).toMillis());
-        }
-        executionMapper.updateById(exec);
-        executionMapper.clearResumeAt(executionId);
-        afterAdvance(executionId);
-        return executionMapper.selectById(executionId);
     }
 
     /** 子流程结束后通知父执行继续推进（逐级向上） */
@@ -1194,7 +1338,14 @@ public class PlaybookEngine {
         }
     }
 
-    /** 单轮恢复扫描（供定时任务与测试直接调用） */
+    /**
+     * 单轮恢复扫描（供定时任务与测试直接调用）。
+     *
+     * <p>跨实例防重（B2）：WAIT 恢复以「条件清空 resume_at」抢占（返回 1 才推进）；
+     * 执行超时以「条件置 FAILED」抢占（claimTimeout 返回 1 才做超时回滚）；
+     * 审批过期以「条件置 EXPIRED」抢占（updateById 影响 0 行即已被人工处理）。
+     * 进程内再叠加执行分片锁，避免与正在进行的 advance/decide/cancel 并发。</p>
+     */
     public void reap() {
         LocalDateTime now = LocalDateTime.now();
         List<SoarExecution> waits = executionMapper.selectDueWaits(now, 50);
@@ -1204,7 +1355,10 @@ public class PlaybookEngine {
                     continue;
                 }
                 try {
-                    executionMapper.clearResumeAt(exec.getId());
+                    // 抢占：resume_at 非空才清空成功（并发 reaper 只有一个赢家）
+                    if (executionMapper.clearResumeAt(exec.getId()) == 0) {
+                        continue;
+                    }
                     advance(exec.getId());
                     afterAdvance(exec.getId());
                 } catch (Exception e) {
@@ -1219,10 +1373,16 @@ public class PlaybookEngine {
                     continue;
                 }
                 try {
-                    SoarExecution fresh = executionMapper.selectById(exec.getId());
-                    if (fresh != null && !isTerminal(fresh.getStatus())) {
-                        timeoutExecution(fresh);
-                        afterAdvance(fresh.getId());
+                    ReentrantLock lock = lockOf(exec.getId());
+                    lock.lock();
+                    try {
+                        SoarExecution fresh = executionMapper.selectById(exec.getId());
+                        if (fresh != null && !isTerminal(fresh.getStatus()) && claimTimeout(fresh.getId())) {
+                            timeoutExecution(fresh);
+                            afterAdvance(fresh.getId());
+                        }
+                    } finally {
+                        lock.unlock();
                     }
                 } catch (Exception e) {
                     log.warn("执行超时处理失败 #{}: {}", exec.getId(), e.getMessage());
@@ -1236,7 +1396,13 @@ public class PlaybookEngine {
                     continue;
                 }
                 try {
-                    expireApproval(ap);
+                    ReentrantLock lock = lockOf(ap.getExecutionId());
+                    lock.lock();
+                    try {
+                        expireApproval(ap);
+                    } finally {
+                        lock.unlock();
+                    }
                 } catch (Exception e) {
                     log.warn("审批过期处理失败 #{}: {}", ap.getId(), e.getMessage());
                 }
@@ -1344,6 +1510,9 @@ public class PlaybookEngine {
             }
             if (rt.compensated == null) {
                 rt.compensated = new ArrayList<>();
+            }
+            if (rt.approvers == null) {
+                rt.approvers = new LinkedHashMap<>();
             }
             return rt;
         } catch (IllegalArgumentException e) {

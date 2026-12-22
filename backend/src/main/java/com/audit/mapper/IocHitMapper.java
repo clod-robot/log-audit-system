@@ -12,10 +12,12 @@ public interface IocHitMapper extends BaseMapper<IocHit> {
 
     /** 分页查询命中记录 */
     List<IocHit> searchPage(@Param("offset") long offset, @Param("limit") long limit,
-                            @Param("iocType") String iocType, @Param("keyword") String keyword);
+                            @Param("iocType") String iocType, @Param("keyword") String keyword,
+                            @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
 
     /** 命中记录总数 */
-    long countSearch(@Param("iocType") String iocType, @Param("keyword") String keyword);
+    long countSearch(@Param("iocType") String iocType, @Param("keyword") String keyword,
+                     @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
 
     /** 近 N 条命中（大屏/统计） */
     List<IocHit> selectRecent(@Param("limit") int limit);

@@ -100,8 +100,20 @@
     AND deleted = 0
   </select>
 
+  <!-- G4 数据范围：SELF 仅可见自己发起审批的记录；NODE 无归属列默认拒绝（showUnassigned 放行） -->
+  <sql id="ApprovalScope">
+    <if test="scope != null">
+      <choose>
+        <when test="scope.mode == 'SELF'">AND requested_by = #{scope.username}</when>
+        <when test="scope.showUnassigned"></when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+    </if>
+  </sql>
+
   <sql id="PageWhere">
     WHERE deleted = 0
+    <include refid="ApprovalScope"/>
     <if test="status != null and status != ''">AND status = #{status}</if>
     <if test="executionId != null">AND execution_id = #{executionId}</if>
   </sql>

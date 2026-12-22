@@ -61,6 +61,8 @@ class PrometheusMetricsControllerTest {
         collector.add("alerts.raised", 3);
         collector.add("alerts.eval.dropped", 1);
         collector.add("ti.pool_dropped", 9);
+        collector.add("alerts.posthook_failed", 2);
+        collector.add("ingest.rate_limited", 4);
         searchMetrics.record(30, false, false);
         searchMetrics.record(120, false, false);
         searchMetrics.record(900, false, true);
@@ -78,6 +80,9 @@ class PrometheusMetricsControllerTest {
         assertTrue(body.contains("audit_alerts_raised_total 3"));
         assertTrue(body.contains("audit_alerts_eval_dropped_total 1"));
         assertTrue(body.contains("audit_threatintel_pool_dropped_total 9"));
+        // 审查整改：告警后置失败计数（B3）与接入限流拒绝计数（V4）
+        assertTrue(body.contains("audit_alerts_posthook_failed_total 2"));
+        assertTrue(body.contains("audit_logs_ingest_rate_limited_total 4"));
         assertTrue(body.contains("audit_pool_queue_depth{pool=\"parse\"} 3"));
         assertTrue(body.contains("audit_pool_active_tasks{pool=\"parse\"} 1"));
         assertTrue(body.contains("audit_pool_active_tasks{pool=\"alert\"} 2"));

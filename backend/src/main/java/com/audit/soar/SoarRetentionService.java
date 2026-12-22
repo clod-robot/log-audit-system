@@ -5,8 +5,11 @@ import com.audit.mapper.SoarExecutionMapper;
 import com.audit.mapper.SoarNodeRunMapper;
 import com.audit.utils.RoleGuard;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -36,6 +39,9 @@ public class SoarRetentionService {
     private final SoarNodeRunMapper nodeRunMapper;
     private final SoarApprovalMapper approvalMapper;
     private final SoarProperties props;
+    /** B4：定时入口为同类自调用，@Transactional 代理不生效；单批改用 TransactionTemplate 保证原子 */
+    @Autowired(required = false)
+    private TransactionTemplate txTemplate;
 
     public SoarRetentionService(SoarExecutionMapper executionMapper, SoarNodeRunMapper nodeRunMapper,
                                 SoarApprovalMapper approvalMapper, SoarProperties props) {
@@ -65,6 +71,7 @@ public class SoarRetentionService {
      *
      * @return 实际逻辑删除的执行条数
      */
+    @Transactional(rollbackFor = Exception.class)
     public int cleanup() {
         int retentionDays = props.getRetentionDays();
         if (retentionDays <= 0) return 0;
@@ -74,13 +81,27 @@ public class SoarRetentionService {
         for (int i = 0; i < MAX_BATCHES_PER_ROUND; i++) {
             List<Long> ids = executionMapper.selectTerminalIdsBefore(cutoff, batchSize);
             if (ids == null || ids.isEmpty()) break;
-            nodeRunMapper.logicalDeleteByExecutionIds(ids);
-            approvalMapper.logicalDeleteByExecutionIds(ids);
-            int n = executionMapper.logicalDeleteByIds(ids);
-            cleaned += Math.max(0, n);
+            int[] deleted = {0};
+            runInTx(() -> {
+                // B4：先逻辑删 execution 再级联子表，同一事务提交/回滚；中途异常不会留下孤儿轨迹/审批
+                deleted[0] = executionMapper.logicalDeleteByIds(ids);
+                nodeRunMapper.logicalDeleteByExecutionIds(ids);
+                approvalMapper.logicalDeleteByExecutionIds(ids);
+            });
+            cleaned += Math.max(0, deleted[0]);
             if (ids.size() < batchSize) break;
         }
         return cleaned;
+    }
+
+    /** 单批清理在事务内执行；无事务模板（单测手工构造）时直接执行 */
+    private void runInTx(Runnable work) {
+        TransactionTemplate tt = txTemplate;
+        if (tt == null) {
+            work.run();
+            return;
+        }
+        tt.executeWithoutResult(status -> work.run());
     }
 
     /** 保留天数（<=0 表示关闭自动清理） */

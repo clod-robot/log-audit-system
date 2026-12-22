@@ -98,6 +98,14 @@
       <if test="keyword != null and keyword != ''">
         AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR source_ip LIKE CONCAT('%', #{keyword}, '%') OR user_name LIKE CONCAT('%', #{keyword}, '%'))
       </if>
+      <!-- G4 数据范围：SELF 仅命中且 user_name=当前账号；NODE 默认拒绝 -->
+      <if test="scope != null">
+        <choose>
+          <when test="scope.mode == 'SELF'">AND user_name = #{scope.username}</when>
+          <when test="scope.showUnassigned"></when>
+          <otherwise>AND 1 = 0</otherwise>
+        </choose>
+      </if>
     </where>
     ORDER BY create_time DESC
     LIMIT #{offset}, #{limit}
@@ -110,6 +118,13 @@
       <if test="iocType != null and iocType != ''">AND ioc_type = #{iocType}</if>
       <if test="keyword != null and keyword != ''">
         AND (ioc_value LIKE CONCAT('%', #{keyword}, '%') OR source_ip LIKE CONCAT('%', #{keyword}, '%') OR user_name LIKE CONCAT('%', #{keyword}, '%'))
+      </if>
+      <if test="scope != null">
+        <choose>
+          <when test="scope.mode == 'SELF'">AND user_name = #{scope.username}</when>
+          <when test="scope.showUnassigned"></when>
+          <otherwise>AND 1 = 0</otherwise>
+        </choose>
       </if>
     </where>
   </select>

@@ -13,9 +13,11 @@ import java.util.Map;
 public interface SoarApprovalMapper extends BaseMapper<SoarApproval> {
 
     List<SoarApproval> page(@Param("status") String status, @Param("executionId") Long executionId,
-                            @Param("offset") long offset, @Param("limit") long limit);
+                            @Param("offset") long offset, @Param("limit") long limit,
+                            @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
 
-    long countPage(@Param("status") String status, @Param("executionId") Long executionId);
+    long countPage(@Param("status") String status, @Param("executionId") Long executionId,
+                   @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
 
     /** 已过期未处理的审批 */
     List<SoarApproval> selectExpired(@Param("now") LocalDateTime now, @Param("limit") int limit);

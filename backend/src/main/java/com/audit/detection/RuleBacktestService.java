@@ -3,8 +3,10 @@ package com.audit.detection;
 import com.audit.entity.AuditLog;
 import com.audit.entity.SecurityRule;
 import com.audit.mapper.SecurityRuleMapper;
+import com.audit.security.DataScopeHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -51,6 +53,10 @@ public class RuleBacktestService {
 
     private final BacktestLogSource logSource;
     private final SecurityRuleMapper ruleMapper;
+
+    /** 分级分权数据面（审查项 G4）：SELF 仅回测本人账号日志；NODE 无归属列默认拒绝 */
+    @Autowired(required = false)
+    private DataScopeHelper dataScopeHelper;
 
     @Value("${audit.detection.backtest.max-scan:200000}")
     private int defaultMaxScan;
@@ -147,14 +153,32 @@ public class RuleBacktestService {
         };
         int dedupSec = dedupWindowSeconds > 0 ? dedupWindowSeconds : 300;
 
+        // G4：数据范围过滤。SELF 只评估 userName 为本人的日志；NODE 因日志无节点归属列默认拒绝（返回零结果）
+        DataScopeHelper.Scope scope = dataScopeHelper == null ? null : dataScopeHelper.current();
+        boolean denyAll = false;
+        String selfUser = null;
+        if (scope != null) {
+            if ("NODE".equals(scope.mode())) {
+                denyAll = !scope.showUnassigned();
+            } else if ("SELF".equals(scope.mode())) {
+                selfUser = scope.username();
+            }
+        }
         Evaluator ev = new Evaluator(ruleType, pattern, win, th, dedupSec, sampleLimit);
         final Pattern pt = pattern;
-        long scanned = logSource.scan(start, end, maxScan, batchSize, batch -> {
-            for (AuditLog log : batch) {
-                if (log == null) continue;
-                ev.accept(log, pt);
-            }
-        });
+        final String selfUserFinal = selfUser;
+        long scanned;
+        if (denyAll) {
+            scanned = 0;
+        } else {
+            scanned = logSource.scan(start, end, maxScan, batchSize, batch -> {
+                for (AuditLog log : batch) {
+                    if (log == null) continue;
+                    if (selfUserFinal != null && !selfUserFinal.equals(log.getUserName())) continue;
+                    ev.accept(log, pt);
+                }
+            });
+        }
         // threshold 等统计型规则在流结束后无额外触发；触发均在事件到达时已计入
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -174,6 +198,7 @@ public class RuleBacktestService {
         out.put("matchedLogs", ev.matchedLogs);
         out.put("triggered", ev.triggered);
         out.put("samples", ev.samples);
+        out.put("scope", scope == null ? "ALL" : scope.mode());
         out.put("durationMs", (System.nanoTime() - t0) / 1_000_000L);
         return out;
     }

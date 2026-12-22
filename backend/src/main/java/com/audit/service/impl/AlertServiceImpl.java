@@ -1,6 +1,7 @@
 package com.audit.service.impl;
 
 import com.audit.common.PageResult;
+import com.audit.concurrent.MetricsCollector;
 import com.audit.analyze.response.ResponseOrchestrator;
 import com.audit.soar.PlaybookEngine;
 import com.audit.detection.AlertSuppressionService;
@@ -12,11 +13,14 @@ import com.audit.query.AlertEventQuery;
 import com.audit.security.DataScopeHelper;
 import com.audit.service.AlertService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.*;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AlertServiceImpl implements AlertService {
@@ -32,6 +36,9 @@ public class AlertServiceImpl implements AlertService {
     private final AlertSuppressionService suppressionService;
     /** R4 SOAR：告警自动触发剧本（异步执行） */
     private final PlaybookEngine playbookEngine;
+    /** 后置链路失败计数（可观测性，审查项 B3） */
+    @Autowired(required = false)
+    private MetricsCollector metrics;
 
     @Override
     public void createAlert(AlertEvent alert) {
@@ -39,22 +46,35 @@ public class AlertServiceImpl implements AlertService {
         // R2 事件中心：告警按 同实体/同规则族/同 ATT&CK 战术 在时间窗内归并（失败不影响告警落库与通知）
         try {
             incidentService.onAlert(alert);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            posthookFailed(alert.getId(), "事件归并", e);
         }
         // 多渠道通知分发（站内消息必达，邮件/短信/Webhook 异步尽力而为）
         try {
             notificationDispatcher.onAlert(alert);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            posthookFailed(alert.getId(), "通知分发", e);
         }
         // 响应联动：防火墙/EDR 自动处置（策略配置后生效，异步执行）
         try {
             responseOrchestrator.onAlert(alert);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            posthookFailed(alert.getId(), "响应联动", e);
         }
         // R4 SOAR：匹配启用且自动执行的剧本（异步执行，失败不影响告警落库）
         try {
             playbookEngine.onAlert(alert);
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            posthookFailed(alert.getId(), "SOAR自动触发", e);
+        }
+    }
+
+
+    /** 后置链路异常：记录 warn 日志并计入 MetricsCollector（alerts.posthook_failed），不阻断其余链路 */
+    private void posthookFailed(Long alertId, String stage, Exception e) {
+        log.warn("告警后置处理-{}失败 alertId={}: {}", stage, alertId, e.toString());
+        if (metrics != null) {
+            metrics.increment("alerts.posthook_failed");
         }
     }
 

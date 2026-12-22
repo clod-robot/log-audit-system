@@ -179,6 +179,10 @@ audit:
     es-total-fields-limit: ${AUDIT_ES_TOTAL_FIELDS_LIMIT:200}
     # 新建索引 ES 侧 search slowlog 阈值（index.search.slowlog.threshold.query.warn）
     es-slowlog-query-warn: ${AUDIT_ES_SLOWLOG_QUERY_WARN:2s}
+  # ============ 接入通道限流（V4）============
+  ingest:
+    # 每个数据源令牌 / Agent 每分钟允许的推送请求数；0 关闭限流
+    rate-limit-per-minute: ${AUDIT_INGEST_RATE_LIMIT_PER_MINUTE:60}
   # ============ 运行指标（R1）============
   metrics:
     # Prometheus 抓取 /api/metrics 的 Bearer 令牌；为空时仅允许回环地址访问（经 Nginx 反代必须配置）
@@ -250,6 +254,8 @@ audit:
     parallel-threads: ${AUDIT_SOAR_PARALLEL_THREADS:4}
     # 审批默认超时秒（节点未配置 timeoutSeconds 时）
     approval-timeout-seconds: ${AUDIT_SOAR_APPROVAL_TIMEOUT_SECONDS:86400}
+    # 高危动作审批人数：1=单人；2=双人复核（两名不同审批人，且均不得为发起人）
+    high-risk-required-approvals: ${AUDIT_SOAR_HIGH_RISK_REQUIRED_APPROVALS:1}
     # WAIT 节点最大等待秒
     wait-max-seconds: ${AUDIT_SOAR_WAIT_MAX_SECONDS:3600}
     # 定时恢复扫描间隔毫秒（WAIT 到期 / 审批过期 / 执行超时），仅 web 进程执行

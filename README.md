@@ -78,6 +78,7 @@
   - 记录保留与清理：`SoarRetentionService` 定时（默认每小时、仅 Web 进程）逻辑删除超过 `audit.soar.retention-days`（默认 180 天）的终态执行并级联清理节点轨迹与审批记录（分批 500 条、单轮 ≤200 批、活跃执行永不清理），也可通过 `POST /api/soar/executions/cleanup` 或页面「清理过期」按钮手动触发；容量稳态约 1.7-2.8 GB（日增 1000 次执行），不再线性增长；
   - 接口 `/api/soar/**`（动作目录、剧本管理、手动运行、执行分页/详情/取消、过期清理、审批分页/决定、CSV 导出、概览统计）；前端新增「自动化响应」页（剧本列表/新建编辑带 DAG 模板与格式化、手动运行/演练、执行轨迹抽屉逐节点状态与输入输出、人工审批通过/驳回、动作目录维护、清理过期、导出与概览）；
   - 端到端冒烟脚本 `infra/scripts/soar_smoke.py`（部署环境执行，演练模式验证 告警→条件→封禁→通知 剧本与轨迹/CSV 导出）。
+  - 审查整改（2026-12-22，V1–V5 / B1–B5 / G4）：动作目录 `authToken`/敏感头 AES-GCM 加密落库且接口脱敏、CSV 公式注入防护、高危动作双人复核（`AUDIT_SOAR_HIGH_RISK_REQUIRED_APPROVALS=2`）、执行锁 + 审批/超时/reaper 条件更新抢占、告警后置失败计数与日志、`/api/metrics` 新增 `audit_alerts_posthook_failed_total` 与 `audit_logs_ingest_rate_limited_total`；执行/审批/UEBA 风险榜/情报命中/规则回测均接入分级分权数据范围；详见 `docs/SOAR剧本编排R4落地说明.md` §11。
   - 已在测试机 `192.168.100.21`（MySQL/Kafka/Redis 独立环境）完成部署与真机验证：冒烟脚本 22/22、WAIT 节点 reaper 恢复、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口；详见 `docs/SOAR剧本编排R4落地说明.md` §9.1。
 
 ### 7. 威胁情报（P0）

@@ -32,6 +32,28 @@ public interface EntityRiskSnapshotMapper extends BaseMapper<EntityRiskSnapshot>
                        @Param("minScore") Integer minScore,
                        @Param("keyword") String keyword);
 
+    /* ===== G4 数据范围版本：SELF 仅 USER 实体且 entity_value=当前账号；NODE 默认拒绝 ===== */
+
+    List<EntityRiskSnapshot> selectPageRiskScoped(@Param("entityType") String entityType,
+                                                  @Param("minScore") Integer minScore,
+                                                  @Param("keyword") String keyword,
+                                                  @Param("scope") com.audit.security.DataScopeHelper.Scope scope,
+                                                  @Param("offset") long offset,
+                                                  @Param("limit") long limit);
+
+    long countPageRiskScoped(@Param("entityType") String entityType,
+                             @Param("minScore") Integer minScore,
+                             @Param("keyword") String keyword,
+                             @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
+
+    List<EntityRiskSnapshot> selectTopRiskScoped(@Param("entityType") String entityType,
+                                                 @Param("limit") int limit,
+                                                 @Param("scope") com.audit.security.DataScopeHelper.Scope scope);
+
+    Map<String, Object> summaryScoped(@Param("scope") com.audit.security.DataScopeHelper.Scope scope);
+
+    List<Map<String, Object>> countByTypeScoped(@Param("scope") com.audit.security.DataScopeHelper.Scope scope);
+
     List<EntityRiskSnapshot> selectTopRisk(@Param("entityType") String entityType,
                                            @Param("limit") int limit);
 

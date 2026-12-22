@@ -181,6 +181,66 @@
     LIMIT #{limit}
   </select>
 
+  <!-- ===== G4 数据范围版本 ===== -->
+  <sql id="RiskScope">
+    <if test="scope != null">
+      <choose>
+        <when test="scope.mode == 'SELF'">AND entity_type = 'USER' AND entity_value = #{scope.username}</when>
+        <when test="scope.showUnassigned"></when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+    </if>
+  </sql>
+
+  <sql id="RiskScopedWhere">
+    WHERE deleted = 0
+    <include refid="RiskScope"/>
+    <if test="entityType != null and entityType != ''">AND entity_type = #{entityType}</if>
+    <if test="minScore != null">AND risk_score &gt;= #{minScore}</if>
+    <if test="keyword != null and keyword != ''">AND entity_value LIKE CONCAT('%', #{keyword}, '%')</if>
+  </sql>
+
+  <select id="selectPageRiskScoped" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    <include refid="RiskScopedWhere"/>
+    ORDER BY risk_score DESC, id DESC
+    LIMIT #{offset}, #{limit}
+  </select>
+
+  <select id="countPageRiskScoped" resultType="long">
+    SELECT COUNT(*) FROM entity_risk_snapshot
+    <include refid="RiskScopedWhere"/>
+  </select>
+
+  <select id="selectTopRiskScoped" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM entity_risk_snapshot
+    WHERE deleted = 0
+    <include refid="RiskScope"/>
+    <if test="entityType != null and entityType != ''">AND entity_type = #{entityType}</if>
+    ORDER BY risk_score DESC, id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="summaryScoped" resultType="java.util.Map">
+    SELECT COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 80 THEN 1 ELSE 0 END), 0) AS critical,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 60 AND risk_score &lt; 80 THEN 1 ELSE 0 END), 0) AS high,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 40 AND risk_score &lt; 60 THEN 1 ELSE 0 END), 0) AS medium,
+           COALESCE(SUM(CASE WHEN risk_score &gt;= 20 AND risk_score &lt; 40 THEN 1 ELSE 0 END), 0) AS low,
+           COALESCE(ROUND(AVG(risk_score), 2), 0) AS avgScore,
+           COALESCE(MAX(risk_score), 0) AS maxScore
+    FROM entity_risk_snapshot WHERE deleted = 0
+    <include refid="RiskScope"/>
+  </select>
+
+  <select id="countByTypeScoped" resultType="java.util.Map">
+    SELECT entity_type AS entityType, COUNT(*) AS cnt,
+           COALESCE(ROUND(AVG(risk_score), 2), 0) AS avgScore, COALESCE(MAX(risk_score), 0) AS maxScore
+    FROM entity_risk_snapshot WHERE deleted = 0
+    <include refid="RiskScope"/>
+    GROUP BY entity_type ORDER BY cnt DESC
+  </select>
+
   <select id="summary" resultType="java.util.Map">
     SELECT COUNT(*) AS total,
            COALESCE(SUM(CASE WHEN risk_score &gt;= 80 THEN 1 ELSE 0 END), 0) AS critical,

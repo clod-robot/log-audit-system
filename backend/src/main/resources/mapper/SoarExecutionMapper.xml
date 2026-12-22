@@ -120,8 +120,20 @@
     AND deleted = 0
   </select>
 
+  <!-- G4 数据范围：SELF 仅可见自己发起的执行；NODE 无归属列默认拒绝（showUnassigned 放行） -->
+  <sql id="ExecScope">
+    <if test="scope != null">
+      <choose>
+        <when test="scope.mode == 'SELF'">AND operator = #{scope.username}</when>
+        <when test="scope.showUnassigned"></when>
+        <otherwise>AND 1 = 0</otherwise>
+      </choose>
+    </if>
+  </sql>
+
   <sql id="PageWhere">
     WHERE deleted = 0
+    <include refid="ExecScope"/>
     <if test="status != null and status != ''">AND status = #{status}</if>
     <if test="playbookCode != null and playbookCode != ''">AND playbook_code = #{playbookCode}</if>
     <if test="alertId != null">AND alert_id = #{alertId}</if>
@@ -156,8 +168,25 @@
   </select>
 
   <update id="clearResumeAt">
-    UPDATE soar_execution SET resume_at = NULL WHERE id = #{id} AND deleted = 0
+    UPDATE soar_execution SET resume_at = NULL
+    WHERE id = #{id} AND deleted = 0 AND resume_at IS NOT NULL
   </update>
+
+  <!-- B2：原子认领执行超时（条件更新，多实例只有一个赢家） -->
+  <update id="claimTimeout">
+    UPDATE soar_execution
+    SET status = 'FAILED', error_msg = '执行超时', finished_at = #{now}, update_time = #{now}
+    WHERE id = #{id} AND deleted = 0
+      AND status IN ('RUNNING', 'WAITING', 'WAITING_APPROVAL')
+      AND deadline IS NOT NULL AND deadline &lt;= #{now}
+  </update>
+
+  <!-- B5：删除剧本前检查是否存在非终态执行 -->
+  <select id="countActiveByPlaybook" resultType="long">
+    SELECT COUNT(*) FROM soar_execution
+    WHERE deleted = 0 AND playbook_id = #{playbookId}
+      AND status IN ('RUNNING', 'WAITING', 'WAITING_APPROVAL')
+  </select>
 
   <select id="statusStats" resultType="java.util.LinkedHashMap">
     SELECT status AS status, COUNT(*) AS total

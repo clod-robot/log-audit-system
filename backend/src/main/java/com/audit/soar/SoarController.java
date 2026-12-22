@@ -2,9 +2,11 @@ package com.audit.soar;
 
 import com.audit.common.PageResult;
 import com.audit.common.Result;
+import com.audit.security.DataScopeHelper;
 import com.audit.entity.*;
 import com.audit.mapper.*;
 import com.audit.soar.action.ActionDef;
+import com.audit.soar.action.ActionSecretService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -57,14 +59,22 @@ public class SoarController {
     private final PlaybookService playbookService;
     private final PlaybookEngine engine;
     private final SoarRetentionService retentionService;
+    private final ActionSecretService actionSecrets;
+    private final DataScopeHelper dataScopeHelper;
 
     // ==================== 动作目录 ====================
 
-    @Operation(summary = "动作目录列表")
+    @Operation(summary = "动作目录列表（令牌与敏感请求头脱敏）")
     @PreAuthorize(RO_READ)
     @GetMapping("/actions")
     public Result<List<ResponseAction>> actions() {
-        return Result.ok(actionMapper.selectAllOrderedByCreateDesc());
+        List<ResponseAction> list = actionMapper.selectAllOrderedByCreateDesc();
+        if (list != null) {
+            for (ResponseAction a : list) {
+                actionSecrets.maskInPlace(a);
+            }
+        }
+        return Result.ok(list);
     }
 
     @Operation(summary = "保存动作目录（新增或修改）")
@@ -117,31 +127,43 @@ public class SoarController {
         if (a.getTargetType() == null || a.getTargetType().isBlank()) {
             a.setTargetType(ACTION_TYPE_TARGET.getOrDefault(type, "OTHER"));
         }
-        if (a.getId() == null) {
-            a.setEnabled(a.getEnabled() == null ? 1 : (a.getEnabled() == 0 ? 0 : 1));
-            actionMapper.insert(a);
-        } else {
-            if (actionMapper.selectById(a.getId()) == null) {
-                return Result.fail(404, "动作不存在");
+        try {
+            if (a.getId() == null) {
+                a.setEnabled(a.getEnabled() == null ? 1 : (a.getEnabled() == 0 ? 0 : 1));
+                a.setAuthToken(a.getAuthToken() == null || a.getAuthToken().isBlank()
+                        ? a.getAuthToken() : actionSecrets.tokenForSave(null, a.getAuthToken()));
+                a.setHeadersJson(a.getHeadersJson() == null || a.getHeadersJson().isBlank()
+                        ? a.getHeadersJson() : actionSecrets.headersForSave(null, a.getHeadersJson()));
+                actionMapper.insert(a);
+            } else {
+                ResponseAction old = actionMapper.selectById(a.getId());
+                if (old == null) {
+                    return Result.fail(404, "动作不存在");
+                }
+                ResponseAction u = new ResponseAction();
+                u.setId(a.getId());
+                u.setActionName(a.getActionName());
+                u.setActionType(type);
+                u.setRiskLevel(risk);
+                u.setTargetType(a.getTargetType());
+                u.setUrl(a.getUrl());
+                u.setMethod(method);
+                // 占位 ****** / 空值回填旧密文，其余重新加密；headersJson 内敏感头同样合并后整体加密
+                u.setHeadersJson(actionSecrets.headersForSave(old.getHeadersJson(), a.getHeadersJson()));
+                u.setBodyTemplate(a.getBodyTemplate());
+                u.setAuthToken(actionSecrets.tokenForSave(old.getAuthToken(), a.getAuthToken()));
+                u.setTimeoutMs(a.getTimeoutMs());
+                u.setParamsJson(a.getParamsJson());
+                u.setRemark(a.getRemark());
+                u.setEnabled(a.getEnabled());
+                actionMapper.updateById(u);
             }
-            ResponseAction u = new ResponseAction();
-            u.setId(a.getId());
-            u.setActionName(a.getActionName());
-            u.setActionType(type);
-            u.setRiskLevel(risk);
-            u.setTargetType(a.getTargetType());
-            u.setUrl(a.getUrl());
-            u.setMethod(method);
-            u.setHeadersJson(a.getHeadersJson());
-            u.setBodyTemplate(a.getBodyTemplate());
-            u.setAuthToken(a.getAuthToken());
-            u.setTimeoutMs(a.getTimeoutMs());
-            u.setParamsJson(a.getParamsJson());
-            u.setRemark(a.getRemark());
-            u.setEnabled(a.getEnabled());
-            actionMapper.updateById(u);
+        } catch (IllegalStateException e) {
+            return Result.fail(500, "动作密钥加密失败，请检查服务端加密密钥配置");
         }
-        return Result.ok(actionMapper.selectById(a.getId()));
+        ResponseAction saved = actionMapper.selectById(a.getId());
+        actionSecrets.maskInPlace(saved);
+        return Result.ok(saved);
     }
 
     @Operation(summary = "启停动作")
@@ -222,7 +244,8 @@ public class SoarController {
             playbookService.delete(id);
             return Result.ok();
         } catch (IllegalArgumentException e) {
-            return Result.fail(404, e.getMessage());
+            boolean notFound = e.getMessage() != null && e.getMessage().contains("不存在");
+            return Result.fail(notFound ? 404 : 400, e.getMessage());
         }
     }
 
@@ -261,9 +284,11 @@ public class SoarController {
         long safeSize = Math.max(1, Math.min(size, MAX_PAGE));
         String st = status == null || status.isBlank() ? null : status;
         String code = playbookCode == null || playbookCode.isBlank() ? null : playbookCode.trim();
-        long total = executionMapper.countPage(st, code, alertId, dryRun);
+        // G4：按数据范围过滤（SELF 仅自己发起；NODE 默认拒绝）
+        DataScopeHelper.Scope scope = dataScopeHelper.current();
+        long total = executionMapper.countPage(st, code, alertId, dryRun, scope);
         List<SoarExecution> list = total == 0 ? List.of()
-                : executionMapper.page(st, code, alertId, dryRun, (safePage - 1) * safeSize, safeSize);
+                : executionMapper.page(st, code, alertId, dryRun, (safePage - 1) * safeSize, safeSize, scope);
         return Result.ok(PageResult.of(list, total, safePage, safeSize));
     }
 
@@ -272,7 +297,27 @@ public class SoarController {
     @GetMapping("/executions/{id}")
     public Result<Map<String, Object>> executionDetail(@PathVariable Long id) {
         Map<String, Object> detail = playbookService.executionDetail(id);
-        return detail == null ? Result.fail(404, "执行记录不存在") : Result.ok(detail);
+        if (detail == null) {
+            return Result.fail(404, "执行记录不存在");
+        }
+        Object exec = detail.get("execution");
+        if (exec instanceof SoarExecution e && !visible(e)) {
+            // 不可见与不存在同口径，避免枚举探测
+            return Result.fail(404, "执行记录不存在");
+        }
+        return Result.ok(detail);
+    }
+
+    /** G4 单条执行可见性：SELF 仅自己发起；NODE 无归属列默认拒绝（showUnassigned 放行） */
+    private boolean visible(SoarExecution e) {
+        DataScopeHelper.Scope scope = dataScopeHelper.current();
+        if (scope == null) {
+            return true;
+        }
+        if ("SELF".equals(scope.mode())) {
+            return scope.username() != null && scope.username().equals(e.getOperator());
+        }
+        return scope.showUnassigned();
     }
 
     @Operation(summary = "取消执行")
@@ -306,7 +351,7 @@ public class SoarController {
                                                    @RequestParam(required = false) Integer dryRun) {
         String st = status == null || status.isBlank() ? null : status.trim();
         String code = playbookCode == null || playbookCode.isBlank() ? null : playbookCode.trim();
-        List<SoarExecution> list = executionMapper.page(st, code, alertId, dryRun, 0, 5000);
+        List<SoarExecution> list = executionMapper.page(st, code, alertId, dryRun, 0, 5000, dataScopeHelper.current());
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append("执行ID,剧本编码,剧本名称,告警ID,触发方式,状态,演练,触发人,开始时间,结束时间,耗时ms,错误信息\n");
         if (list != null) {
@@ -337,9 +382,10 @@ public class SoarController {
         long safePage = Math.max(1, page);
         long safeSize = Math.max(1, Math.min(size, MAX_PAGE));
         String st = status == null || status.isBlank() ? null : status;
-        long total = approvalMapper.countPage(st, executionId);
+        DataScopeHelper.Scope scope = dataScopeHelper.current();
+        long total = approvalMapper.countPage(st, executionId, scope);
         List<SoarApproval> list = total == 0 ? List.of()
-                : approvalMapper.page(st, executionId, (safePage - 1) * safeSize, safeSize);
+                : approvalMapper.page(st, executionId, (safePage - 1) * safeSize, safeSize, scope);
         return Result.ok(PageResult.of(list, total, safePage, safeSize));
     }
 
@@ -366,7 +412,7 @@ public class SoarController {
     public ResponseEntity<byte[]> exportApprovals(@RequestParam(required = false) String status,
                                                   @RequestParam(required = false) Long executionId) {
         String st = status == null || status.isBlank() ? null : status.trim();
-        List<SoarApproval> list = approvalMapper.page(st, executionId, 0, 5000);
+        List<SoarApproval> list = approvalMapper.page(st, executionId, 0, 5000, dataScopeHelper.current());
         StringBuilder sb = new StringBuilder("\uFEFF");
         sb.append("审批ID,执行ID,剧本编码,节点,动作名称,操作对象,风险级别,状态,申请人,申请时间,审批人,审批意见,审批时间,过期时间\n");
         if (list != null) {
@@ -411,6 +457,15 @@ public class SoarController {
             return "";
         }
         String s = String.valueOf(v).replace("\r", " ").replace("\n", " ");
+        // CSV 公式注入防护（与 ForensicService / CustomReportService 同口径）：
+        // 审批意见、剧本名、错误信息等字段外部可控，以 = + - @ 或制表符开头时 Excel/WPS 会当公式执行
+        String trimmed = s.stripLeading();
+        if (!trimmed.isEmpty() && "=+-@\t".indexOf(trimmed.charAt(0)) >= 0) {
+            s = "'" + s;
+        }
+        if (s.length() > 32767) {
+            s = s.substring(0, 32767);
+        }
         if (s.contains(",") || s.contains("\"")) {
             return "\"" + s.replace("\"", "\"\"") + "\"";
         }

@@ -22,6 +22,12 @@ public class SoarProperties {
     /** 审批默认超时秒（节点未配置 timeoutSeconds 时） */
     private int approvalTimeoutSeconds = 86400;
 
+    /**
+     * 高危动作（BLOCK_IP/DISABLE_ACCOUNT/ISOLATE_HOST 或 riskLevel=HIGH）所需审批人数：
+     * 1=单人审批（默认）；2=双人复核（两名不同审批人通过后才执行，V3）。
+     */
+    private int highRiskRequiredApprovals = 1;
+
     /** WAIT 节点最大等待秒 */
     private int waitMaxSeconds = 3600;
 

@@ -1,6 +1,7 @@
 package com.audit.collector.controller;
 
 import com.audit.collector.core.IngestPipeline;
+import com.audit.collector.core.IngestRateLimiter;
 import com.audit.collector.core.LogNormalizer;
 import com.audit.collector.entity.CollectDatasource;
 import com.audit.collector.mapper.CollectDatasourceMapper;
@@ -46,6 +47,7 @@ public class HttpIngestController {
     private final CollectDatasourceMapper datasourceMapper;
     private final IngestPipeline pipeline;
     private final ObjectMapper objectMapper;
+    private final IngestRateLimiter rateLimiter;
 
     private volatile List<CollectDatasource> httpSources = List.of();
     private volatile long cacheAt = 0L;
@@ -64,10 +66,18 @@ public class HttpIngestController {
         if (ds == null) {
             return Result.fail(401, "接入令牌无效或数据源未启用");
         }
+        // V4：按数据源令牌的固定窗口限流，防合法令牌被高频重试/泄露后放大写入
+        if (!rateLimiter.tryAcquire("ingest:" + ds.getId())) {
+            return Result.fail(429, "接入请求过于频繁，请稍后再试");
+        }
         if (body == null || body.isBlank()) {
             return Result.fail(400, "请求体为空");
         }
-        String payload = body.length() > MAX_BODY ? body.substring(0, MAX_BODY) : body;
+        // V5：超长报文直接拒绝，不再截断（截断 JSON 会使解析失败并降级按行入库半截报文）
+        if (body.length() > MAX_BODY) {
+            return Result.fail(413, "请求体超过上限：" + MAX_BODY + " 字符");
+        }
+        String payload = body;
         String sourceIp = request.getRemoteAddr();
         int accepted = 0;
         String trimmed = payload.trim();

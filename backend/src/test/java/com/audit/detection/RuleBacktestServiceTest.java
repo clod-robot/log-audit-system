@@ -247,4 +247,41 @@ class RuleBacktestServiceTest {
         assertEquals(true, out.get("truncated"));
         assertEquals(5L, out.get("triggered"));
     }
+
+    // ==================== G4 数据范围 ====================
+
+    @Test
+    void selfScopeOnlyEvaluatesOwnLogs() {
+        List<AuditLog> logs = List.of(
+                log(1, "2026-12-01T10:00:00", "10.0.0.1", "10.0.0.9", "bob", "login", "Failed password for admin"),
+                log(2, "2026-12-01T10:01:00", "10.0.0.2", "10.0.0.9", "alice", "login", "Failed password for root"));
+        RuleBacktestService s = svc(source(logs), mock(SecurityRuleMapper.class));
+        com.audit.security.DataScopeHelper helper = mock(com.audit.security.DataScopeHelper.class);
+        when(helper.current()).thenReturn(new com.audit.security.DataScopeHelper.Scope("SELF", "bob", null, false));
+        ReflectionTestUtils.setField(s, "dataScopeHelper", helper);
+
+        Map<String, Object> out = s.backtest(Map.of(
+                "conditionExpr", "(?i)failed password",
+                "startTime", "2026-12-01 00:00:00",
+                "endTime", "2026-12-02 00:00:00"));
+        assertEquals(1L, out.get("matchedLogs"), "SELF 只看到 bob 自己的日志");
+        assertEquals("SELF", out.get("scope"));
+    }
+
+    @Test
+    void nodeScopeDeniedByDefaultBecauseLogsHaveNoNodeColumn() {
+        List<AuditLog> logs = List.of(
+                log(1, "2026-12-01T10:00:00", "10.0.0.1", "10.0.0.9", "bob", "login", "Failed password"));
+        RuleBacktestService s = svc(source(logs), mock(SecurityRuleMapper.class));
+        com.audit.security.DataScopeHelper helper = mock(com.audit.security.DataScopeHelper.class);
+        when(helper.current()).thenReturn(new com.audit.security.DataScopeHelper.Scope("NODE", "u", "N1", false));
+        ReflectionTestUtils.setField(s, "dataScopeHelper", helper);
+
+        Map<String, Object> out = s.backtest(Map.of(
+                "conditionExpr", "(?i)failed password",
+                "startTime", "2026-12-01 00:00:00",
+                "endTime", "2026-12-02 00:00:00"));
+        assertEquals(0L, out.get("matchedLogs"));
+        assertEquals(0L, out.get("scanned"));
+    }
 }

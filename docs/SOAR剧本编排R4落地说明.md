@@ -203,6 +203,8 @@ DDL 位于 `infra/mysql/init/schema.sql` 末尾「R4 SOAR 剧本编排」段，�
 | `audit.soar.retention-days` | `AUDIT_SOAR_RETENTION_DAYS` | `180` | 终态执行记录保留天数；`<=0` 关闭自动与手动清理 |
 | `audit.soar.cleanup-interval-ms` | `AUDIT_SOAR_CLEANUP_INTERVAL_MS` | `3600000` | 清理任务扫描间隔（毫秒） |
 | `audit.soar.cleanup-batch-size` | `AUDIT_SOAR_CLEANUP_BATCH_SIZE` | `500` | 单批清理条数（夹取 1–2000，单轮最多 200 批） |
+| `audit.soar.high-risk-required-approvals` | `AUDIT_SOAR_HIGH_RISK_REQUIRED_APPROVALS` | `1` | 高危动作（真实执行）所需的不同审批人数：`1`=单审批人；`2`=双人复核（同一人不得对同一节点重复投票，且均不得为发起人，全部通过才推进） |
+| `audit.ingest.rate-limit-per-minute` | `AUDIT_INGEST_RATE_LIMIT_PER_MINUTE` | `60` | 接入通道（`POST /ingest/http` 按数据源、`POST /agent/logs` 按 Agent）每分钟请求数配额；`0` 关闭；超限返回 429 并计入 `audit_logs_ingest_rate_limited_total` |
 
 ---
 
@@ -320,3 +322,23 @@ R1–R4 代码已整体部署到测试机 `192.168.100.21`（web 8080 + collecto
 - **审批人范围**：任意具备 `ADMIN / SEC_ADMIN` 写权限且非发起人的用户可审批；未按组织结构做更细粒度的审批组隔离。
 - **前端取数约定**：`request.js` 拦截器直接返回响应体 `{code, message, data}`，正确写法是 `const res = await api(); res?.data`；`Result` 提示字段为 `message`（不是 `msg`）。本次已修复 6 个旧页面，后续新增页面沿用此约定。
 - **动态验证范围**：已在 `192.168.100.21` 真机验证冒烟 22 项、WAIT+reaper、高危审批通过/驳回/职责分离、清理接口、R2/R3 概览接口（见 §9.1）；**仍未经真机验证**的有：告警自动触发 `onAlert`（依赖新告警产生）、PARALLEL/SUBPLAYBOOK 真机执行（单测覆盖）、清理任务真实删除与定时调度（保留期未到）、真实外部防火墙/EDR 调用与 SSRF 白名单拦截（内网 IP fail-closed 仅单测 + 部署后未指向真实目标）、多实例 reaper 竞争、前端浏览器点击交互。
+
+---
+
+## 11. 2026-12-22 代码审查整改（V1–V5 / B1–B5 / G4）
+
+对应 `docs/代码审查与整改提示词-2026-12-22.md` 提示词 A 的落地结果：
+
+- **V1 动作目录密钥保护**（`soar/action/ActionSecretService`）：`authToken` 与 `headersJson` 中敏感头落库统一走 `CloudSecretCipher` AES-GCM（`gcm:` 前缀）；`GET /api/soar/actions` 与 `GET /api/response/actions` 返回前脱敏为 `******`；保存时回传占位值/空值回填旧密文，历史明文在首次保存时顺带迁移为密文；执行前（`PlaybookEngine.loadAction`、`ResponseOrchestrator.execute`）解密使用，解密失败记 warn 并按"未配置"处理（不会把密文当明文发出）。旧模块 `ResponseController` 同口径。
+- **V2 CSV 公式注入防护**：`SoarController.csv()` 对 `stripLeading()` 后首字符为 `= + - @ \t` 的值前置 `'`，单元格限长 32767，换行替换为空格；执行记录/审批记录两处导出同时生效。
+- **V3 高危动作双人复核**：新增 `audit.soar.high-risk-required-approvals`（默认 1，可设 2）。为 2 时 `doAction` 为同一高危节点生成 2 张待审批单，审批人需为 2 名不同用户（`runtime_json.approvers` 按节点记录已投票人，同一人重复投票被拒绝），全部通过后才推进执行动作；通过/驳回时自动关闭同执行其余待审批单。审批记录保留全部票。
+- **V4 接入通道限流**（`collector/core/IngestRateLimiter`）：`POST /ingest/http` 按数据源、`POST /agent/logs` 按 Agent ID 做 60 秒固定窗口限流（默认 60 次/分钟，可配 0 关闭），超限在解析正文前直接返回 `429`；拒绝计数写入 `MetricsCollector`（`ingest.rate_limited`），`/api/metrics` 暴露 `audit_logs_ingest_rate_limited_total`。
+- **V5 超长报文不再截断**：两个接入控制器移除 `substring(0, MAX_BODY)` 截断逻辑，超限直接返回 `413`（HTTP 2MB / Agent 5MB），避免半截 JSON 被按行写入日志库。
+- **B1 审批与推进并发幂等**：`PlaybookEngine` 按 executionId 分片加 `ReentrantLock`（64 条纹，覆盖 `advance / decide / cancel / reap / 超时`）；`decide` 以 `soar_approval` 的 `status='PENDING'` 条件更新做 CAS，影响 0 行抛「审批已被处理」中止，不再继续推进或回滚；`expireApproval` 同样检查 CAS；`reap()` 先以 `clearResumeAt`（`resume_at IS NOT NULL`）或 `claimTimeout`（`status IN (...)` + `deadline <= now`）条件更新抢占，返回 1 才推进/超时收尾。
+- **B2 多实例 reaper 抢占**：同上，WAIT 恢复靠 `clearResumeAt` 原子抢占、超时靠 `claimTimeout` 原子认领，多 Web 实例同时扫描只有一个推进者。
+- **B3 告警后置链路可观测**：`AlertServiceImpl.createAlert` 四处静默 `catch (Exception ignored)` 改为 `log.warn`（含 alertId 与异常摘要）并计数 `alerts.posthook_failed`，`/api/metrics` 暴露 `audit_alerts_posthook_failed_total`；各链路仍互不影响。
+- **B4 多表写入原子性**：`SoarRetentionService.cleanup()` 每批在 `TransactionTemplate` 内执行（先逻辑删 execution 再级联 node_run/approval，异常整体回滚，定时入口自调用也生效）；`decide` 的同步写库段（审批 CAS + 节点轨迹 + 关闭其余审批单 + 执行状态/游标）纳入事务，动作执行与补偿外呼在事务提交后、执行锁内进行。`createExecution` 当前仅单表单条 insert，无需额外事务。
+- **B5 运行中剧本禁止删除**：`PlaybookService.delete` 先查 `countActiveByPlaybook`（RUNNING/WAITING/WAITING_APPROVAL），存在则拒绝并提示先取消或等待结束；执行终态后可正常删除；`SoarController.deletePlaybook` 区分 404（不存在）与 400（存在运行中执行）。
+- **G4 数据范围覆盖**：`soar` 执行分页/计数/详情/导出与审批分页/计数/导出、`ueba` 风险榜与详情、`threatintel` 命中列表、`detection` 规则回测均接入 `DataScopeHelper`：SELF 仅见本人（执行 `operator` / 审批 `requested_by` / 风险实体 `USER=本人` / 命中 `user_name` / 回测日志 `userName`）；NODE 且无归属列时默认拒绝（`1=0` 或零结果），`audit.datascope.show-unassigned=true` 时放行未归属数据。
+
+验证：新增/更新单测覆盖以上各项（`ActionSecretServiceTest`、`IngestRateLimiterTest`、`HttpIngestControllerTest`、`PlaybookEngineTest` 并发审批/双人复核/reap 幂等、`SoarControllerTest` 脱敏/公式注入/数据范围、`PlaybookServiceTest` 活跃执行删剧本、`SoarRetentionServiceTest`、`RuleBacktestServiceTest` 数据范围、`EntityRiskServiceTest`、`PrometheusMetricsControllerTest`）；`mvn -o test` 全量 381 用例通过（2 个 ES 集成用例默认跳过）。

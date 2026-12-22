@@ -403,4 +403,55 @@ class EntityRiskServiceTest {
         assertNull(list.get(0).getFactorsJson());
         assertThrows(IllegalArgumentException.class, () -> svc.top("NOPE", 5));
     }
+
+    // ==================== G4 数据范围 ====================
+
+    private void injectScope(com.audit.security.DataScopeHelper.Scope scope) throws Exception {
+        com.audit.security.DataScopeHelper helper = mock(com.audit.security.DataScopeHelper.class);
+        when(helper.current()).thenReturn(scope);
+        java.lang.reflect.Field f = EntityRiskService.class.getDeclaredField("dataScopeHelper");
+        f.setAccessible(true);
+        f.set(svc, helper);
+    }
+
+    @Test
+    void pageAndSummaryUseScopedQueriesWhenScopePresent() throws Exception {
+        injectScope(new com.audit.security.DataScopeHelper.Scope("SELF", "alice", null, false));
+        EntityRiskSnapshot s = new EntityRiskSnapshot();
+        s.setEntityType("USER");
+        s.setEntityValue("alice");
+        when(snapshotMapper.selectPageRiskScoped(null, null, null,
+                new com.audit.security.DataScopeHelper.Scope("SELF", "alice", null, false), 0L, 20L))
+                .thenReturn(List.of(s));
+        when(snapshotMapper.countPageRiskScoped(null, null, null,
+                new com.audit.security.DataScopeHelper.Scope("SELF", "alice", null, false))).thenReturn(1L);
+
+        PageResult<EntityRiskSnapshot> p = svc.page(null, null, null, 1, 20);
+        assertEquals(1, p.getList().size());
+        verify(snapshotMapper, never()).selectPageRisk(any(), any(), any(), anyLong(), anyLong());
+
+        when(snapshotMapper.summaryScoped(any())).thenReturn(Map.of("total", 1, "critical", 0, "high", 0,
+                "medium", 0, "low", 1, "avgScore", 25, "maxScore", 25));
+        when(snapshotMapper.countByTypeScoped(any())).thenReturn(List.of());
+        Map<String, Object> sm = svc.summary();
+        assertEquals(1L, ((Number) sm.get("total")).longValue());
+        verify(snapshotMapper, never()).summary();
+    }
+
+    @Test
+    void detailHidesOtherUsersEntityInSelfScope() throws Exception {
+        injectScope(new com.audit.security.DataScopeHelper.Scope("SELF", "alice", null, false));
+        EntityRiskSnapshot other = new EntityRiskSnapshot();
+        other.setEntityType("USER");
+        other.setEntityValue("bob");
+        when(snapshotMapper.selectByEntity("USER", "bob")).thenReturn(other);
+        assertNull(svc.detail("USER", "bob"), "SELF 用户不得查看他人实体风险");
+
+        EntityRiskSnapshot own = new EntityRiskSnapshot();
+        own.setEntityType("USER");
+        own.setEntityValue("alice");
+        when(snapshotMapper.selectByEntity("USER", "alice")).thenReturn(own);
+        assertNotNull(svc.detail("USER", "alice"));
+    }
+
 }

@@ -4,6 +4,7 @@ import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.*;
 import com.audit.mapper.*;
 import com.audit.security.OutboundUrlGuard;
+import com.audit.soar.action.ActionSecretService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
@@ -40,6 +41,7 @@ public class ResponseOrchestrator {
     private final ResponseExecutionMapper executionMapper;
     private final AlertEventMapper alertMapper;
     private final ThreadPoolManager poolManager;
+    private final ActionSecretService actionSecrets;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z][A-Za-z0-9_]*)\\}");
@@ -135,6 +137,8 @@ public class ResponseOrchestrator {
 
     /** 执行单个动作并留痕 */
     private ResponseExecution execute(AlertEvent alert, ResponseAction action, String trigger, boolean retry) {
+        // 库中 authToken / headersJson 为 AES-GCM 密文（历史明文无前缀原样返回），执行前解密
+        actionSecrets.decryptForUse(action);
         String url = action.getUrl();
         String method = action.getMethod() == null ? "POST" : action.getMethod().toUpperCase();
         ResponseExecution exec = new ResponseExecution();

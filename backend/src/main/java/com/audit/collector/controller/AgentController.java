@@ -1,6 +1,7 @@
 package com.audit.collector.controller;
 
 import com.audit.collector.agent.AgentService;
+import com.audit.collector.core.IngestRateLimiter;
 import com.audit.collector.entity.CollectAgent;
 import com.audit.common.Result;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -37,6 +38,7 @@ public class AgentController {
 
     private final AgentService agentService;
     private final ObjectMapper objectMapper;
+    private final IngestRateLimiter rateLimiter;
 
     @Operation(summary = "Agent 注册（返回一次性令牌）")
     @PostMapping("/register")
@@ -85,6 +87,14 @@ public class AgentController {
         if (agent == null) {
             return Result.fail(401, "Agent 未认证");
         }
+        // V4：按 Agent 维度的固定窗口限流
+        if (!rateLimiter.tryAcquire("agent:" + agent.getAgentId())) {
+            return Result.fail(429, "Agent 上报过于频繁，请稍后再试");
+        }
+        // V5：超长报文直接拒绝，不再截断（截断 JSON 会降级为按行入库半截报文）
+        if (body != null && body.length() > MAX_BODY) {
+            return Result.fail(413, "上报内容超过上限：" + MAX_BODY + " 字符");
+        }
         List<Object> items = parseItems(body);
         if (items.isEmpty()) {
             return Result.fail(400, "上报内容为空或格式非法");
@@ -127,7 +137,7 @@ public class AgentController {
         if (body == null || body.isBlank()) {
             return items;
         }
-        String payload = body.length() > MAX_BODY ? body.substring(0, MAX_BODY) : body;
+        String payload = body;
         try {
             JsonNode root = objectMapper.readTree(payload);
             JsonNode array = root.isArray() ? root : root.path("logs");

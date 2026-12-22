@@ -1,11 +1,13 @@
 package com.audit.soar;
 
+import com.audit.collector.cloud.CloudSecretCipher;
 import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.*;
 import com.audit.mapper.ResponseActionMapper;
 import com.audit.soar.action.ActionContext;
 import com.audit.soar.action.ActionDef;
 import com.audit.soar.action.ActionResult;
+import com.audit.soar.action.ActionSecretService;
 import com.audit.soar.action.SoarActionAdapter;
 import com.audit.soar.action.SoarActionRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -96,9 +98,12 @@ class PlaybookEngineTest {
         poolManager = mock(ThreadPoolManager.class);
         alertPool = mock(ExecutorService.class);
         when(poolManager.getAlertPool()).thenReturn(alertPool);
+        CloudSecretCipher cipher = mock(CloudSecretCipher.class);
+        when(cipher.decrypt(any())).thenAnswer(inv -> inv.getArgument(0));
+        ActionSecretService actionSecrets = new ActionSecretService(cipher);
         engine = new PlaybookEngine(store.playbookMapper(), store.executionMapper(), store.nodeRunMapper(),
                 store.approvalMapper(), actionMapper, new SoarActionRegistry(new ArrayList<>(adapters.values())),
-                props, poolManager);
+                props, poolManager, actionSecrets);
         alert = new AlertEvent();
         alert.setId(5001L);
         alert.setEventId("EVT-1");
@@ -153,7 +158,7 @@ class PlaybookEngineTest {
     }
 
     private List<SoarApproval> approvals(Long execId) {
-        return store.approvalMapper().page(null, execId, 0, 100);
+        return store.approvalMapper().page(null, execId, 0, 100, null);
     }
 
     private static final String COND_BLOCK_NOTIFY = """
@@ -900,5 +905,122 @@ class PlaybookEngineTest {
         SoarExecution exec = engine.start(badAction, alert, "MANUAL", true, "alice");
         assertEquals(SoarExecution.STATUS_FAILED, exec.getStatus());
         assertTrue(runOf(exec.getId(), "n").getErrorMsg().contains("动作不存在"));
+    }
+
+    // ==================== V3 双人复核 / B1 并发幂等 / B2 抢占 ====================
+
+    @Test
+    void dualApprovalRequiresTwoDistinctApprovers() {
+        props.setHighRiskRequiredApprovals(2);
+        catalogAction(1L, "封禁IP", "BLOCK_IP", "HIGH", 1);
+        catalogAction(2L, "发通知", "NOTIFY", "LOW", 1);
+        SoarPlaybook pb = savePlaybook("pb-dual", COND_BLOCK_NOTIFY);
+        SoarExecution exec = start(pb, false);
+
+        assertEquals(SoarExecution.STATUS_WAITING_APPROVAL, exec.getStatus());
+        List<SoarApproval> aps = approvals(exec.getId());
+        assertEquals(2, aps.size(), "双人复核应生成两张待审批单");
+        long first = aps.get(0).getId();
+        long second = aps.get(1).getId();
+
+        // 第一位审批人通过：只记一票，不执行高危动作
+        engine.decide(first, true, "第一票", "bob");
+        assertEquals(SoarExecution.STATUS_WAITING_APPROVAL,
+                store.executionMapper().selectById(exec.getId()).getStatus());
+        assertEquals(0, adapters.get("BLOCK_IP").calls.get(), "仅一票不得执行高危动作");
+
+        // 同一审批人再批另一张：拒绝（防一人占两票）
+        IllegalArgumentException dup = assertThrows(IllegalArgumentException.class,
+                () -> engine.decide(second, true, "自己再批一次", "bob"));
+        assertTrue(dup.getMessage().contains("重复审批"));
+        assertEquals(SoarApproval.STATUS_PENDING, store.approvalMapper().selectById(second).getStatus());
+
+        // 第二位不同审批人通过：执行
+        engine.decide(second, true, "第二票", "carol");
+        SoarExecution done = store.executionMapper().selectById(exec.getId());
+        assertEquals(SoarExecution.STATUS_SUCCEEDED, done.getStatus());
+        assertEquals(1, adapters.get("BLOCK_IP").calls.get());
+        assertEquals(1, adapters.get("NOTIFY").calls.get());
+    }
+
+    @Test
+    void dualApprovalRejectBySecondApproverFailsAndClosesOtherTickets() {
+        props.setHighRiskRequiredApprovals(2);
+        catalogAction(1L, "封禁IP", "BLOCK_IP", "HIGH", 1);
+        catalogAction(2L, "发通知", "NOTIFY", "LOW", 1);
+        SoarPlaybook pb = savePlaybook("pb-dual-rej", COND_BLOCK_NOTIFY);
+        SoarExecution exec = start(pb, false);
+        List<SoarApproval> aps = approvals(exec.getId());
+        engine.decide(aps.get(0).getId(), true, "ok", "bob");
+        engine.decide(aps.get(1).getId(), false, "不同意封禁", "carol");
+
+        SoarExecution done = store.executionMapper().selectById(exec.getId());
+        assertEquals(SoarExecution.STATUS_FAILED, done.getStatus());
+        assertEquals(0, adapters.get("BLOCK_IP").calls.get());
+        // 待审批单全部终结，后续 reaper 不会再触发过期回滚
+        assertEquals(0, store.approvalMapper().countPending());
+        assertEquals(0, store.approvalMapper().selectExpired(LocalDateTime.now().plusDays(2), 10).size());
+    }
+
+    @Test
+    void reapDoesNotDoubleAdvanceOrDoubleCompensate() {
+        // 超时补偿只执行一次：第一次 reap 认领成功后，第二次 reap 因 claimTimeout 返回 0 跳过
+        catalogAction(2L, "发通知", "NOTIFY", "LOW", 1);
+        String graph = """
+                {"start":"done","nodes":[
+                  {"key":"done","type":"ACTION","name":"发通知","config":{"actionId":2},"next":"w","compensate":{"actionId":2}},
+                  {"key":"w","type":"WAIT","name":"等待","config":{"seconds":3600},"next":null}
+                ]}""";
+        SoarPlaybook pb = savePlaybook("pb-claim", graph);
+        SoarExecution exec = start(pb, false);
+        assertEquals(SoarExecution.STATUS_WAITING, store.executionMapper().selectById(exec.getId()).getStatus());
+        // 模拟执行级超时到期
+        SoarExecution row = store.executions.get(exec.getId());
+        row.setDeadline(LocalDateTime.now().minusSeconds(5));
+        engine.reap();
+        SoarExecution after = store.executionMapper().selectById(exec.getId());
+        assertEquals(SoarExecution.STATUS_FAILED, after.getStatus());
+        int callsAfterFirst = adapters.get("NOTIFY").calls.get();
+        assertTrue(callsAfterFirst >= 1, "超时应触发补偿");
+        // 第二次 reap：执行已终态，不应再重复推进/补偿
+        engine.reap();
+        assertEquals(callsAfterFirst, adapters.get("NOTIFY").calls.get(), "重复 reap 不得重复执行补偿");
+    }
+
+    @Test
+    void concurrentDecideExecutesHighRiskActionOnlyOnce() throws Exception {
+        catalogAction(1L, "封禁IP", "BLOCK_IP", "HIGH", 1);
+        catalogAction(2L, "发通知", "NOTIFY", "LOW", 1);
+        SoarPlaybook pb = savePlaybook("pb-concurrent-decide", COND_BLOCK_NOTIFY);
+        SoarExecution exec = start(pb, false);
+        SoarApproval ap = approvals(exec.getId()).get(0);
+
+        java.util.concurrent.CyclicBarrier barrier = new java.util.concurrent.CyclicBarrier(2);
+        java.util.concurrent.atomic.AtomicInteger ok = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger rejected = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable task = () -> {
+            try {
+                barrier.await();
+                engine.decide(ap.getId(), true, "同意", "bob");
+                ok.incrementAndGet();
+            } catch (IllegalArgumentException e) {
+                rejected.incrementAndGet();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        Thread t1 = new Thread(task, "decide-1");
+        Thread t2 = new Thread(task, "decide-2");
+        t1.start();
+        t2.start();
+        t1.join(10_000);
+        t2.join(10_000);
+
+        assertEquals(1, ok.get(), "同一审批单只能有一个决策成功");
+        assertEquals(1, rejected.get(), "后到的决策必须被拒绝（审批已处理）");
+        assertEquals(1, adapters.get("BLOCK_IP").calls.get(), "高危动作只执行一次");
+        SoarExecution done = store.executionMapper().selectById(exec.getId());
+        assertEquals(SoarExecution.STATUS_SUCCEEDED, done.getStatus());
+        assertEquals(SoarApproval.STATUS_APPROVED, store.approvalMapper().selectById(ap.getId()).getStatus());
     }
 }
