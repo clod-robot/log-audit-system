@@ -436,6 +436,24 @@ public class InMemorySoarStore {
         }
 
         @Override
+        public List<SoarApproval> selectPendingWithDeadline(int limit) {
+            return approvals.values().stream()
+                    .filter(a -> alive(a.getDeleted()) && SoarApproval.STATUS_PENDING.equals(a.getStatus())
+                            && a.getExpireTime() != null)
+                    .sorted(Comparator.comparing(SoarApproval::getExpireTime)).limit(limit)
+                    .map(InMemorySoarStore::copyOf).collect(Collectors.toList());
+        }
+
+        @Override
+        public int extendExpire(Long id, LocalDateTime expireTime, String remark) {
+            SoarApproval a = approvals.get(id);
+            if (a == null || !alive(a.getDeleted()) || !SoarApproval.STATUS_PENDING.equals(a.getStatus())) return 0;
+            a.setExpireTime(expireTime);
+            a.setDecideRemark((a.getDecideRemark() == null ? "" : a.getDecideRemark()) + remark);
+            return 1;
+        }
+
+        @Override
         public List<Map<String, Object>> statusStats(LocalDateTime from) {
             Map<String, Long> counts = new LinkedHashMap<>();
             for (SoarApproval a : approvals.values()) {

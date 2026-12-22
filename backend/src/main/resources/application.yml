@@ -235,6 +235,14 @@ audit:
     retro-hunt-days: ${AUDIT_RETRO_HUNT_DAYS:7}
     retro-hunt-max-iocs: ${AUDIT_RETRO_HUNT_MAX_IOCS:20}
     retro-hunt-sample-limit: ${AUDIT_RETRO_HUNT_SAMPLE_LIMIT:50}
+    # ===== G7 MISP / TAXII 2.1 外部情报源（默认全部关闭，须先放通出站白名单）=====
+    # API Key 支持 gcm: 前缀密文（CloudSecretCipher），明文仅兼容存量配置，禁止写入日志
+    misp-enabled: ${AUDIT_TI_MISP_ENABLED:false}
+    misp-url: ${AUDIT_TI_MISP_URL:}
+    misp-api-key: ${AUDIT_TI_MISP_API_KEY:}
+    taxii-enabled: ${AUDIT_TI_TAXII_ENABLED:false}
+    taxii-url: ${AUDIT_TI_TAXII_URL:}
+    taxii-api-key: ${AUDIT_TI_TAXII_API_KEY:}
   # ============ R2 事件中心（Incident/Case）============
   incident:
     # 告警归并总开关：false 时新告警不建单/不归并（已存在事件仍可查询与流转）
@@ -281,6 +289,12 @@ audit:
     approval-timeout-seconds: ${AUDIT_SOAR_APPROVAL_TIMEOUT_SECONDS:86400}
     # 高危动作审批人数：1=单人；2=双人复核（两名不同审批人，且均不得为发起人）
     high-risk-required-approvals: ${AUDIT_SOAR_HIGH_RISK_REQUIRED_APPROVALS:1}
+    # ===== G8 审批 SLA：到期前提醒 / 超时升级（仅 web 进程）=====
+    approval-sla-enabled: ${AUDIT_SOAR_APPROVAL_SLA_ENABLED:true}
+    approval-sla-reminder-minutes: ${AUDIT_SOAR_APPROVAL_SLA_REMINDER_MINUTES:30}
+    approval-sla-escalation-minutes: ${AUDIT_SOAR_APPROVAL_SLA_ESCALATION_MINUTES:0}
+    approval-sla-escalate-to: ${AUDIT_SOAR_APPROVAL_SLA_ESCALATE_TO:}
+    approval-sla-poll-ms: ${AUDIT_SOAR_APPROVAL_SLA_POLL_MS:60000}
     # WAIT 节点最大等待秒
     wait-max-seconds: ${AUDIT_SOAR_WAIT_MAX_SECONDS:3600}
     # 定时恢复扫描间隔毫秒（WAIT 到期 / 审批过期 / 执行超时），仅 web 进程执行

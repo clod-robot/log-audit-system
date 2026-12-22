@@ -155,6 +155,18 @@
     GROUP BY status
   </select>
 
+  <select id="selectPendingWithDeadline" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval
+    WHERE deleted = 0 AND status = 'PENDING' AND expire_time IS NOT NULL
+    ORDER BY expire_time ASC, id ASC LIMIT #{limit}
+  </select>
+
+  <update id="extendExpire">
+    UPDATE soar_approval SET expire_time = #{expireTime},
+      decide_remark = CONCAT(IFNULL(decide_remark, ''), #{remark})
+    WHERE id = #{id} AND deleted = 0 AND status = 'PENDING'
+  </update>
+
   <update id="logicalDeleteByExecutionIds">
     UPDATE soar_approval SET deleted = id
     WHERE deleted = 0 AND execution_id IN

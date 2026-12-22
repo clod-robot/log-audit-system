@@ -1488,3 +1488,18 @@ CREATE TABLE IF NOT EXISTS scheduled_search_run (
   KEY idx_sched_run_task (scheduled_id, started_at),
   KEY idx_sched_run_alert (scheduled_id, alert_id, started_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5定时检索执行留痕';
+
+-- ============ R5/G8 审批 SLA 提醒与升级留痕（幂等追加） ============
+CREATE TABLE IF NOT EXISTS soar_approval_sla (
+  id           BIGINT       NOT NULL COMMENT '主键',
+  approval_id  BIGINT       NOT NULL COMMENT 'soar_approval.id',
+  reminded_at  DATETIME     COMMENT '到期前提醒时间（只提醒一次）',
+  escalated_at DATETIME     COMMENT '超时升级时间（只升级一次）',
+  escalated_to VARCHAR(500) COMMENT '升级接收人（逗号分隔）',
+  status       VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/REMINDED/ESCALATED',
+  create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+  update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sla_approval (approval_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5审批SLA提醒与升级留痕';

@@ -134,6 +134,12 @@
 - HTTP 接入支持 gzip（`Content-Encoding: gzip`，有界解压防压缩炸弹）、按令牌限流与批量上限 413 明确报错；提供 `infra/scripts/push_http_example.py` 与 `netflow_e2e.py`，令牌只从环境变量读取。
 - 测试机真机已验证 v5/v9 报文解析落库（字段正确、解析器标识正确），验证后恢复配置；全量 412 用例通过。详见 [`docs/R5第二阶段-接入扩展.md`](./docs/R5第二阶段-接入扩展.md)。
 
+### 16. 情报源增强与审批 SLA（G6–G8）
+- 多租户评估结论：**当前不做**多租户改造（单组织内网平台，`DataScopeHelper` 已满足分级分权；行级 tenant_id 改造面与回填风险过高）；方案对比与未来触发条件见 [`docs/多租户设计评估.md`](./docs/多租户设计评估.md)。
+- MISP Event / TAXII 2.1（STIX Bundle）情报消费：URL/API Key 配置化，Key 支持 `gcm:` 密文，出站统一走 `SsrfSafeHttpClient` 白名单；IOC 支持只读导出 STIX 2.1 Bundle。
+- 审批 SLA：到期前 30 分钟提醒、超时可配置自动升级（延长截止时间 + 通知指定审批人，不改变审批权限）；提醒/升级各只执行一次，失败不静默。详见 [`docs/G7G8-情报源增强与审批SLA.md`](./docs/G7G8-情报源增强与审批SLA.md)。
+- 测试机真机已验证 STIX 导出 200、MISP 未启用 fail-closed、审批 SLA 到期前提醒落库与站内消息；全量 419 用例通过。
+
 ---
 
 ## 系统架构

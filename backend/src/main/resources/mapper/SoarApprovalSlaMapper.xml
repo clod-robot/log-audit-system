@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.audit.mapper.SoarApprovalSlaMapper">
+
+  <resultMap id="BaseResultMap" type="com.audit.entity.SoarApprovalSla">
+    <result column="id" property="id"/>
+    <result column="approval_id" property="approvalId"/>
+    <result column="reminded_at" property="remindedAt"/>
+    <result column="escalated_at" property="escalatedAt"/>
+    <result column="escalated_to" property="escalatedTo"/>
+    <result column="status" property="status"/>
+    <result column="create_time" property="createTime"/>
+    <result column="update_time" property="updateTime"/>
+    <result column="deleted" property="deleted"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, approval_id, reminded_at, escalated_at, escalated_to, status, create_time, update_time, deleted
+  </sql>
+
+  <insert id="insert" parameterType="com.audit.entity.SoarApprovalSla">
+    INSERT INTO soar_approval_sla
+    <trim prefix="(" suffix=")" suffixOverrides=",">
+      <if test="id != null">id,</if>
+      <if test="approvalId != null">approval_id,</if>
+      <if test="remindedAt != null">reminded_at,</if>
+      <if test="escalatedAt != null">escalated_at,</if>
+      <if test="escalatedTo != null">escalated_to,</if>
+      <if test="status != null">status,</if>
+      <if test="createTime != null">create_time,</if>
+      <if test="updateTime != null">update_time,</if>
+      <if test="deleted != null">deleted,</if>
+    </trim>
+    <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+      <if test="id != null">#{id},</if>
+      <if test="approvalId != null">#{approvalId},</if>
+      <if test="remindedAt != null">#{remindedAt},</if>
+      <if test="escalatedAt != null">#{escalatedAt},</if>
+      <if test="escalatedTo != null">#{escalatedTo},</if>
+      <if test="status != null">#{status},</if>
+      <if test="createTime != null">#{createTime},</if>
+      <if test="updateTime != null">#{updateTime},</if>
+      <if test="deleted != null">#{deleted},</if>
+    </trim>
+  </insert>
+
+  <update id="updateById" parameterType="com.audit.entity.SoarApprovalSla">
+    UPDATE soar_approval_sla
+    <set>
+      <if test="remindedAt != null">reminded_at = #{remindedAt},</if>
+      <if test="escalatedAt != null">escalated_at = #{escalatedAt},</if>
+      <if test="escalatedTo != null">escalated_to = #{escalatedTo},</if>
+      <if test="status != null">status = #{status},</if>
+      <if test="updateTime != null">update_time = #{updateTime},</if>
+    </set>
+    WHERE id = #{id} AND deleted = 0
+  </update>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval_sla WHERE id = #{id} AND deleted = 0 LIMIT 1
+  </select>
+
+  <update id="deleteById">
+    UPDATE soar_approval_sla SET deleted = id WHERE id = #{id}
+  </update>
+
+  <select id="selectBatchIds" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval_sla
+    WHERE id IN <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach> AND deleted = 0
+  </select>
+
+  <select id="selectByApprovalId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/> FROM soar_approval_sla
+    WHERE approval_id = #{approvalId} AND deleted = 0 ORDER BY id DESC LIMIT 1
+  </select>
+
+</mapper>

@@ -30,7 +30,7 @@ public class ThreatIntelController {
 
     private static final long MAX_PAGE = 200;
     private static final int MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10MB
-    private static final Set<String> FORMATS = Set.of("text", "csv", "json");
+    private static final Set<String> FORMATS = Set.of("text", "csv", "json", "misp", "taxii");
 
     private final ThreatIntelService service;
     private final RetroHuntService retroHuntService;
@@ -38,6 +38,8 @@ public class ThreatIntelController {
     private final ThreatFeedMapper feedMapper;
     private final IocHitMapper hitMapper;
     private final com.audit.security.DataScopeHelper dataScopeHelper;
+    private final MispTaxiiClient externalClient;
+    private final StixExportService stixExportService;
 
     // ---------- IOC 管理 ----------
 
@@ -157,6 +159,41 @@ public class ThreatIntelController {
         } catch (Exception e) {
             return Result.fail(500, "拉取失败: " + e.getMessage());
         }
+    }
+
+    // ---------- G7 外部情报源与 STIX 导出 ----------
+
+    @Operation(summary = "拉取 MISP 事件（需配置 audit.threat-intel.misp.* 且放通出站白名单）")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
+    @PostMapping("/pull/misp")
+    public Result<Map<String, Object>> pullMisp() {
+        try {
+            return Result.ok(Map.of("imported", externalClient.pullMisp()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return Result.fail(400, e.getMessage());
+        } catch (Exception e) {
+            return Result.fail(500, "MISP 拉取失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "拉取 TAXII 2.1 STIX Bundle（需配置 audit.threat-intel.taxii.*）")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN')")
+    @PostMapping("/pull/taxii")
+    public Result<Map<String, Object>> pullTaxii() {
+        try {
+            return Result.ok(Map.of("imported", externalClient.pullTaxii()));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return Result.fail(400, e.getMessage());
+        } catch (Exception e) {
+            return Result.fail(500, "TAXII 拉取失败: " + e.getMessage());
+        }
+    }
+
+    @Operation(summary = "IOC 导出 STIX 2.1 Bundle（只读，无出站调用）")
+    @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN','SEC_ADMIN','AUDITOR')")
+    @GetMapping("/export/stix")
+    public Result<Map<String, Object>> exportStix(@RequestParam(defaultValue = "10000") int limit) {
+        return Result.ok(stixExportService.export(limit));
     }
 
     // ---------- 命中与统计 ----------

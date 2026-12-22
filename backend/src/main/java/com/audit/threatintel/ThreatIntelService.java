@@ -16,6 +16,8 @@ import com.audit.service.AlertService;
 import com.audit.threatintel.matcher.IocMatcher;
 import com.audit.threatintel.parser.FeedParser;
 import com.audit.threatintel.parser.JsonFeedParser;
+import com.audit.threatintel.parser.MispFeedParser;
+import com.audit.threatintel.parser.TaxiiFeedParser;
 import com.audit.threatintel.parser.PlainListParser;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -60,7 +62,9 @@ public class ThreatIntelService {
     private final Map<String, FeedParser> parsers = Map.of(
             "text", new PlainListParser(),
             "csv", new PlainListParser(),
-            "json", new JsonFeedParser()
+            "json", new JsonFeedParser(),
+            "misp", new MispFeedParser(),
+            "taxii", new TaxiiFeedParser()
     );
 
     @PostConstruct

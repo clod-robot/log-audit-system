@@ -42,4 +42,15 @@ public class SoarProperties {
 
     /** 单批清理条数（1-2000） */
     private int cleanupBatchSize = 500;
+
+    // ===== G8 审批 SLA 提醒与升级 =====
+    private boolean approvalSlaEnabled = true;
+    /** 到期前多少分钟提醒（0 关闭提醒） */
+    private int approvalSlaReminderMinutes = 30;
+    /** 超时后多少分钟自动升级（0 关闭升级，仅提醒） */
+    private int approvalSlaEscalationMinutes = 0;
+    /** 升级接收人（逗号分隔的用户名；为空则仅站内通知发起人） */
+    private String approvalSlaEscalateTo = "";
+    /** SLA 扫描间隔毫秒 */
+    private long approvalSlaPollMs = 60000;
 }

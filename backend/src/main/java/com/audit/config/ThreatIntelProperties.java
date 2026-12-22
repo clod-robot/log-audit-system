@@ -60,4 +60,13 @@ public class ThreatIntelProperties {
 
     /** R2 单个 IOC 回溯源日志条数（每页样本数上限） */
     private int retroHuntSampleLimit = 50;
+
+    // ===== G7 MISP / TAXII 外部情报源（默认全部关闭） =====
+    private boolean mispEnabled = false;
+    private String mispUrl = "";
+    /** API Key 支持 gcm: 密文（CloudSecretCipher）或历史明文；禁止出现在日志/前端 */
+    private String mispApiKey = "";
+    private boolean taxiiEnabled = false;
+    private String taxiiUrl = "";
+    private String taxiiApiKey = "";
 }
