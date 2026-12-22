@@ -117,6 +117,10 @@ public class PrometheusMetricsController {
         counter(sb, "audit_sse_dropped_total", "SSE 推送丢弃次数", collector.get("sse.dropped"));
         counter(sb, "audit_alerts_posthook_failed_total", "告警后置链路（归并/通知/响应/SOAR）失败次数", collector.get("alerts.posthook_failed"));
         counter(sb, "audit_logs_ingest_rate_limited_total", "接入通道被限流拒绝的请求次数", collector.get("ingest.rate_limited"));
+        counter(sb, "audit_netflow_packets_received_total", "NetFlow/IPFIX 收到的 UDP 报文数", collector.get("netflow.packets_received"));
+        counter(sb, "audit_netflow_decoded_total", "NetFlow/IPFIX 成功解析的报文数", collector.get("netflow.decoded"));
+        counter(sb, "audit_netflow_dropped_total", "NetFlow/IPFIX 丢弃的报文数（超长/白名单外/解析失败）", collector.get("netflow.dropped"));
+        counter(sb, "audit_netflow_unknown_template_total", "NetFlow v9/IPFIX 未知模板丢弃次数", collector.get("netflow.unknown_template"));
 
         // 线程池队列深度与活跃任务数
         Map<String, Object> pools = poolManager == null ? null : poolManager.metrics();

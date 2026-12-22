@@ -70,6 +70,20 @@ class HttpIngestControllerTest {
     }
 
     @Test
+    void tooManyRecordsRejectedWith413BeforeIngest() throws Exception {
+        CollectDatasourceMapper mapper = mock(CollectDatasourceMapper.class);
+        when(mapper.selectHttpEnabled()).thenReturn(List.of(source()));
+        IngestPipeline pipeline = mock(IngestPipeline.class);
+        HttpIngestController c = controller(mapper, pipeline, new IngestRateLimiter(60, new MetricsCollector()));
+        c.setMaxItems(2);
+        String array = "[{\"message\":\"a\"},{\"message\":\"b\"},{\"message\":\"c\"}]";
+        Result<Map<String, Object>> r = c.ingest(TOKEN, array, new MockHttpServletRequest());
+        assertEquals(413, r.getCode());
+        assertTrue(String.valueOf(r.getMessage()).contains("上限"));
+        verify(pipeline, never()).ingest(any(), anyLong());
+    }
+
+    @Test
     void rateLimitReturns429AndCountsMetric() throws Exception {
         CollectDatasourceMapper mapper = mock(CollectDatasourceMapper.class);
         when(mapper.selectHttpEnabled()).thenReturn(List.of(source()));

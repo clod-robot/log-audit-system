@@ -128,6 +128,18 @@ audit:
   # Agent 注册接入口令：为空时注册接口不限来源，生产必须配置
   agent:
     enroll-token: ${AUDIT_AGENT_ENROLL_TOKEN:}
+  # ============ R5 第二阶段：NetFlow/IPFIX 与解析器插件 ============
+  netflow:
+    enabled: ${AUDIT_NETFLOW_ENABLED:false}   # 默认关闭；开启后监听 UDP 2055
+    udp-port: ${AUDIT_NETFLOW_UDP_PORT:2055}
+    bind-address: ${AUDIT_NETFLOW_BIND:0.0.0.0}
+    allowed-sources: ${AUDIT_NETFLOW_ALLOWED_SOURCES:}  # 可信源 IP/CIDR，逗号分隔；空=不限制
+    max-packet-bytes: ${AUDIT_NETFLOW_MAX_PACKET_BYTES:65535}
+    max-records-per-datagram: ${AUDIT_NETFLOW_MAX_RECORDS:1000}
+  parser:
+    # 外部解析器插件目录，默认空=关闭；仅加载白名单包名的本地 jar
+    plugin-dir: ${AUDIT_PARSER_PLUGIN_DIR:}
+    allowed-packages: ${AUDIT_PARSER_ALLOWED_PACKAGES:com.audit.plugin.parser}
   # ============ 检索引擎双版本开关 ============
   # mysql（版本A，默认）：纯 MySQL 检索，组件精简为 MySQL+Kafka+Redis，最省成本
   # elasticsearch（版本B）：ES 全文检索（中文分词），MySQL 结构化 + ES 全文双写
@@ -193,6 +205,9 @@ audit:
   ingest:
     # 每个数据源令牌 / Agent 每分钟允许的推送请求数；0 关闭限流
     rate-limit-per-minute: ${AUDIT_INGEST_RATE_LIMIT_PER_MINUTE:60}
+    # 单次 HTTP 推送最大条数（超限明确 413）
+    http:
+      max-batch-records: ${AUDIT_INGEST_HTTP_MAX_BATCH_RECORDS:2000}
   # ============ 运行指标（R1）============
   metrics:
     # Prometheus 抓取 /api/metrics 的 Bearer 令牌；为空时仅允许回环地址访问（经 Nginx 反代必须配置）

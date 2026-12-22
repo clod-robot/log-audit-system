@@ -11,6 +11,7 @@ public enum CollectProtocol {
     SYSLOG_UDP("Syslog UDP", false, 5140, "网络设备/安全设备/主机标准日志外发"),
     SYSLOG_TCP("Syslog TCP", false, 5141, "Syslog 可靠传输（RFC6587 非透传帧）"),
     SYSLOG_TLS("Syslog TLS (RFC5425)", false, 601, "TLS 加密的 Syslog 可靠传输"),
+    NETFLOW_UDP("NetFlow / IPFIX UDP", false, 2055, "NetFlow v5/v9 与最小 IPFIX 流记录采集"),
     SNMP_TRAP("SNMP Trap", false, 1162, "网络设备/安全设备 Trap 告警"),
     HTTP("HTTP 推送", false, 8090, "业务系统/中间件/自定义 SDK 推送"),
     JDBC("ODBC/JDBC 轮询", true, 3306, "数据库/中间件审计表增量拉取"),

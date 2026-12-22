@@ -76,14 +76,18 @@ public final class NormalizationEngine {
 
     private static volatile NormalizationEngine instance;
 
-    private final List<LogParser> chain;
+    private volatile List<LogParser> chain;
     private final TemplateLibrary templates;
     private final WatermarkService watermark;
 
     private NormalizationEngine() {
         this.templates = new TemplateLibrary(2048);
         this.watermark = new WatermarkService(null);
-        this.chain = List.of(
+        this.chain = builtinChain();
+    }
+
+    private List<LogParser> builtinChain() {
+        return List.of(
                 new JsonLogParser(),
                 new CefLogParser(),
                 new LeefLogParser(),
@@ -101,6 +105,30 @@ public final class NormalizationEngine {
                 new CsvLogParser(),
                 new DpTemplateLogParser(templates)
         );
+    }
+
+    /**
+     * 注册外部 SPI 解析器插件（由 ParserPluginLoader 在 Spring 启动时调用）。
+     * 插件按 order() 插入责任链；与内置解析器同名的插件被忽略，避免改变既有行为。
+     */
+    public static void configurePlugins(List<LogParser> plugins) {
+        if (plugins == null || plugins.isEmpty()) return;
+        NormalizationEngine engine = getInstance();
+        java.util.Set<String> builtins = engine.chain.stream().map(LogParser::name).collect(java.util.stream.Collectors.toSet());
+        List<LogParser> merged = new ArrayList<>(engine.chain);
+        for (LogParser p : plugins) {
+            if (p == null || builtins.contains(p.name())) continue;
+            merged.add(p);
+        }
+        merged.sort(Comparator.comparingInt(LogParser::order));
+        engine.chain = List.copyOf(merged);
+        log.info("范式化解析器责任链已加载 {} 个 SPI 实现（含外部插件 {} 个）",
+                engine.chain.size(), merged.size() - builtins.size());
+    }
+
+    /** 当前责任链快照（只读，便于测试与诊断） */
+    public List<LogParser> parsers() {
+        return chain;
     }
 
     public static NormalizationEngine getInstance() {

@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -39,8 +40,8 @@ public class HttpIngestController {
 
     /** 单请求最大报文长度（字符），防止大报文拖垮归一化 */
     private static final int MAX_BODY = 2 * 1024 * 1024;
-    /** 单请求最大日志条数 */
-    private static final int MAX_ITEMS = 2000;
+    /** 单请求最大日志条数（可配；超限明确 413，不静默截断） */
+    private int maxItems = 2000;
     /** 数据源令牌缓存有效期，避免每条日志查库 */
     private static final long CACHE_TTL_MS = 30_000L;
 
@@ -51,6 +52,11 @@ public class HttpIngestController {
 
     private volatile List<CollectDatasource> httpSources = List.of();
     private volatile long cacheAt = 0L;
+
+    @Value("${audit.ingest.http.max-batch-records:2000}")
+    public void setMaxItems(int maxItems) {
+        this.maxItems = maxItems > 0 ? maxItems : 2000;
+    }
 
     /** 数据源/令牌变更后立即失效缓存，避免新令牌最长 30 秒内被误判无效 */
     public void invalidateCache() {
@@ -85,11 +91,11 @@ public class HttpIngestController {
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
             try {
                 JsonNode root = objectMapper.readTree(trimmed);
+                if (root.isArray() && root.size() > maxItems) {
+                    return Result.fail(413, "单次推送条数超过上限：" + maxItems);
+                }
                 if (root.isArray()) {
                     for (JsonNode node : root) {
-                        if (accepted >= MAX_ITEMS) {
-                            break;
-                        }
                         if (ingestNode(ds, node, sourceIp)) {
                             accepted++;
                         }
@@ -102,6 +108,10 @@ public class HttpIngestController {
                 accepted = ingestLines(ds, payload, sourceIp);
             }
         } else {
+            long lines = payload.lines().filter(l -> !l.isBlank()).count();
+            if (lines > maxItems) {
+                return Result.fail(413, "单次推送条数超过上限：" + maxItems);
+            }
             accepted = ingestLines(ds, payload, sourceIp);
         }
 
@@ -115,7 +125,7 @@ public class HttpIngestController {
     private int ingestLines(CollectDatasource ds, String payload, String sourceIp) {
         int accepted = 0;
         for (String line : payload.split("\\r?\\n")) {
-            if (accepted >= MAX_ITEMS) {
+            if (accepted >= maxItems) {
                 break;
             }
             if (line == null || line.isBlank()) {
