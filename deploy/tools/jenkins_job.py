@@ -19,14 +19,32 @@ import urllib.parse
 import urllib.request
 from xml.sax.saxutils import escape
 
-BASE = os.environ.get('JENKINS_URL', 'http://127.0.0.1:8080').rstrip('/')
-USER = os.environ.get('JENKINS_USER', 'admin')
-PWD = os.environ.get('JENKINS_TOKEN', 'MAO5201314sm')
-JOB = os.environ.get('JENKINS_JOB', 'log-audit-cicd')
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 JENKINSFILE = os.path.join(ROOT, 'Jenkinsfile')
+_DEPLOY_ENV_FILE = os.path.join(ROOT, 'deploy', '.env')
+
+
+def _load_deploy_env():
+    vals = {}
+    if os.path.isfile(_DEPLOY_ENV_FILE):
+        with open(_DEPLOY_ENV_FILE, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                k, v = line.split('=', 1)
+                vals[k.strip()] = v.strip().strip('"').strip("'")
+    return vals
+
+
+_ENV = _load_deploy_env()
+BASE = (os.environ.get('JENKINS_URL') or _ENV.get('JENKINS_URL', 'http://127.0.0.1:8080')).rstrip('/')
+USER = os.environ.get('JENKINS_USER') or _ENV.get('JENKINS_USER', 'admin')
+PWD = os.environ.get('JENKINS_TOKEN') or _ENV.get('JENKINS_TOKEN', '')
+if not PWD:
+    raise SystemExit('缺少凭据：请设置环境变量 JENKINS_TOKEN（或写入 deploy/.env，参见 deploy/SECRETS.md）')
+JOB = os.environ.get('JENKINS_JOB') or _ENV.get('JENKINS_JOB', 'log-audit-cicd')
 
 OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 

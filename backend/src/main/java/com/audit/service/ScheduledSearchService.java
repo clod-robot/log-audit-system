@@ -6,14 +6,17 @@ import com.audit.entity.ScheduledSearchRun;
 import com.audit.mapper.ScheduledSearchMapper;
 import com.audit.mapper.ScheduledSearchRunMapper;
 import com.audit.mybatis.IdGen;
+import com.audit.security.DataScopeHelper;
+import com.audit.security.SearchScope;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** R5 定时检索：绑定保存的检索，按 cron 执行并留痕。 */
+/** R5 定时检索：绑定保存的检索，按 cron 执行并留痕；SEC-04 对象级授权。 */
 @Service
 @RequiredArgsConstructor
 public class ScheduledSearchService {
@@ -34,6 +37,10 @@ public class ScheduledSearchService {
         e.setEnabled(enabled == null || enabled == 0 ? 0 : 1);
         e.setNotifyMode("ALERT".equalsIgnoreCase(notifyMode) ? "ALERT" : "NONE");
         e.setOwner(owner == null ? "unknown" : owner);
+        // SEC-04：持久化创建者范围快照与节点归属
+        e.setCreatorScope(SearchScope.currentMode());
+        e.setNodeCode(SearchScope.currentNode());
+        e.setVersion(0);
         e.setNextRunAt(next);
         e.setDeleted(0);
         LocalDateTime now = LocalDateTime.now();
@@ -45,7 +52,9 @@ public class ScheduledSearchService {
 
     public PageResult<ScheduledSearch> list(long page, long size) {
         long offset = Math.max(0, (page - 1) * size);
-        return PageResult.of(mapper.selectPage(offset, size), mapper.countAll(), page, size);
+        SearchScope.Filter f = SearchScope.filter();
+        return PageResult.of(mapper.selectPage(offset, size, f.owner(), f.nodeCode(), f.denyAll()),
+                mapper.countAll(f.owner(), f.nodeCode(), f.denyAll()), page, size);
     }
 
     public ScheduledSearch toggle(Long id, Integer enabled) {
@@ -75,6 +84,10 @@ public class ScheduledSearchService {
         if (id == null) throw new IllegalArgumentException("缺少定时检索 ID");
         ScheduledSearch e = mapper.selectById(id);
         if (e == null) throw new IllegalArgumentException("定时检索不存在");
+        DataScopeHelper.Scope scope = SearchScope.current();
+        if (!SearchScope.canAccess(scope, e.getOwner(), e.getNodeCode())) {
+            throw new AccessDeniedException("无权访问该定时检索");
+        }
         return e;
     }
 

@@ -46,6 +46,11 @@ public class SessionIdleService {
 
     private final Map<String, Activity> local = new ConcurrentHashMap<>();
 
+    /** UX-03：下发给前端的空闲超时（毫秒），前端据此驱动无操作自动退出，避免硬编码漂移 */
+    public long getIdleTimeoutMs() {
+        return idleTimeoutMs > 0 ? idleTimeoutMs : 1_800_000L;
+    }
+
     /** 当前请求是否因空闲超时而应拒绝 */
     public boolean isIdleExpired(String key, Claims claims) {
         long now = System.currentTimeMillis();

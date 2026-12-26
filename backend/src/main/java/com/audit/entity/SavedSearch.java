@@ -12,6 +12,10 @@ public class SavedSearch implements Serializable {
     private String pipeQuery;
     private String queryJson;
     private String createdBy;
+    /** 创建者数据范围快照（ALL/NODE/SELF），用于对象级授权 */
+    private String creatorScope;
+    /** 创建者所属节点编码快照（NODE 范围对象归属） */
+    private String nodeCode;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private Integer deleted;

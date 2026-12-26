@@ -7,13 +7,13 @@ import json
 import socket
 import ssl
 import uuid
-from captcha_login import login, api
+from captcha_login import login, api, get_env, require_env
 
 BASE = "http://192.168.100.3:8090/api"
 HOST = "192.168.100.3"
 PORT = 601
 
-token = login("admin", "HC4taIEpavpvpGVG", base=BASE)
+token = login(get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD"), base=BASE)
 print("登录成功")
 
 # 1) 下载证书（带 token 的 blob）

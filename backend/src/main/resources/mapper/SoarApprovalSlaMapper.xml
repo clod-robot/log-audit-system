@@ -74,4 +74,16 @@
     WHERE approval_id = #{approvalId} AND deleted = 0 ORDER BY id DESC LIMIT 1
   </select>
 
+  <update id="markReminded">
+    UPDATE soar_approval_sla
+    SET reminded_at = #{now}, status = 'REMINDED', update_time = #{now}
+    WHERE approval_id = #{approvalId} AND deleted = 0 AND reminded_at IS NULL
+  </update>
+
+  <update id="markEscalated">
+    UPDATE soar_approval_sla
+    SET escalated_at = #{now}, escalated_to = #{escalatedTo}, status = 'ESCALATED', update_time = #{now}
+    WHERE approval_id = #{approvalId} AND deleted = 0 AND escalated_at IS NULL
+  </update>
+
 </mapper>

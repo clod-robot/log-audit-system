@@ -107,7 +107,9 @@ public class PrometheusMetricsController {
         counter(sb, "audit_logs_persisted_total", "落库持久化成功的日志条数", collector.get("logs.persisted"));
         counter(sb, "audit_logs_suppressed_total", "被重复聚合抑制的日志条数", collector.get("logs.suppressed"));
         counter(sb, "audit_logs_backpressure_total", "触发背压的日志条数", collector.get("logs.backpressure"));
+        counter(sb, "audit_logs_raw_sent_total", "原始通道发送成功的日志条数", collector.get("logs.raw_sent"));
         counter(sb, "audit_logs_raw_dropped_total", "原始通道丢弃的日志条数", collector.get("logs.raw_dropped"));
+        counter(sb, "audit_collect_stats_flush_failed_total", "采集统计计数回写失败次数", collector.get("collect.stats.flush_failed"));
         counter(sb, "audit_logs_direct_persist_total", "直写落库的日志条数", collector.get("logs.direct_persist"));
         counter(sb, "audit_alerts_evaluated_total", "进入规则评估的日志条数", collector.get("logs.evaluated"));
         counter(sb, "audit_alerts_raised_total", "触发的告警数", collector.get("alerts.raised"));
@@ -125,9 +127,11 @@ public class PrometheusMetricsController {
         // 线程池队列深度与活跃任务数
         Map<String, Object> pools = poolManager == null ? null : poolManager.metrics();
         if (pools != null) {
+            String[] poolNames = {"parse", "compress", "index", "alert", "tiMatch",
+                    "writePool", "ssePool", "aggregatePool", "notifyPool"};
             sb.append("# HELP audit_pool_queue_depth 线程池队列积压任务数\n");
             sb.append("# TYPE audit_pool_queue_depth gauge\n");
-            for (String name : new String[]{"parse", "compress", "index", "alert"}) {
+            for (String name : poolNames) {
                 Object info = pools.get(name);
                 if (info instanceof Map<?, ?> pm && pm.get("queue") instanceof Number n) {
                     sb.append("audit_pool_queue_depth{pool=\"").append(name).append("\"} ").append(n).append('\n');
@@ -135,10 +139,18 @@ public class PrometheusMetricsController {
             }
             sb.append("# HELP audit_pool_active_tasks 线程池活跃任务数\n");
             sb.append("# TYPE audit_pool_active_tasks gauge\n");
-            for (String name : new String[]{"parse", "compress", "index", "alert"}) {
+            for (String name : poolNames) {
                 Object info = pools.get(name);
                 if (info instanceof Map<?, ?> pm && pm.get("active") instanceof Number n) {
                     sb.append("audit_pool_active_tasks{pool=\"").append(name).append("\"} ").append(n).append('\n');
+                }
+            }
+            sb.append("# HELP audit_pool_rejected_total 线程池饱和拒绝任务数\n");
+            sb.append("# TYPE audit_pool_rejected_total counter\n");
+            for (String name : poolNames) {
+                Object info = pools.get(name);
+                if (info instanceof Map<?, ?> pm && pm.get("rejected") instanceof Number n) {
+                    sb.append("audit_pool_rejected_total{pool=\"").append(name).append("\"} ").append(n).append('\n');
                 }
             }
         }
@@ -155,9 +167,7 @@ public class PrometheusMetricsController {
         counter(sb, "audit_es_search_requests_total", "ES 检索/聚合请求总次数", searchMetrics.count());
         counter(sb, "audit_es_search_errors_total", "ES 检索/聚合失败次数", searchMetrics.errors());
         counter(sb, "audit_es_search_slow_queries_total", "ES 检索/聚合慢查询次数", searchMetrics.slow());
-        sb.append("# HELP audit_es_search_duration_ms_sum ES 检索/聚合耗时总和（毫秒）\n");
-        sb.append("# TYPE audit_es_search_duration_ms_sum summary\n");
-        sb.append("audit_es_search_duration_ms_sum ").append(searchMetrics.sumMs()).append('\n');
+        // BUG-10：同一指标族只保留 histogram（_bucket/_sum/_count），不再额外输出同名 summary 的 _sum
         sb.append("# HELP audit_es_search_duration_ms ES 检索/聚合耗时直方图（毫秒）\n");
         sb.append("# TYPE audit_es_search_duration_ms histogram\n");
         long[] bounds = searchMetrics.bucketBoundsMs();

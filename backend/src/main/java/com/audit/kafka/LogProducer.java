@@ -72,8 +72,11 @@ public class LogProducer {
         }
     }
 
-    /** 发送通用日志（失败仅记录日志，用于可容忍丢失的采集侧通道） */
-    public void send(String topic, String key, Object value) {
-        sendAsync(topic, key, value);
+    /**
+     * 发送通用日志：返回异步发送结果，调用方可在 whenComplete 中按成功/失败分别计数。
+     * 保留返回值兼容原忽略返回值的调用方；失败不会静默吞掉，异常可通过 Future 感知。
+     */
+    public CompletableFuture<SendResult<String, Object>> send(String topic, String key, Object value) {
+        return sendAsync(topic, key, value);
     }
 }

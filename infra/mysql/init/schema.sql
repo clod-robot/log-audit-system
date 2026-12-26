@@ -1055,7 +1055,7 @@ CREATE TABLE IF NOT EXISTS threat_feed (
   feed_url     VARCHAR(500) COMMENT '拉取地址(必须走SsrfSafeHttpClient校验)',
   feed_format  VARCHAR(16)  COMMENT 'csv/json/text/stix',
   ioc_type     VARCHAR(16)  COMMENT '产出IOC类型',
-  auth_header  VARCHAR(256) COMMENT '鉴权头(加密存储,仅填key的源使用)',
+  auth_header  VARCHAR(1024) COMMENT '鉴权头(AES-256-GCM密文存储,仅填key的源使用)',
   enabled      TINYINT      DEFAULT 0 COMMENT '默认关闭,需显式启用并确认出站白名单放通',
   pull_interval_min INT     DEFAULT 1440 COMMENT '拉取间隔分钟',
   last_pull_time DATETIME   COMMENT '最近拉取时间',
@@ -1449,11 +1449,15 @@ CREATE TABLE IF NOT EXISTS saved_search (
   pipe_query  TEXT         NOT NULL COMMENT '类SPL管道语句（保存前已解析校验）',
   query_json  TEXT         COMMENT '基础检索条件JSON',
   created_by  VARCHAR(64)  COMMENT '创建人',
+  creator_scope VARCHAR(16) COMMENT '创建者数据范围快照 ALL/NODE/SELF',
+  node_code   VARCHAR(64)  COMMENT '创建者节点编码快照',
   create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
   update_time DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted     BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
   PRIMARY KEY (id),
-  KEY idx_saved_created (deleted, create_time)
+  KEY idx_saved_created (deleted, create_time),
+  KEY idx_saved_owner (deleted, created_by),
+  KEY idx_saved_node (deleted, node_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5保存的检索';
 
 CREATE TABLE IF NOT EXISTS scheduled_search (
@@ -1464,14 +1468,21 @@ CREATE TABLE IF NOT EXISTS scheduled_search (
   enabled      TINYINT      NOT NULL DEFAULT 1 COMMENT '1启用0停用',
   notify_mode  VARCHAR(16)  NOT NULL DEFAULT 'NONE' COMMENT 'ALERT=命中生成告警/NONE=仅留痕',
   owner        VARCHAR(64)  COMMENT '创建人',
+  creator_scope VARCHAR(16) COMMENT '创建者数据范围快照 ALL/NODE/SELF',
+  node_code    VARCHAR(64)  COMMENT '创建者节点编码快照',
   next_run_at  DATETIME     NOT NULL COMMENT '下次执行时间（条件更新抢占）',
   last_run_at  DATETIME     COMMENT '最近执行时间',
+  lease_until  DATETIME     NULL COMMENT '执行租约截止时间（崩溃后到期可被重新抢占）',
+  claim_token  VARCHAR(64)  NULL COMMENT '本次抢占令牌（finish 必须匹配）',
+  version      INT          NOT NULL DEFAULT 0 COMMENT '乐观版本号',
   create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
   update_time  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   deleted      BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除(0存活)',
   PRIMARY KEY (id),
   KEY idx_sched_due (deleted, enabled, next_run_at),
-  KEY idx_sched_saved (saved_id)
+  KEY idx_sched_saved (saved_id),
+  KEY idx_sched_owner (deleted, owner),
+  KEY idx_sched_node (deleted, node_code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5定时检索任务';
 
 CREATE TABLE IF NOT EXISTS scheduled_search_run (
@@ -1484,9 +1495,11 @@ CREATE TABLE IF NOT EXISTS scheduled_search_run (
   status       VARCHAR(16)  NOT NULL COMMENT 'SUCCESS/FAILED',
   error_msg    VARCHAR(1000) COMMENT '失败原因（不静默）',
   alert_id     BIGINT       COMMENT '生成的告警ID（同日去重）',
+  alert_date   DATE         NULL COMMENT '告警去重日期（唯一键保证同任务同日最多一条告警）',
   PRIMARY KEY (id),
   KEY idx_sched_run_task (scheduled_id, started_at),
-  KEY idx_sched_run_alert (scheduled_id, alert_id, started_at)
+  KEY idx_sched_run_alert (scheduled_id, alert_id, started_at),
+  UNIQUE KEY uk_sched_alert_day (scheduled_id, alert_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5定时检索执行留痕';
 
 -- ============ R5/G8 审批 SLA 提醒与升级留痕（幂等追加） ============
@@ -1503,3 +1516,73 @@ CREATE TABLE IF NOT EXISTS soar_approval_sla (
   PRIMARY KEY (id),
   UNIQUE KEY uk_sla_approval (approval_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='R5审批SLA提醒与升级留痕';
+
+-- ============ 2026-12-23 整改幂等升级：对象级授权快照 / 定时任务租约 / 告警同日去重 / 情报鉴权头扩容 ============
+DROP PROCEDURE IF EXISTS upgrade_20261223_remediation;
+DELIMITER $$
+CREATE PROCEDURE upgrade_20261223_remediation()
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='saved_search' AND COLUMN_NAME='creator_scope') THEN
+    ALTER TABLE saved_search ADD COLUMN creator_scope VARCHAR(16) COMMENT '创建者数据范围快照 ALL/NODE/SELF' AFTER created_by;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='saved_search' AND COLUMN_NAME='node_code') THEN
+    ALTER TABLE saved_search ADD COLUMN node_code VARCHAR(64) COMMENT '创建者节点编码快照' AFTER creator_scope;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='saved_search' AND INDEX_NAME='idx_saved_owner') THEN
+    ALTER TABLE saved_search ADD INDEX idx_saved_owner (deleted, created_by);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='saved_search' AND INDEX_NAME='idx_saved_node') THEN
+    ALTER TABLE saved_search ADD INDEX idx_saved_node (deleted, node_code);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND COLUMN_NAME='creator_scope') THEN
+    ALTER TABLE scheduled_search ADD COLUMN creator_scope VARCHAR(16) COMMENT '创建者数据范围快照 ALL/NODE/SELF' AFTER owner;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND COLUMN_NAME='node_code') THEN
+    ALTER TABLE scheduled_search ADD COLUMN node_code VARCHAR(64) COMMENT '创建者节点编码快照' AFTER creator_scope;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND COLUMN_NAME='lease_until') THEN
+    ALTER TABLE scheduled_search ADD COLUMN lease_until DATETIME NULL COMMENT '执行租约截止时间' AFTER last_run_at;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND COLUMN_NAME='claim_token') THEN
+    ALTER TABLE scheduled_search ADD COLUMN claim_token VARCHAR(64) NULL COMMENT '本次抢占令牌' AFTER lease_until;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND COLUMN_NAME='version') THEN
+    ALTER TABLE scheduled_search ADD COLUMN version INT NOT NULL DEFAULT 0 COMMENT '乐观版本号' AFTER claim_token;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND INDEX_NAME='idx_sched_owner') THEN
+    ALTER TABLE scheduled_search ADD INDEX idx_sched_owner (deleted, owner);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search' AND INDEX_NAME='idx_sched_node') THEN
+    ALTER TABLE scheduled_search ADD INDEX idx_sched_node (deleted, node_code);
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search_run' AND COLUMN_NAME='alert_date') THEN
+    ALTER TABLE scheduled_search_run ADD COLUMN alert_date DATE NULL COMMENT '告警去重日期' AFTER alert_id;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='scheduled_search_run' AND INDEX_NAME='uk_sched_alert_day') THEN
+    ALTER TABLE scheduled_search_run ADD UNIQUE KEY uk_sched_alert_day (scheduled_id, alert_date);
+  END IF;
+
+  IF EXISTS (SELECT 1 FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='threat_feed' AND COLUMN_NAME='auth_header'
+               AND CHARACTER_MAXIMUM_LENGTH < 1024) THEN
+    ALTER TABLE threat_feed MODIFY COLUMN auth_header VARCHAR(1024) COMMENT '鉴权头(AES-256-GCM密文存储,仅填key的源使用)';
+  END IF;
+END$$
+DELIMITER ;
+CALL upgrade_20261223_remediation();
+DROP PROCEDURE IF EXISTS upgrade_20261223_remediation;

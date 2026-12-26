@@ -518,6 +518,37 @@
     </choose>
   </sql>
 
+  <!-- BUG-03：sort/top 下推排序字段白名单映射（逻辑字段名 -> 固定列名），方向仅 ASC/DESC，杜绝拼接 -->
+  <sql id="PipeSortColumn">
+    <choose>
+      <when test="filters.sortField == 'logType'">log_type</when>
+      <when test="filters.sortField == 'sourceIp'">source_ip</when>
+      <when test="filters.sortField == 'destIp'">dest_ip</when>
+      <when test="filters.sortField == 'userName'">user_name</when>
+      <when test="filters.sortField == 'hostName'">host_name</when>
+      <when test="filters.sortField == 'eventCategory'">event_category</when>
+      <when test="filters.sortField == 'eventName'">event_name</when>
+      <when test="filters.sortField == 'threatLevel'">threat_level</when>
+      <when test="filters.sortField == 'riskScore'">risk_score</when>
+      <when test="filters.sortField == 'parseStatus'">parse_status</when>
+      <when test="filters.sortField == 'vendor'">vendor</when>
+      <when test="filters.sortField == 'product'">product</when>
+      <when test="filters.sortField == 'protocol'">protocol</when>
+      <when test="filters.sortField == 'logTime'">log_time</when>
+      <otherwise>log_time</otherwise>
+    </choose>
+  </sql>
+
+  <!-- stats 聚合排序白名单：count/metric/field 映射到聚合列别名 -->
+  <sql id="PipeAggSortColumn">
+    <choose>
+      <when test="filters.sortField == 'count'">cnt</when>
+      <when test="filters.sortField == 'metric'">metric</when>
+      <when test="filters.sortField == 'field'">val</when>
+      <otherwise>cnt</otherwise>
+    </choose>
+  </sql>
+
   <select id="pipeScan" resultType="java.util.LinkedHashMap">
     SELECT id, log_time AS logTime, log_type AS logType, source_ip AS sourceIp, dest_ip AS destIp,
            user_name AS userName, host_name AS hostName, event_category AS eventCategory,
@@ -526,7 +557,18 @@
     FROM audit_log
     <include refid="LogSearchWhere"/>
     <include refid="PipeFilterWhere"/>
-    ORDER BY log_time DESC, id DESC
+    <choose>
+      <when test="filters.sortField != null">
+        ORDER BY <include refid="PipeSortColumn"/>
+        <choose>
+          <when test="filters.sortDesc">DESC</when>
+          <otherwise>ASC</otherwise>
+        </choose>, id DESC
+      </when>
+      <otherwise>
+        ORDER BY log_time DESC, id DESC
+      </otherwise>
+    </choose>
     LIMIT #{limit}
   </select>
 
@@ -550,7 +592,18 @@
     <foreach collection="groups" item="g" separator=",">
       <include refid="PipeGroupColumn"/>
     </foreach>
-    ORDER BY cnt DESC
+    <choose>
+      <when test="filters.sortField != null">
+        ORDER BY <include refid="PipeAggSortColumn"/>
+        <choose>
+          <when test="filters.sortDesc">DESC</when>
+          <otherwise>ASC</otherwise>
+        </choose>
+      </when>
+      <otherwise>
+        ORDER BY cnt DESC
+      </otherwise>
+    </choose>
     LIMIT #{limit}
   </select>
 

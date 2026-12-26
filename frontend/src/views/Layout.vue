@@ -80,7 +80,9 @@ import AppMenu from '@/components/AppMenu.vue'
 import { removeToken } from '@/api/request'
 import { authApi, dashboardApi } from '@/api'
 import { loadPermissions, resetPermissions, routeAllowed, permStore } from '@/utils/permission'
-import { startIdleWatch, stopIdleWatch } from '@/utils/idle'
+import {
+  startIdleWatch, stopIdleWatch, configureIdleTimeout, readStoredIdleTimeout, getIdleTimeout
+} from '@/utils/idle'
 
 async function handleLogout() {
   // 先通知服务端把当前令牌加入黑名单（退出即失效），失败也不阻塞本地清理
@@ -116,10 +118,30 @@ const userName = ref('未登录')
 let timer = null
 let pollTimer = null
 
+// ---------- 空闲看门狗（UX-03：超时时长可配置，默认 30 分钟） ----------
+let idleStarted = false
+let appliedIdleMs = 0
+
+function onIdleTimeout() {
+  // 服务端在空闲超时后的首个请求已吊销令牌，这里只做本地清理，避免重复弹出 401 提示
+  removeToken()
+  resetPermissions()
+  router.push('/login?reason=timeout')
+}
+
+/** 后端通过 auth info 下发 idleTimeoutMs 时热更新看门狗 */
+function syncIdleTimeoutFromBackend() {
+  const backendIdle = Number(permStore.idleTimeoutMs || 0)
+  if (backendIdle < 1000 || backendIdle === appliedIdleMs) return
+  appliedIdleMs = configureIdleTimeout(backendIdle, { persist: true })
+  if (idleStarted) startIdleWatch(onIdleTimeout)
+}
+
 async function loadHeaderInfo() {
   // 权限档案由共享 store 维护（守卫/菜单/页面共用），这里只在首次拉取
   await loadPermissions()
   userName.value = permStore.username || '未知用户'
+  syncIdleTimeoutFromBackend()
   try {
     const res = await dashboardApi.overview()
     pendingAlerts.value = Number(res?.data?.pendingAlerts || 0)
@@ -161,13 +183,13 @@ onMounted(() => {
   pollTimer = setInterval(loadHeaderInfo, 30000)
   window.addEventListener('resize', handleResize)
   handleResize()
-  // 30 分钟无操作：服务端令牌注销 + 本地清理 + 回登录页
-  startIdleWatch(() => {
-    // 服务端在空闲超时后的首个请求已吊销令牌，这里只做本地清理，避免重复弹出 401 提示
-    removeToken()
-    resetPermissions()
-    router.push('/login?reason=timeout')
-  })
+  // 空闲超时：优先读取登录响应缓存（localStorage），否则回退默认 30 分钟；
+  // 若 /auth/info 下发 idleTimeoutMs，loadHeaderInfo 中会热更新
+  const storedIdle = readStoredIdleTimeout()
+  if (storedIdle) configureIdleTimeout(storedIdle)
+  appliedIdleMs = getIdleTimeout()
+  startIdleWatch(onIdleTimeout)
+  idleStarted = true
 })
 onUnmounted(() => {
   clearInterval(timer)

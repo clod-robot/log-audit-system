@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "build:prod": "cross-env VITE_USE_MOCK=false vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 5173"
+    "preview": "vite preview --host 127.0.0.1 --port 5173",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "node scripts/lint.mjs"
   },
   "dependencies": {
     "vue": "^3.4.21",

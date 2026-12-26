@@ -5,7 +5,7 @@
 3) 提交 5 次密码错误的登录（验证码正确）→ 应触发 1 小时锁定
 4) 第 6 次登录 → 429；GET /auth/lock-status → locked=true
 """
-import json, hmac, hashlib, os, subprocess, urllib.request
+import json, hmac, hashlib, os, subprocess, tempfile, urllib.request
 
 SECRET = os.environ.get('AUDIT_JWT_SECRET', 'CHANGE_ME_TEST_SECRET').encode()
 BASE = 'http://192.168.100.3:8090/api'
@@ -28,12 +28,18 @@ def req(method, path, data=None):
 REDIS_PW = None
 
 def ssh_run(body):
-    cmdfile = os.path.join(DEPLOY, '_locktest.cmd')
-    with open(cmdfile, 'w', encoding='utf-8') as f:
-        f.write(body + '\n')
-    out = subprocess.run(['python', 'ssh_helper.py', 'exec', '--cmd-file', os.path.basename(cmdfile)],
-                         cwd=DEPLOY, capture_output=True, text=True, timeout=60)
-    return out.stdout + out.stderr
+    fd, cmdfile = tempfile.mkstemp(prefix='locktest_', suffix='.cmd')
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(body + '\n')
+        out = subprocess.run(['python', 'ssh_helper.py', 'exec', '--cmd-file', cmdfile],
+                             cwd=DEPLOY, capture_output=True, text=True, timeout=60)
+        return out.stdout + out.stderr
+    finally:
+        try:
+            os.remove(cmdfile)
+        except OSError:
+            pass
 
 def redis_set(cid, digest):
     global REDIS_PW

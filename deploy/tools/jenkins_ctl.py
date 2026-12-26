@@ -1,12 +1,30 @@
 # -*- coding: utf-8 -*-
 """Jenkins 任务控制：创建/触发/查询/取日志（Basic Auth + CSRF crumb）。"""
-import sys, json, base64, urllib.request, urllib.error, urllib.parse, http.cookiejar
+import os, sys, json, base64, urllib.request, urllib.error, urllib.parse, http.cookiejar
 
-BASE = 'http://127.0.0.1:8080'
+
+def _load_deploy_env():
+    path = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '.env'))
+    vals = {}
+    if os.path.isfile(path):
+        with open(path, encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line:
+                    continue
+                k, v = line.split('=', 1)
+                vals[k.strip()] = v.strip().strip('"').strip("'")
+    return vals
+
+
+_ENV = _load_deploy_env()
+BASE = os.environ.get('JENKINS_URL') or _ENV.get('JENKINS_URL', 'http://127.0.0.1:8080')
 OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-USER = 'admin'
-PWD = 'MAO5201314sm'
-JOB = 'log-audit-cicd'
+USER = os.environ.get('JENKINS_USER') or _ENV.get('JENKINS_USER', 'admin')
+PWD = os.environ.get('JENKINS_TOKEN') or _ENV.get('JENKINS_TOKEN', '')
+if not PWD:
+    raise SystemExit('缺少凭据：请设置环境变量 JENKINS_TOKEN（或写入 deploy/.env，参见 deploy/SECRETS.md）')
+JOB = os.environ.get('JENKINS_JOB') or _ENV.get('JENKINS_JOB', 'log-audit-cicd')
 
 def auth():
     return 'Basic ' + base64.b64encode(f'{USER}:{PWD}'.encode()).decode()

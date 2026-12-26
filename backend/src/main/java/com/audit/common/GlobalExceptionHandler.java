@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -29,10 +30,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /** 业务异常：使用其自带返回码 */
+    /** 业务异常：使用其自带返回码；BUG-13 响应同时设置真实 HTTP 状态码（4xx/5xx） */
     @ExceptionHandler(BusinessException.class)
-    public Result<Void> handleBusiness(BusinessException e) {
-        return Result.fail(e.getCode(), e.getMessage());
+    public ResponseEntity<Result<Void>> handleBusiness(BusinessException e) {
+        int code = e.getCode();
+        int httpStatus = (code >= 400 && code <= 599) ? code : 200;
+        return ResponseEntity.status(httpStatus).body(Result.fail(code, e.getMessage()));
     }
 
     /** 参数校验/绑定/报文解析类错误统一 400 */
@@ -46,6 +49,7 @@ public class GlobalExceptionHandler {
             MethodArgumentTypeMismatchException.class,
             IllegalArgumentException.class
     })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Result<Void> handleBadRequest(Exception e) {
         String message = e instanceof IllegalArgumentException && e.getMessage() != null
                 && !e.getMessage().isBlank() ? e.getMessage() : "请求参数不合法";
@@ -72,17 +76,20 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    @ResponseStatus(HttpStatus.NOT_FOUND)
     public Result<Void> handleNotFound(Exception e) {
         return Result.fail(404, "接口不存在");
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    @ResponseStatus(HttpStatus.METHOD_NOT_ALLOWED)
     public Result<Void> handleMethodNotAllowed(HttpRequestMethodNotSupportedException e) {
         return Result.fail(405, "请求方法不支持");
     }
 
     /** 兜底：记录堆栈到服务端日志，对外只给通用提示 */
     @ExceptionHandler(Exception.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> handleUnexpected(Exception e, HttpServletRequest request) {
         log.error("未处理异常 uri={}: {}", request == null ? "-" : request.getRequestURI(), e.getMessage(), e);
         return Result.fail(500, "系统繁忙，请稍后重试");

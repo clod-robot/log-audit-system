@@ -144,6 +144,26 @@
       update_time = NOW()
   </insert>
 
+  <!-- PERF-05：批量幂等 upsert（调用方按 500 条分批，保证单条 SQL 规模可控） -->
+  <insert id="upsertBatch">
+    INSERT INTO threat_ioc
+      (id, ioc_type, ioc_value, confidence, severity, source, attack_tactic, tags, expire_time, description, enabled, hit_count, create_time, update_time, deleted)
+    VALUES
+    <foreach collection="list" item="i" separator=",">
+      (#{i.id}, #{i.iocType}, #{i.iocValue}, #{i.confidence}, #{i.severity}, #{i.source}, #{i.attackTactic}, #{i.tags}, #{i.expireTime}, #{i.description}, #{i.enabled}, 0, NOW(), NOW(), 0)
+    </foreach>
+    ON DUPLICATE KEY UPDATE
+      confidence = VALUES(confidence),
+      severity = VALUES(severity),
+      source = VALUES(source),
+      attack_tactic = VALUES(attack_tactic),
+      tags = VALUES(tags),
+      expire_time = VALUES(expire_time),
+      description = VALUES(description),
+      enabled = VALUES(enabled),
+      update_time = NOW()
+  </insert>
+
   <update id="incrementHit">
     UPDATE threat_ioc SET hit_count = IFNULL(hit_count,0) + 1, last_hit_time = #{time} WHERE id = #{id}
   </update>

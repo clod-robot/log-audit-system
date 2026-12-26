@@ -186,6 +186,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { collectorApi } from '@/api'
+import { downloadBlob } from '@/utils/csv'
 
 const KEY_PROTOCOLS = ['SYSLOG_UDP', 'SYSLOG_TCP', 'SYSLOG_TLS', 'SNMP_TRAP', 'HTTP']
 const host = window.location.hostname || '192.168.100.3'
@@ -236,15 +237,7 @@ function copy(text) {
 async function downloadTlsCert() {
   try {
     const res = await collectorApi.datasources.tlsCert()
-    const blob = res instanceof Blob ? res : new Blob([res])
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'syslog-tls-cert.pem'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    downloadBlob(res, 'syslog-tls-cert.pem', 'application/x-pem-file')
     ElMessage.success('证书已下载，请在设备侧导入并信任')
   } catch (e) {
     ElMessage.error('证书下载失败：' + (e?.message || '请稍后重试'))

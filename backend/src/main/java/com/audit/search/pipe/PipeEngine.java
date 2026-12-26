@@ -44,11 +44,17 @@ public class PipeEngine {
                 .orElseThrow(() -> new IllegalStateException("未找到检索引擎对应的管道执行器: " + props.getEngine()));
 
         int cap = Math.max(1, props.getPipeMaxRows());
+        // BUG-03：top/head 的 N 与配置上限取最小后下推到 SQL LIMIT / ES size，
+        // 执行器内部同时按同一 N 做 ORDER BY / terms 排序下推。
+        int fetchLimit = PipeExecutor.effectiveLimit(pipe, cap);
         boolean stats = pipe.agg() != null;
         List<Map<String, Object>> fetched = stats
-                ? executor.aggregate(base, pipe, cap)
-                : executor.scan(base, pipe, cap);
+                ? executor.aggregate(base, pipe, fetchLimit)
+                : executor.scan(base, pipe, fetchLimit);
         boolean truncated = fetched != null && fetched.size() >= cap;
+        if (fetched instanceof PipeRows.RowList rowList && rowList.truncated()) {
+            truncated = true;
+        }
         List<Map<String, Object>> rows = new ArrayList<>(fetched == null ? List.of() : fetched);
 
         if (pipe.sort() != null) {

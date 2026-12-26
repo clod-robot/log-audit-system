@@ -3,9 +3,14 @@ package com.audit.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 /**
@@ -210,25 +215,122 @@ public class NetworkManageService {
 
     // ================= 通用 =================
 
+    /** BUG-11：单路输出（stdout/stderr）有界缓冲上限，防止大输出打爆内存 */
+    static final int DEFAULT_MAX_OUTPUT_BYTES = 1024 * 1024;
+
     private SettingsService.ProcResult run(List<String> cmd, long timeoutMs) {
+        return run(cmd, timeoutMs, DEFAULT_MAX_OUTPUT_BYTES);
+    }
+
+    /**
+     * 执行外部命令：并发读取 stdout/stderr（有界缓冲，超出继续读取并丢弃防止管道阻塞），
+     * 超时强制销毁整棵进程树并返回明确错误，绝不永久阻塞。
+     */
+    SettingsService.ProcResult run(List<String> cmd, long timeoutMs, int maxOutputBytes) {
+        Process p = null;
+        ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+        Thread outReader = null;
+        Thread errReader = null;
         try {
-            Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-            boolean done = p.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+            p = new ProcessBuilder(cmd).redirectErrorStream(false).start();
+            final Process proc = p;
+            int cap = Math.max(1024, maxOutputBytes);
+            outReader = Thread.ofVirtual().name("net-cmd-out").start(
+                    () -> readBounded(proc.getInputStream(), stdout, cap));
+            errReader = Thread.ofVirtual().name("net-cmd-err").start(
+                    () -> readBounded(proc.getErrorStream(), stderr, cap));
+
+            boolean done = p.waitFor(timeoutMs, TimeUnit.MILLISECONDS);
             if (!done) {
-                p.destroyForcibly();
-                p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+                destroyProcessTree(p);
+                joinQuietly(outReader, 1000);
+                joinQuietly(errReader, 1000);
                 return new SettingsService.ProcResult(-1, "timeout after " + timeoutMs + "ms");
             }
-            byte[] out;
-            try (var in = p.getInputStream()) {
-                out = in.readAllBytes();
-            }
-            return new SettingsService.ProcResult(p.exitValue(), new String(out, java.nio.charset.StandardCharsets.UTF_8).trim());
+            joinQuietly(outReader, 2000);
+            joinQuietly(errReader, 2000);
+            String out = snapshot(stdout).trim();
+            String err = snapshot(stderr).trim();
+            String combined = err.isEmpty() ? out : (out.isEmpty() ? err : out + "\n" + err);
+            return new SettingsService.ProcResult(p.exitValue(), combined);
         } catch (InterruptedException e) {
+            if (p != null) destroyProcessTree(p);
             Thread.currentThread().interrupt();
             return new SettingsService.ProcResult(-1, "interrupted");
         } catch (Exception e) {
+            if (p != null) destroyProcessTree(p);
             return new SettingsService.ProcResult(-1, e.getMessage() == null ? e.toString() : e.getMessage());
+        }
+    }
+
+    /** 有界读取：写满上限后继续读取并丢弃，避免子进程因管道写满而阻塞 */
+    private static void readBounded(InputStream in, ByteArrayOutputStream sink, int maxBytes) {
+        byte[] buf = new byte[8192];
+        int total = 0;
+        try (in) {
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                int remain = maxBytes - total;
+                if (remain > 0) {
+                    int toWrite = Math.min(n, remain);
+                    synchronized (sink) {
+                        sink.write(buf, 0, toWrite);
+                    }
+                    total += toWrite;
+                }
+            }
+        } catch (IOException ignored) {
+            // 进程退出/被强杀导致流关闭属于正常路径
+        }
+    }
+
+    private static String snapshot(ByteArrayOutputStream sink) {
+        synchronized (sink) {
+            return sink.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void joinQuietly(Thread t, long timeoutMs) {
+        if (t == null) return;
+        try {
+            t.join(timeoutMs);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** 超时清理：先杀子孙进程再杀父进程，避免子进程成为孤儿继续占用资源 */
+    private static void destroyProcessTree(Process p) {
+        try {
+            List<ProcessHandle> descendants = p.toHandle().descendants().toList();
+            for (ProcessHandle child : descendants) {
+                try {
+                    child.destroyForcibly();
+                } catch (Exception ignored) {
+                    // 子进程可能已退出
+                }
+            }
+            p.destroyForcibly();
+        } catch (Exception ignored) {
+            try {
+                p.destroyForcibly();
+            } catch (Exception ignored2) {
+                // ignore
+            }
+        }
+        try {
+            p.waitFor(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        try {
+            p.getInputStream().close();
+        } catch (Exception ignored) {
+        }
+        try {
+            p.getErrorStream().close();
+        } catch (Exception ignored) {
         }
     }
 

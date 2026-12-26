@@ -22,6 +22,15 @@ import java.util.Map;
 /**
  * 版本B管道执行器：把管道条件翻译为结构化 ES DSL（不使用 query_string 直传用户原文），
  * stats 翻译为嵌套 terms + 度量聚合；返回行结构与 MySQL 版一致。
+ *
+ * <p>下推与保护：
+ * <ul>
+ *   <li>BUG-03：sort/top 下推为 ES sort（字段白名单），size 使用调用方传入的 min(cap, head/top N)；
+ *       stats 的 sort/top 下推为 terms 聚合 order 与 size。</li>
+ *   <li>PERF-01：每级 terms 桶数受上限约束并按全局预算递减，聚合收集阶段同时限制
+ *       最大桶数/最大节点数，超限时返回行列表携带 truncated=true。</li>
+ * </ul>
+ * </p>
  */
 @Slf4j
 @Component
@@ -29,24 +38,41 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class EsPipeExecutor implements PipeExecutor {
 
+    /** 每级 terms 聚合默认最大桶数 */
+    static final int DEFAULT_TERMS_SIZE_CAP = 1000;
+    /** 全局最大桶数预算（各级 terms size 之和不超过该值） */
+    static final int DEFAULT_MAX_BUCKETS = 2000;
+    /** 聚合结果收集阶段最多访问的节点/桶数量上限 */
+    static final int DEFAULT_MAX_NODES = 5000;
+
     private final RestClient restClient;
     private final SearchProperties props;
     private final EsDocumentMapper docMapper;
+
+    private int termsSizeCap = DEFAULT_TERMS_SIZE_CAP;
+    private int maxBuckets = DEFAULT_MAX_BUCKETS;
+    private int maxNodes = DEFAULT_MAX_NODES;
 
     @Override
     public String engine() {
         return "elasticsearch";
     }
 
+    /** 测试/调优入口：调整聚合桶预算 */
+    void setBudget(int termsSizeCap, int maxBuckets, int maxNodes) {
+        this.termsSizeCap = Math.max(1, termsSizeCap);
+        this.maxBuckets = Math.max(1, maxBuckets);
+        this.maxNodes = Math.max(1, maxNodes);
+    }
+
     @Override
     public List<Map<String, Object>> scan(AuditLogQuery base, PipeModel.Query pipe, int limit) {
+        int size = PipeExecutor.effectiveLimit(pipe, limit);
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("size", limit);
+        body.put("size", size);
         body.put("track_total_hits", false);
         body.put("query", query(base, pipe));
-        body.put("sort", List.of(
-                Map.of("logTime", Map.of("order", "desc", "unmapped_type", "date")),
-                Map.of("id", Map.of("order", "desc", "unmapped_type", "long"))));
+        body.put("sort", scanSort(pipe));
         body.put("_source", List.of("id", "logTime", "logType", "sourceIp", "destIp", "userName",
                 "hostName", "eventCategory", "eventName", "threatLevel", "riskScore", "parseStatus",
                 "vendor", "product", "protocol"));
@@ -72,17 +98,45 @@ public class EsPipeExecutor implements PipeExecutor {
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> aggregate(AuditLogQuery base, PipeModel.Query pipe, int limit) {
         PipeModel.Agg agg = pipe.agg();
+        List<String> groups = pipe.groupBy();
+        int levels = groups.size();
+
+        // PERF-01：每级 terms size = min(limit, 每级上限, 剩余预算)，按层级递减
+        int effectiveLimit = PipeExecutor.effectiveLimit(pipe, limit);
+        int requested = Math.min(effectiveLimit, termsSizeCap);
+        boolean budgetClamped = effectiveLimit > termsSizeCap;
+        int[] sizes = new int[levels];
+        int remaining = Math.max(1, maxBuckets);
+        for (int i = 0; i < levels; i++) {
+            int size = Math.min(requested, Math.max(1, remaining));
+            if (size < requested) budgetClamped = true;
+            sizes[i] = size;
+            remaining = Math.max(0, remaining - size);
+        }
+
         Map<String, Object> leaf = new LinkedHashMap<>();
         if (!"count".equals(agg.func())) {
             leaf.put("metric", Map.of(agg.func(),
                     Map.of("field", PipeFieldCatalog.get(agg.field()).esField())));
         }
-        List<String> groups = pipe.groupBy();
+        Map<String, Object> sortOrder = aggregateOrder(pipe);
+        Map<String, Object> countOrder = Map.of("_count", "desc");
         Map<String, Object> aggs = leaf;
-        for (int i = groups.size() - 1; i >= 0; i--) {
+        for (int i = levels - 1; i >= 0; i--) {
             Map<String, Object> terms = new LinkedHashMap<>();
             terms.put("field", PipeFieldCatalog.get(groups.get(i)).esField());
-            terms.put("size", limit);
+            terms.put("size", sizes[i]);
+            // 单级分组：直接使用 sort/top 下推的 order；
+            // 多级分组：最外层按计数降序，最内层使用 sort/top order（中间层保持默认计数降序）
+            Map<String, Object> order = null;
+            if (levels == 1) {
+                order = sortOrder;
+            } else if (i == 0) {
+                order = countOrder;
+            } else if (i == levels - 1) {
+                order = sortOrder;
+            }
+            if (order != null) terms.put("order", order);
             Map<String, Object> level = new LinkedHashMap<>();
             level.put("terms", terms);
             if (!aggs.isEmpty()) level.put("aggs", aggs);
@@ -96,24 +150,112 @@ public class EsPipeExecutor implements PipeExecutor {
 
         Map<String, Object> result = request(body);
         Object aggsObj = result.get("aggregations");
-        List<Map<String, Object>> out = new ArrayList<>();
+        PipeRows.RowList out = new PipeRows.RowList();
         if (aggsObj instanceof Map<?, ?> am && am.get("by_g0") instanceof Map<?, ?> root) {
-            gather((Map<String, Object>) root, 0, groups.size(), out, limit);
+            GatherState state = new GatherState(effectiveLimit, maxBuckets, maxNodes);
+            gather((Map<String, Object>) root, 0, levels, out, state);
+            if (state.truncated || budgetClamped) out.markTruncated();
+        } else if (budgetClamped) {
+            out.markTruncated();
         }
         return out;
     }
 
+    /** scan 排序下推：top 优先（top N by 字段 = 按字段降序取前 N），其次 sort，默认 logTime desc, id desc */
+    private List<Map<String, Object>> scanSort(PipeModel.Query pipe) {
+        PipeModel.Sort effective = effectiveSort(pipe);
+        if (effective != null && PipeFieldCatalog.names().contains(effective.field())) {
+            PipeFieldCatalog.Field f = PipeFieldCatalog.get(effective.field());
+            List<Map<String, Object>> sort = new ArrayList<>();
+            Map<String, Object> opts = new LinkedHashMap<>();
+            opts.put("order", effective.desc() ? "desc" : "asc");
+            opts.put("unmapped_type", unmappedType(f));
+            sort.add(Map.of(f.esField(), opts));
+            sort.add(Map.of("id", Map.of("order", "desc", "unmapped_type", "long")));
+            return sort;
+        }
+        return List.of(
+                Map.of("logTime", Map.of("order", "desc", "unmapped_type", "date")),
+                Map.of("id", Map.of("order", "desc", "unmapped_type", "long")));
+    }
+
+    /** stats 排序下推：count/metric/field 映射到 ES terms order 键，其它字段回退计数降序 */
+    private Map<String, Object> aggregateOrder(PipeModel.Query pipe) {
+        PipeModel.Sort effective = effectiveSort(pipe);
+        String key = "_count";
+        boolean desc = true;
+        if (effective != null) {
+            String f = effective.field();
+            if ("count".equals(f)) {
+                key = "_count";
+                desc = effective.desc();
+            } else if ("metric".equals(f) && !"count".equals(pipe.agg().func())) {
+                key = "metric";
+                desc = effective.desc();
+            } else if ("field".equals(f)) {
+                key = "_key";
+                desc = effective.desc();
+            }
+        }
+        return Map.of(key, desc ? "desc" : "asc");
+    }
+
+    private static PipeModel.Sort effectiveSort(PipeModel.Query pipe) {
+        if (pipe.top() != null) {
+            return new PipeModel.Sort(pipe.topField(), true);
+        }
+        return pipe.sort();
+    }
+
+    private static String unmappedType(PipeFieldCatalog.Field f) {
+        return switch (f.type()) {
+            case "number" -> "long";
+            case "date" -> "date";
+            default -> "keyword";
+        };
+    }
+
+    private static final class GatherState {
+        final int limit;
+        final int maxBuckets;
+        final int maxNodes;
+        int buckets;
+        int nodes;
+        boolean truncated;
+
+        GatherState(int limit, int maxBuckets, int maxNodes) {
+            this.limit = limit;
+            this.maxBuckets = maxBuckets;
+            this.maxNodes = maxNodes;
+        }
+
+        boolean exhausted() {
+            return buckets >= maxBuckets || nodes > maxNodes;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private void gather(Map<String, Object> level, int depth, int total,
-                        List<Map<String, Object>> out, int limit) {
+                        List<Map<String, Object>> out, GatherState state) {
+        if (state.nodes > state.maxNodes) {
+            state.truncated = true;
+            return;
+        }
+        state.nodes++;
         Object bucketsObj = level.get("buckets");
         if (!(bucketsObj instanceof List<?> buckets)) return;
         for (Object o : buckets) {
-            if (!(o instanceof Map<?, ?> bm) || out.size() >= limit) continue;
+            if (state.exhausted()) {
+                state.truncated = true;
+                return;
+            }
+            if (!(o instanceof Map<?, ?> bm)) continue;
+            state.buckets++;
+            if (out.size() >= state.limit) continue;
             String key = String.valueOf(bm.get("key"));
             Object count = bm.get("doc_count");
             if (depth + 1 < total && bm.get("by_g" + (depth + 1)) instanceof Map<?, ?> next) {
-                gatherPrefixed((Map<String, Object>) next, depth + 1, total, key, out, limit);
+                gatherPrefixed((Map<String, Object>) next, depth + 1, total, key, out, state);
             } else {
                 Object metric = null;
                 if (bm.get("metric") instanceof Map<?, ?> mm) {
@@ -127,15 +269,26 @@ public class EsPipeExecutor implements PipeExecutor {
 
     @SuppressWarnings("unchecked")
     private void gatherPrefixed(Map<String, Object> level, int depth, int total, String prefix,
-                                List<Map<String, Object>> out, int limit) {
+                                List<Map<String, Object>> out, GatherState state) {
+        if (state.nodes > state.maxNodes) {
+            state.truncated = true;
+            return;
+        }
+        state.nodes++;
         Object bucketsObj = level.get("buckets");
         if (!(bucketsObj instanceof List<?> buckets)) return;
         for (Object o : buckets) {
-            if (!(o instanceof Map<?, ?> bm) || out.size() >= limit) continue;
+            if (state.exhausted()) {
+                state.truncated = true;
+                return;
+            }
+            if (!(o instanceof Map<?, ?> bm)) continue;
+            state.buckets++;
+            if (out.size() >= state.limit) continue;
             String key = prefix + "|" + bm.get("key");
             Object count = bm.get("doc_count");
             if (depth + 1 < total && bm.get("by_g" + (depth + 1)) instanceof Map<?, ?> next) {
-                gatherPrefixed((Map<String, Object>) next, depth + 1, total, key, out, limit);
+                gatherPrefixed((Map<String, Object>) next, depth + 1, total, key, out, state);
             } else {
                 Object metric = null;
                 if (bm.get("metric") instanceof Map<?, ?> mm && mm.get("value") instanceof Number n) {

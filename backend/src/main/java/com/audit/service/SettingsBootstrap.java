@@ -38,6 +38,7 @@ public class SettingsBootstrap {
 
     @Scheduled(fixedDelay = 60_000L, initialDelay = 60_000L)
     public void periodicSync() {
+        // FUN-03 角色矩阵：both（各进程均需同步运行期配置，DB 为单一事实源，幂等）
         try {
             settingsService.syncFromDb(false);
         } catch (Exception e) {

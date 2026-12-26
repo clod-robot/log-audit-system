@@ -24,7 +24,6 @@ const routes = [
       { path: 'dashboard', name: 'Dashboard', component: () => import('@/views/Dashboard.vue'), meta: { title: '安全态势大屏', icon: 'DataBoard' } },
       { path: 'logs', name: 'LogSearch', component: () => import('@/views/LogSearch.vue'), meta: { title: '日志检索', icon: 'Search', perm: 'log:view' } },
       { path: 'saved-searches', name: 'SavedSearch', component: () => import('@/views/SavedSearch.vue'), meta: { title: '保存的检索', icon: 'Collection', roles: ['ADMIN', 'SEC_ADMIN', 'AUDITOR', 'AUDIT_ADMIN'] } },
-      { path: 'saved-searches', name: 'SavedSearch', component: () => import('@/views/SavedSearch.vue'), meta: { title: '保存的检索', icon: 'Collection', roles: ['ADMIN', 'SEC_ADMIN', 'AUDITOR', 'AUDIT_ADMIN'] } },
       { path: 'alerts', name: 'AlertCenter', component: () => import('@/views/AlertCenter.vue'), meta: { title: '告警中心', icon: 'Bell', perm: 'alert:view' } },
       { path: 'incidents', name: 'IncidentCenter', component: () => import('@/views/IncidentCenter.vue'), meta: { title: '事件中心', icon: 'Tickets', perm: 'alert:view' } },
       { path: 'notifications', name: 'NotificationCenter', component: () => import('@/views/NotificationCenter.vue'), meta: { title: '通知中心', icon: 'Message', perm: 'system:manage' } },
@@ -52,6 +51,8 @@ const routes = [
     ]
   }
 ]
+
+export { routes }
 
 const router = createRouter({
   history: createWebHistory(),

@@ -445,9 +445,11 @@ public class InMemorySoarStore {
         }
 
         @Override
-        public int extendExpire(Long id, LocalDateTime expireTime, String remark) {
+        public int extendExpire(Long id, LocalDateTime expireTime, String remark, LocalDateTime expectedExpire) {
             SoarApproval a = approvals.get(id);
             if (a == null || !alive(a.getDeleted()) || !SoarApproval.STATUS_PENDING.equals(a.getStatus())) return 0;
+            // 模拟 Mapper XML：CAS 期望 expire_time 与扫描时一致
+            if (expectedExpire == null || !expectedExpire.equals(a.getExpireTime())) return 0;
             a.setExpireTime(expireTime);
             a.setDecideRemark((a.getDecideRemark() == null ? "" : a.getDecideRemark()) + remark);
             return 1;

@@ -3,13 +3,13 @@
 import json
 import socket
 import time
-from captcha_login import login, api
+from captcha_login import login, api, get_env, require_env
 
 BASE = "http://192.168.100.3:8090/api"
 HOST = "192.168.100.3"
 UDP_PORT, TCP_PORT = 5140, 5141
 
-token = login("admin", "HC4taIEpavpvpGVG", base=BASE)
+token = login(get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD"), base=BASE)
 print("登录成功")
 
 def count_sources(protocol):

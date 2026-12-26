@@ -1,6 +1,7 @@
 package com.audit.threatintel.parser;
 
 import com.audit.entity.ThreatIoc;
+import com.audit.threatintel.FeedParseException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -21,14 +22,47 @@ public final class MispFeedParser implements FeedParser {
 
     @Override
     public List<ThreatIoc> parse(String raw, String defaultIocType, String source) {
-        if (raw == null || raw.isBlank()) return List.of();
+        if (raw == null || raw.isBlank()) {
+            throw new FeedParseException("MISP 情报内容为空");
+        }
+        JsonNode root;
         try {
-            JsonNode root = JSON.readTree(raw);
-            JsonNode event = root.has("Event") ? root.get("Event") : root;
-            JsonNode attrs = event == null ? null : event.get("Attribute");
-            if (attrs == null || !attrs.isArray()) return List.of();
+            root = JSON.readTree(raw);
+        } catch (Exception e) {
+            throw new FeedParseException("MISP JSON 解析失败（格式错误或内容截断）: " + e.getMessage(), e);
+        }
+        if (root == null || root.isNull() || root.isMissingNode()) {
+            throw new FeedParseException("MISP 解析结果为空");
+        }
+
+        List<JsonNode> events = new ArrayList<>();
+        if (root.has("Event")) {
+            events.add(root.get("Event"));
+        } else if (root.has("response") && root.get("response").isArray()) {
+            for (JsonNode item : root.get("response")) {
+                events.add(item.has("Event") ? item.get("Event") : item);
+            }
+        } else if (root.isArray()) {
+            for (JsonNode item : root) {
+                events.add(item.has("Event") ? item.get("Event") : item);
+            }
+        } else if (root.has("Attribute")) {
+            events.add(root);
+        } else {
+            throw new FeedParseException("非预期的 MISP 响应结构（缺少 Event/Attribute）");
+        }
+
+        List<ThreatIoc> out = new ArrayList<>();
+        for (JsonNode event : events) {
+            if (event == null || event.isNull()) {
+                throw new FeedParseException("MISP Event 为空");
+            }
+            JsonNode attrs = event.get("Attribute");
+            if (attrs == null || !attrs.isArray()) {
+                throw new FeedParseException("MISP Event 缺少 Attribute 数组");
+            }
             int confidence = 70;
-            if (event != null && event.has("threat_level_id")) {
+            if (event.has("threat_level_id")) {
                 // MISP 威胁等级 1(high)~4(low) → 置信度 90/80/70/60
                 int level = event.get("threat_level_id").asInt(3);
                 confidence = switch (level) {
@@ -38,7 +72,6 @@ public final class MispFeedParser implements FeedParser {
                     default -> 60;
                 };
             }
-            List<ThreatIoc> out = new ArrayList<>();
             for (JsonNode attr : attrs) {
                 String type = txt(attr, "type");
                 String value = txt(attr, "value");
@@ -49,17 +82,15 @@ public final class MispFeedParser implements FeedParser {
                 ioc.setIocType(mapped);
                 ioc.setIocValue(value.trim().toLowerCase(Locale.ROOT));
                 ioc.setConfidence(attr.has("confidence") ? clamp(attr.get("confidence").asInt(confidence)) : confidence);
-                ioc.setSeverity(event != null && event.has("threat_level_id") ? Math.max(1, 5 - event.get("threat_level_id").asInt(3)) : 3);
+                ioc.setSeverity(event.has("threat_level_id") ? Math.max(1, 5 - event.get("threat_level_id").asInt(3)) : 3);
                 ioc.setSource(source == null ? "misp" : source);
                 ioc.setTags(txt(attr, "category"));
                 ioc.setEnabled(1);
                 ioc.setCreateTime(LocalDateTime.now());
                 out.add(ioc);
             }
-            return out;
-        } catch (Exception e) {
-            return List.of();
         }
+        return out;
     }
 
     private static String mapType(String mispType, String fallback) {

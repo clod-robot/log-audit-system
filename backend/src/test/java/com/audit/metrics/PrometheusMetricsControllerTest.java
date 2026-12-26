@@ -57,6 +57,7 @@ class PrometheusMetricsControllerTest {
         collector.add("logs.received", 6);
         collector.add("logs.persisted", 5);
         collector.add("logs.backpressure", 1);
+        collector.add("logs.raw_sent", 4);
         collector.add("logs.raw_dropped", 2);
         collector.add("alerts.raised", 3);
         collector.add("alerts.eval.dropped", 1);
@@ -80,6 +81,7 @@ class PrometheusMetricsControllerTest {
         assertTrue(body.contains("audit_logs_received_total 7"));
         assertTrue(body.contains("audit_logs_persisted_total 5"));
         assertTrue(body.contains("audit_logs_backpressure_total 1"));
+        assertTrue(body.contains("audit_logs_raw_sent_total 4"));
         assertTrue(body.contains("audit_logs_raw_dropped_total 2"));
         assertTrue(body.contains("audit_alerts_raised_total 3"));
         assertTrue(body.contains("audit_alerts_eval_dropped_total 1"));
@@ -109,6 +111,22 @@ class PrometheusMetricsControllerTest {
         assertTrue(body.contains("audit_jvm_memory_used_bytes "));
         assertTrue(body.contains("audit_jvm_threads_live "));
         assertTrue(body.contains("audit_es_search_duration_ms_bucket{le=\"5000\"} 4"));
+        // BUG-10：同名指标族只输出 histogram，不得同时出现 summary 与 histogram 导致 _sum 重复
+        assertFalse(body.contains("# TYPE audit_es_search_duration_ms summary"));
+        assertTrue(body.contains("# TYPE audit_es_search_duration_ms histogram"));
+        assertEquals(1, countOccurrences(body, "audit_es_search_duration_ms_sum "),
+                "audit_es_search_duration_ms_sum 只能出现一次");
+        assertEquals(1, countOccurrences(body, "audit_es_search_duration_ms_count "));
+    }
+
+    private static int countOccurrences(String text, String needle) {
+        int count = 0;
+        int idx = 0;
+        while ((idx = text.indexOf(needle, idx)) >= 0) {
+            count++;
+            idx += needle.length();
+        }
+        return count;
     }
 
     @Test

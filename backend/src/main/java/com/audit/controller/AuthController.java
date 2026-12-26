@@ -271,6 +271,7 @@ public class AuthController {
         data.put("username", username);
         data.put("realName", realName);
         data.put("role", role);
+        data.put("idleTimeoutMs", sessionIdleService.getIdleTimeoutMs());
         return data;
     }
 
@@ -453,6 +454,7 @@ public class AuthController {
         // 返回真实权限点用于前端菜单裁剪；后端仍逐接口校验，前端不做授权决策
         data.put("permissions", accessControlService.permissionsOf(auth.getName()));
         data.put("dataScope", accessControlService.dataScopeOf(auth.getName()));
+        data.put("idleTimeoutMs", sessionIdleService.getIdleTimeoutMs());
         return Result.ok(data);
     }
 

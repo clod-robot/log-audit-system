@@ -3,21 +3,27 @@ package com.audit.concurrent;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 【多线程优化】专用线程池管理器
  *
  * 核心优化：
- * 1. JDK21 虚拟线程（Virtual Thread）—— 高并发 I/O 场景下百万级线程，几乎零开销
- * 2. 线程池隔离 —— 解析/压缩/写入/索引/推送各自独立，避免相互阻塞
+ * 1. JDK21 虚拟线程（Virtual Thread）—— 高并发 I/O 场景下低成本并发
+ * 2. 线程池隔离 —— 解析/压缩/写入/索引/推送/情报匹配各自独立，避免相互阻塞
  * 3. 合理并行度 —— 基于 CPU 核心数，避免线程过多导致 CPU 飙至 90%
  * 4. 有界队列 + 拒绝策略 —— 防止峰值写入把内存打爆
+ *
+ * <p>PERF-02：虚拟线程池同样使用有界并发 + 有界队列（ThreadPoolExecutor + 虚拟线程工厂），
+ * 队列满时快速拒绝并累计 rejected 指标，避免无界堆积 OOM。</p>
+ * <p>PERF-03：新增独立 tiMatchPool 供威胁情报匹配使用，避免与 alertPool 争抢导致饥饿。</p>
  */
 @Slf4j
 @Component
@@ -25,42 +31,70 @@ public class ThreadPoolManager {
 
     private final int cores = Runtime.getRuntime().availableProcessors();
     private final List<ExecutorService> managedPools = new ArrayList<>();
+    /** 有界池拒绝次数（pool metric key -> counter） */
+    private final ConcurrentHashMap<String, AtomicLong> rejectedCounters = new ConcurrentHashMap<>();
 
     /** 解析线程池（CPU 密集）：并行度 = CPU 核数 */
     private ExecutorService parsePool;
     /** 压缩线程池（CPU 密集）：并行度 = CPU 核数 */
     private ExecutorService compressPool;
-    /** 写入线程池（I/O 密集）：虚拟线程 */
+    /** 写入线程池（I/O 密集）：有界并发虚拟线程 */
     private ExecutorService writePool;
     /** 延迟索引线程池（低峰执行）：并行度 = CPU/2 */
     private ExecutorService indexPool;
-    /** SSE 推送线程池（高并发长连接）：虚拟线程 */
+    /** SSE 推送线程池（高并发长连接）：有界并发虚拟线程 */
     private ExecutorService ssePool;
-    /** 告警规则评估线程池：有界队列 + CallerRuns 背压 */
+    /** 告警规则评估线程池：有界队列 + 拒绝策略 */
     private ExecutorService alertPool;
-    /** 大屏/报表聚合线程池（DB I/O 密集）：虚拟线程，避免占用解析 CPU 池 */
+    /** 大屏/报表聚合线程池（DB I/O 密集）：有界并发虚拟线程 */
     private ExecutorService aggregatePool;
-    /** 外部通知分发线程池（webhook/短信等 I/O）：虚拟线程，避免阻塞规则评估 */
+    /** 外部通知分发线程池（webhook/短信等 I/O）：有界并发虚拟线程 */
     private ExecutorService notifyPool;
+    /** 威胁情报匹配线程池（PERF-03）：独立有界队列，避免与告警评估互相饥饿 */
+    private ExecutorService tiMatchPool;
+
+    // 虚拟线程池有界并发/队列配置（可用 application.yml 覆盖；默认值保守）
+    @Value("${audit.pool.write.max-concurrency:64}")
+    int writeMaxConcurrency = 64;
+    @Value("${audit.pool.write.queue-capacity:512}")
+    int writeQueueCapacity = 512;
+    @Value("${audit.pool.sse.max-concurrency:32}")
+    int sseMaxConcurrency = 32;
+    @Value("${audit.pool.sse.queue-capacity:256}")
+    int sseQueueCapacity = 256;
+    @Value("${audit.pool.aggregate.max-concurrency:16}")
+    int aggregateMaxConcurrency = 16;
+    @Value("${audit.pool.aggregate.queue-capacity:128}")
+    int aggregateQueueCapacity = 128;
+    @Value("${audit.pool.notify.max-concurrency:16}")
+    int notifyMaxConcurrency = 16;
+    @Value("${audit.pool.notify.queue-capacity:128}")
+    int notifyQueueCapacity = 128;
 
     @PostConstruct
     public void init() {
         parsePool = newFixed("log-parse", cores, new LinkedBlockingQueue<>(2000));
         compressPool = newFixed("log-compress", cores, new LinkedBlockingQueue<>(2000));
-        writePool = newVirtual("log-write");
+        writePool = newBoundedVirtual("write", writeMaxConcurrency, writeQueueCapacity);
         indexPool = newFixed("index-build", Math.max(2, cores / 2), new LinkedBlockingQueue<>(5000));
-        ssePool = newVirtual("sse-push");
+        ssePool = newBoundedVirtual("sse", sseMaxConcurrency, sseQueueCapacity);
         // 告警评估原为“每条日志一个虚拟线程”，流量洪峰时会瞬间创建海量线程并拖垮 Redis/DB；
         // 改为有界队列限制内存占用。队列满时由 RuleEngine 丢弃该次评估并计数，
         // 不能像采集池那样 CallerRuns 到 Netty I/O 线程上（Redis 阻塞会拖垮整个接收链路）。
         alertPool = newFixed("alert-eval", Math.max(2, cores), new LinkedBlockingQueue<>(10000),
                 new ThreadPoolExecutor.AbortPolicy());
-        // 聚合与外部通知都是 I/O 等待型任务，用虚拟线程与 CPU 池隔离：
+        // 聚合与外部通知都是 I/O 等待型任务，用有界虚拟线程与 CPU 池隔离：
         // 原实现大屏聚合挤占 parsePool，通知 webhook 挤占 alertPool，会相互拖慢。
-        aggregatePool = newVirtual("aggregate");
-        notifyPool = newVirtual("notify");
-        log.info("线程池初始化完成: CPU核数={}, 解析={}, 压缩={}, 索引={}, 告警={}, 写入/推送/聚合/通知=虚拟线程",
-                cores, cores, cores, Math.max(2, cores / 2), Math.max(2, cores));
+        aggregatePool = newBoundedVirtual("aggregate", aggregateMaxConcurrency, aggregateQueueCapacity);
+        notifyPool = newBoundedVirtual("notify", notifyMaxConcurrency, notifyQueueCapacity);
+        // 威胁情报匹配独立池：与告警/检测解耦，避免大量匹配任务占满 alertPool 造成告警饥饿
+        tiMatchPool = newFixedTracked("ti-match", "tiMatch", Math.max(2, cores / 2),
+                new LinkedBlockingQueue<>(5000));
+        log.info("线程池初始化完成: CPU核数={}, 解析={}, 压缩={}, 索引={}, 告警={}, 情报匹配={}, "
+                        + "写入/推送/聚合/通知=有界虚拟线程({}/{}/{}/{})",
+                cores, cores, cores, Math.max(2, cores / 2), Math.max(2, cores),
+                Math.max(2, cores / 2), writeMaxConcurrency, sseMaxConcurrency,
+                aggregateMaxConcurrency, notifyMaxConcurrency);
     }
 
     private ExecutorService newFixed(String name, int threads, BlockingQueue<Runnable> queue) {
@@ -84,11 +118,39 @@ public class ThreadPoolManager {
         return pool;
     }
 
-    /** JDK21 虚拟线程工厂：每个任务一个虚拟线程，高并发低成本 */
-    private ExecutorService newVirtual(String name) {
-        ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor();
+    /** 带拒绝计数的固定线程池（队列满快速拒绝并计入 metrics） */
+    private ExecutorService newFixedTracked(String name, String metricsKey, int threads,
+                                            BlockingQueue<Runnable> queue) {
+        AtomicLong rejected = new AtomicLong();
+        rejectedCounters.put(metricsKey, rejected);
+        return newFixed(name, threads, queue, (r, executor) -> {
+            rejected.incrementAndGet();
+            throw new RejectedExecutionException("线程池已饱和: " + name
+                    + " (active=" + executor.getActiveCount() + ", queue=" + executor.getQueue().size() + ")");
+        });
+    }
+
+    /**
+     * 有界并发虚拟线程池：固定并发上限 + 有界队列 + 队列满快速拒绝并计数。
+     * 虚拟线程作为工作线程，既保留低开销又避免无界创建/堆积。
+     */
+    private ExecutorService newBoundedVirtual(String name, int maxConcurrency, int queueCapacity) {
+        int max = Math.max(1, maxConcurrency);
+        int qcap = Math.max(1, queueCapacity);
+        AtomicLong rejected = new AtomicLong();
+        rejectedCounters.put(name, rejected);
+        ThreadFactory vf = Thread.ofVirtual().name(name + "-", 1).factory();
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(
+                max, max, 0L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(qcap),
+                vf,
+                (r, executor) -> {
+                    rejected.incrementAndGet();
+                    throw new RejectedExecutionException("虚拟线程池已饱和: " + name
+                            + " (active=" + executor.getActiveCount() + ", queue=" + executor.getQueue().size() + ")");
+                });
         managedPools.add(pool);
-        log.debug("创建虚拟线程池: {}", name);
+        log.debug("创建有界虚拟线程池: {} maxConcurrency={}, queueCapacity={}", name, max, qcap);
         return pool;
     }
 
@@ -100,28 +162,47 @@ public class ThreadPoolManager {
     public ExecutorService getAlertPool() { return alertPool; }
     public ExecutorService getAggregatePool() { return aggregatePool; }
     public ExecutorService getNotifyPool() { return notifyPool; }
+    /** PERF-03：威胁情报匹配独立线程池 */
+    public ExecutorService getTiMatchPool() { return tiMatchPool; }
 
-    /** 线程池监控数据 */
+    /** 线程池监控数据（active/queue/rejected 等） */
     public java.util.Map<String, Object> metrics() {
         java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
-        if (parsePool instanceof ThreadPoolExecutor p) m.put("parse", poolInfo(p));
-        if (compressPool instanceof ThreadPoolExecutor p) m.put("compress", poolInfo(p));
-        if (indexPool instanceof ThreadPoolExecutor p) m.put("index", poolInfo(p));
-        if (alertPool instanceof ThreadPoolExecutor p) m.put("alert", poolInfo(p));
+        if (parsePool instanceof ThreadPoolExecutor p) m.put("parse", poolInfo("parse", p));
+        if (compressPool instanceof ThreadPoolExecutor p) m.put("compress", poolInfo("compress", p));
+        if (indexPool instanceof ThreadPoolExecutor p) m.put("index", poolInfo("index", p));
+        if (alertPool instanceof ThreadPoolExecutor p) m.put("alert", poolInfo("alert", p));
+        if (tiMatchPool instanceof ThreadPoolExecutor p) m.put("tiMatch", poolInfo("tiMatch", p));
+        // 兼容旧字段（前端/大屏展示字符串），有界池详细指标另用 *Pool 键暴露
         m.put("write", "virtual-thread");
         m.put("sse", "virtual-thread");
         m.put("aggregate", "virtual-thread");
         m.put("notify", "virtual-thread");
+        if (writePool instanceof ThreadPoolExecutor p) m.put("writePool", poolInfo("write", p));
+        if (ssePool instanceof ThreadPoolExecutor p) m.put("ssePool", poolInfo("sse", p));
+        if (aggregatePool instanceof ThreadPoolExecutor p) m.put("aggregatePool", poolInfo("aggregate", p));
+        if (notifyPool instanceof ThreadPoolExecutor p) m.put("notifyPool", poolInfo("notify", p));
         m.put("cpuCores", cores);
         return m;
     }
 
-    private java.util.Map<String, Object> poolInfo(ThreadPoolExecutor p) {
-        return java.util.Map.of(
-                "active", p.getActiveCount(),
-                "poolSize", p.getPoolSize(),
-                "queue", p.getQueue().size(),
-                "completed", p.getCompletedTaskCount());
+    private java.util.Map<String, Object> poolInfo(String name, ThreadPoolExecutor p) {
+        java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
+        info.put("active", p.getActiveCount());
+        info.put("poolSize", p.getPoolSize());
+        info.put("queue", p.getQueue().size());
+        info.put("completed", p.getCompletedTaskCount());
+        AtomicLong rejected = rejectedCounters.get(name);
+        if (rejected != null) {
+            info.put("rejected", rejected.get());
+        }
+        return info;
+    }
+
+    /** 指定池累计拒绝次数（不存在返回 0） */
+    public long rejectedCount(String name) {
+        AtomicLong a = rejectedCounters.get(name);
+        return a == null ? 0L : a.get();
     }
 
     @PreDestroy

@@ -38,35 +38,67 @@ public final class PipeParser {
             throw new IllegalArgumentException("管道段数超限（上限 " + maxStages + "）");
         }
         List<PipeModel.Condition> search = List.of();
-        List<PipeModel.Condition> where = List.of();
+        List<PipeModel.Condition> where = new ArrayList<>();
         PipeModel.Agg agg = null;
         List<String> groupBy = List.of();
         PipeModel.Sort sort = null;
         Integer top = null;
         String topField = null;
         Integer head = null;
+        boolean searchSeen = false;
+        int lastRank = -1;
+        boolean lastWasFilter = false;
 
+        // BUG-04：严格阶段状态机
+        // search(可选/最前/一次) -> where|filter(多次) -> stats(一次) -> sort(一次) -> top(一次) -> head(一次)
         for (int s = 0; s < stages.size(); s++) {
             List<String> t = stages.get(s);
             String kind = t.get(0).toLowerCase(Locale.ROOT);
             switch (kind) {
                 case "search" -> {
-                    if (s != 0) throw new IllegalArgumentException("search 必须是第一个管道段");
+                    if (searchSeen || s != 0) {
+                        throw new IllegalArgumentException("search 必须是第一个管道段且只允许出现一次");
+                    }
+                    searchSeen = true;
                     search = conditions(t, 1);
+                    lastRank = RANK_SEARCH;
+                    lastWasFilter = false;
                 }
-                case "where" -> {
-                    if (s == 0) throw new IllegalArgumentException("where 前必须先有 search");
-                    where = conditions(t, 1);
+                case "where", "filter" -> {
+                    if (lastRank > RANK_WHERE) {
+                        throw new IllegalArgumentException(kind + " 不能出现在 stats/sort/top/head 之后");
+                    }
+                    where.addAll(conditions(t, 1));
+                    lastRank = RANK_WHERE;
+                    lastWasFilter = true;
+                }
+                case "and" -> {
+                    if (!lastWasFilter) {
+                        throw new IllegalArgumentException("and 只能跟在 where/filter 条件之后，不能作为独立段出现在开头");
+                    }
+                    if (t.size() < 2) {
+                        throw new IllegalArgumentException("and 不能作为独立段，必须跟随过滤条件");
+                    }
+                    where.addAll(conditions(t, 1));
+                    lastRank = RANK_WHERE;
+                    lastWasFilter = true;
                 }
                 case "stats" -> {
-                    if (s == 0) throw new IllegalArgumentException("stats 前必须先有 search");
                     if (agg != null) throw new IllegalArgumentException("一条管道只允许一个 stats 段");
+                    if (lastRank > RANK_STATS) {
+                        throw new IllegalArgumentException("stats 不能出现在 sort/top/head 之后（sort 必须在 stats 之后）");
+                    }
                     AggGroup parsed = parseStats(t);
                     agg = parsed.agg;
                     groupBy = parsed.groupBy;
+                    lastRank = RANK_STATS;
+                    lastWasFilter = false;
                 }
                 case "sort" -> {
-                    if (s == 0) throw new IllegalArgumentException("sort 前必须先有 search");
+                    if (sort != null) throw new IllegalArgumentException("一条管道只允许一个 sort 段");
+                    if (lastRank > RANK_SORT) {
+                        throw new IllegalArgumentException("sort 不能出现在 top/head 之后");
+                    }
                     if (t.size() < 2 || t.size() > 3) throw new IllegalArgumentException("sort 用法: sort <字段> [asc|desc]");
                     String field = pseudoOrField(t.get(1));
                     boolean desc = t.size() == 3 && "desc".equalsIgnoreCase(t.get(2));
@@ -74,37 +106,55 @@ public final class PipeParser {
                         throw new IllegalArgumentException("sort 方向只能是 asc 或 desc");
                     }
                     sort = new PipeModel.Sort(field, desc);
+                    lastRank = RANK_SORT;
+                    lastWasFilter = false;
                 }
                 case "top" -> {
-                    if (s == 0) throw new IllegalArgumentException("top 前必须先有 search");
+                    if (top != null) throw new IllegalArgumentException("一条管道只允许一个 top 段");
+                    if (lastRank > RANK_TOP) {
+                        throw new IllegalArgumentException("top 不能出现在 head 之后");
+                    }
                     if (t.size() != 4 || !"by".equalsIgnoreCase(t.get(2))) {
                         throw new IllegalArgumentException("top 用法: top <N> by <字段>");
                     }
                     top = parseLimit(t.get(1), "top");
                     topField = pseudoOrField(t.get(3));
+                    lastRank = RANK_TOP;
+                    lastWasFilter = false;
                 }
                 case "head" -> {
-                    if (s == 0) throw new IllegalArgumentException("head 前必须先有 search");
+                    if (head != null) throw new IllegalArgumentException("一条管道只允许一个 head 段");
                     if (t.size() != 2) throw new IllegalArgumentException("head 用法: head <N>");
                     head = parseLimit(t.get(1), "head");
+                    lastRank = RANK_HEAD;
+                    lastWasFilter = false;
                 }
                 default -> throw new IllegalArgumentException("不支持的管道段: " + t.get(0));
             }
         }
-        if (search.isEmpty()) {
-            throw new IllegalArgumentException("search 段至少需要 1 个条件（例如 search threatLevel>=4）");
+        if (search.isEmpty() && where.isEmpty()) {
+            throw new IllegalArgumentException("管道至少需要 1 个过滤条件（例如 search threatLevel>=4）");
         }
-        return new PipeModel.Query(search, where, agg, groupBy, sort, top, head, topField);
+        return new PipeModel.Query(search, List.copyOf(where), agg, groupBy, sort, top, head, topField);
     }
+
+    private static final int RANK_SEARCH = 0;
+    private static final int RANK_WHERE = 1;
+    private static final int RANK_STATS = 2;
+    private static final int RANK_SORT = 3;
+    private static final int RANK_TOP = 4;
+    private static final int RANK_HEAD = 5;
 
     private List<PipeModel.Condition> conditions(List<String> tokens, int from) {
         int i = from;
         List<PipeModel.Condition> out = new ArrayList<>();
+        if (i < tokens.size() && "and".equalsIgnoreCase(tokens.get(i))) {
+            throw new IllegalArgumentException("and 只能出现在过滤条件之间，不能作为条件段开头");
+        }
         while (i < tokens.size()) {
             String token = tokens.get(i);
             if ("and".equalsIgnoreCase(token)) {
-                i++;
-                continue;
+                throw new IllegalArgumentException("and 只能出现在过滤条件之间");
             }
             if (i + 2 >= tokens.size()) {
                 throw new IllegalArgumentException("条件不完整，应为 <字段><操作符><值>: " + token);
@@ -116,6 +166,12 @@ public final class PipeParser {
             i += 3;
             if (out.size() > 10) {
                 throw new IllegalArgumentException("单个管道段条件过多（上限 10）");
+            }
+            if (i < tokens.size() && "and".equalsIgnoreCase(tokens.get(i))) {
+                i++;
+                if (i >= tokens.size()) {
+                    throw new IllegalArgumentException("and 后缺少过滤条件");
+                }
             }
         }
         if (out.isEmpty()) {

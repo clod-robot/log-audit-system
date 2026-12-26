@@ -8,13 +8,15 @@
     <result column="pipe_query" property="pipeQuery"/>
     <result column="query_json" property="queryJson"/>
     <result column="created_by" property="createdBy"/>
+    <result column="creator_scope" property="creatorScope"/>
+    <result column="node_code" property="nodeCode"/>
     <result column="create_time" property="createTime"/>
     <result column="update_time" property="updateTime"/>
     <result column="deleted" property="deleted"/>
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, name, pipe_query, query_json, created_by, create_time, update_time, deleted
+    id, name, pipe_query, query_json, created_by, creator_scope, node_code, create_time, update_time, deleted
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.SavedSearch">
@@ -25,6 +27,8 @@
       <if test="pipeQuery != null">pipe_query,</if>
       <if test="queryJson != null">query_json,</if>
       <if test="createdBy != null">created_by,</if>
+      <if test="creatorScope != null">creator_scope,</if>
+      <if test="nodeCode != null">node_code,</if>
       <if test="createTime != null">create_time,</if>
       <if test="updateTime != null">update_time,</if>
     </trim>
@@ -34,6 +38,8 @@
       <if test="pipeQuery != null">#{pipeQuery},</if>
       <if test="queryJson != null">#{queryJson},</if>
       <if test="createdBy != null">#{createdBy},</if>
+      <if test="creatorScope != null">#{creatorScope},</if>
+      <if test="nodeCode != null">#{nodeCode},</if>
       <if test="createTime != null">#{createTime},</if>
       <if test="updateTime != null">#{updateTime},</if>
     </trim>
@@ -46,6 +52,8 @@
       <if test="pipeQuery != null">pipe_query = #{pipeQuery},</if>
       <if test="queryJson != null">query_json = #{queryJson},</if>
       <if test="createdBy != null">created_by = #{createdBy},</if>
+      <if test="creatorScope != null">creator_scope = #{creatorScope},</if>
+      <if test="nodeCode != null">node_code = #{nodeCode},</if>
       <if test="createTime != null">create_time = #{createTime},</if>
       <if test="updateTime != null">update_time = #{updateTime},</if>
     </set>
@@ -65,10 +73,20 @@
     WHERE id IN <foreach collection="list" item="item" open="(" separator="," close=")">#{item}</foreach> AND deleted = 0
   </select>
 
+  <sql id="ScopeFilter">
+    <if test="denyAll">AND 1 = 0</if>
+    <if test="owner != null">AND created_by = #{owner}</if>
+    <if test="nodeCode != null">AND node_code = #{nodeCode}</if>
+  </sql>
+
   <select id="selectPage" resultMap="BaseResultMap">
     SELECT <include refid="Base_Column_List"/> FROM saved_search WHERE deleted = 0
+    <include refid="ScopeFilter"/>
     ORDER BY create_time DESC, id DESC LIMIT #{offset}, #{limit}
   </select>
-  <select id="countAll" resultType="long">SELECT COUNT(*) FROM saved_search WHERE deleted = 0</select>
+  <select id="countAll" resultType="long">
+    SELECT COUNT(*) FROM saved_search WHERE deleted = 0
+    <include refid="ScopeFilter"/>
+  </select>
 
 </mapper>

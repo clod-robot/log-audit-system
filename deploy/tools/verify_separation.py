@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """三权分立功能验证：三权账号各自能做/不能做的边界 + 监督闭环。"""
-from captcha_login import login as captcha_login
+from captcha_login import login as captcha_login, get_env, require_env
 import argparse
 import json
 import sys
 import urllib.error
 import urllib.request
 
-ADMIN = ("admin", "HC4taIEpavpvpGVG")
-SYS = ("gov_sys_adm", "Sys#2024adm11")
-SEC = ("gov_sec_adm", "Sec#2024adm11")
-AUD = ("gov_aud_adm", "Aud#2024adm11")
+ADMIN = (get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD"))
+SYS = (get_env("SYS_ADMIN_USER", "gov_sys_adm"), require_env("SYS_ADMIN_PASSWORD"))
+SEC = (get_env("SEC_ADMIN_USER", "gov_sec_adm"), require_env("SEC_ADMIN_PASSWORD"))
+AUD = (get_env("AUDIT_ADMIN_USER", "gov_aud_adm"), require_env("AUDIT_ADMIN_PASSWORD"))
 
 
 def client(host):

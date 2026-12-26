@@ -17,4 +17,12 @@ public interface PipeExecutor {
 
     /** stats 聚合：返回 val（分组键）、count（条数）、metric（sum/avg/min/max 值） */
     List<Map<String, Object>> aggregate(AuditLogQuery base, PipeModel.Query pipe, int limit);
+
+    /** 下推 LIMIT/size = min(调用方上限, top N, head N)，确保 head/top 在执行前生效 */
+    static int effectiveLimit(PipeModel.Query pipe, int limit) {
+        int n = Math.max(1, limit);
+        if (pipe.top() != null) n = Math.min(n, pipe.top());
+        if (pipe.head() != null) n = Math.min(n, pipe.head());
+        return Math.max(1, n);
+    }
 }

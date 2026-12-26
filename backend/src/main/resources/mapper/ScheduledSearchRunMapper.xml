@@ -12,10 +12,11 @@
     <result column="status" property="status"/>
     <result column="error_msg" property="errorMsg"/>
     <result column="alert_id" property="alertId"/>
+    <result column="alert_date" property="alertDate"/>
   </resultMap>
 
   <sql id="Base_Column_List">
-    id, scheduled_id, saved_id, started_at, finished_at, hit_count, status, error_msg, alert_id
+    id, scheduled_id, saved_id, started_at, finished_at, hit_count, status, error_msg, alert_id, alert_date
   </sql>
 
   <insert id="insert" parameterType="com.audit.entity.ScheduledSearchRun">
@@ -30,6 +31,7 @@
       <if test="status != null">status,</if>
       <if test="errorMsg != null">error_msg,</if>
       <if test="alertId != null">alert_id,</if>
+      <if test="alertDate != null">alert_date,</if>
     </trim>
     <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
       <if test="id != null">#{id},</if>
@@ -41,6 +43,7 @@
       <if test="status != null">#{status},</if>
       <if test="errorMsg != null">#{errorMsg},</if>
       <if test="alertId != null">#{alertId},</if>
+      <if test="alertDate != null">#{alertDate},</if>
     </trim>
   </insert>
 
@@ -55,6 +58,7 @@
       <if test="status != null">status = #{status},</if>
       <if test="errorMsg != null">error_msg = #{errorMsg},</if>
       <if test="alertId != null">alert_id = #{alertId},</if>
+      <if test="alertDate != null">alert_date = #{alertDate},</if>
     </set>
     WHERE id = #{id}
   </update>
@@ -82,5 +86,9 @@
     SELECT COUNT(*) FROM scheduled_search_run
     WHERE scheduled_id = #{scheduledId} AND alert_id IS NOT NULL AND started_at &gt;= #{since}
   </select>
+
+  <delete id="deleteOlderThan">
+    DELETE FROM scheduled_search_run WHERE started_at &lt; #{cutoff} LIMIT #{limit}
+  </delete>
 
 </mapper>

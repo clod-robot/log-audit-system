@@ -1,6 +1,7 @@
 package com.audit.threatintel.parser;
 
 import com.audit.entity.ThreatIoc;
+import com.audit.threatintel.FeedParseException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -21,33 +22,41 @@ public final class TaxiiFeedParser implements FeedParser {
 
     @Override
     public List<ThreatIoc> parse(String raw, String defaultIocType, String source) {
-        if (raw == null || raw.isBlank()) return List.of();
-        try {
-            JsonNode root = JSON.readTree(raw);
-            JsonNode objects = root.get("objects");
-            if (objects == null || !objects.isArray()) return List.of();
-            List<ThreatIoc> out = new ArrayList<>();
-            for (JsonNode obj : objects) {
-                if (!"indicator".equals(txt(obj, "type"))) continue;
-                String pattern = txt(obj, "pattern");
-                if (pattern == null || pattern.isBlank()) continue;
-                Parsed p = parsePattern(pattern);
-                if (p == null) continue;
-                ThreatIoc ioc = new ThreatIoc();
-                ioc.setIocType(p.type);
-                ioc.setIocValue(p.value.toLowerCase(Locale.ROOT));
-                ioc.setConfidence(obj.has("confidence") ? clamp(obj.get("confidence").asInt(70)) : 70);
-                ioc.setSeverity(3);
-                ioc.setSource(source == null ? "taxii" : source);
-                ioc.setTags(txt(obj, "labels"));
-                ioc.setEnabled(1);
-                ioc.setCreateTime(LocalDateTime.now());
-                out.add(ioc);
-            }
-            return out;
-        } catch (Exception e) {
-            return List.of();
+        if (raw == null || raw.isBlank()) {
+            throw new FeedParseException("TAXII 情报内容为空");
         }
+        JsonNode root;
+        try {
+            root = JSON.readTree(raw);
+        } catch (Exception e) {
+            throw new FeedParseException("TAXII JSON 解析失败（格式错误或内容截断）: " + e.getMessage(), e);
+        }
+        if (root == null || root.isNull() || root.isMissingNode()) {
+            throw new FeedParseException("TAXII 解析结果为空");
+        }
+        JsonNode objects = root.get("objects");
+        if (objects == null || !objects.isArray()) {
+            throw new FeedParseException("TAXII Bundle 缺少 objects 数组");
+        }
+        List<ThreatIoc> out = new ArrayList<>();
+        for (JsonNode obj : objects) {
+            if (!"indicator".equals(txt(obj, "type"))) continue;
+            String pattern = txt(obj, "pattern");
+            if (pattern == null || pattern.isBlank()) continue;
+            Parsed p = parsePattern(pattern);
+            if (p == null) continue;
+            ThreatIoc ioc = new ThreatIoc();
+            ioc.setIocType(p.type);
+            ioc.setIocValue(p.value.toLowerCase(Locale.ROOT));
+            ioc.setConfidence(obj.has("confidence") ? clamp(obj.get("confidence").asInt(70)) : 70);
+            ioc.setSeverity(3);
+            ioc.setSource(source == null ? "taxii" : source);
+            ioc.setTags(txt(obj, "labels"));
+            ioc.setEnabled(1);
+            ioc.setCreateTime(LocalDateTime.now());
+            out.add(ioc);
+        }
+        return out;
     }
 
     private record Parsed(String type, String value) {

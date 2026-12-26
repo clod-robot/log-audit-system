@@ -145,6 +145,7 @@ import { ElMessage } from 'element-plus'
 import { authApi } from '@/api'
 import { USE_MOCK, setToken, removeToken } from '@/api/request'
 import { loadPermissions } from '@/utils/permission'
+import { configureIdleTimeout } from '@/utils/idle'
 
 const router = useRouter()
 const route = useRoute()
@@ -301,9 +302,11 @@ function refreshCaptcha() {
   }
 }
 
-/** 登录成功后的公共处理：写入令牌、加载权限、跳转 */
-async function finishLogin(token) {
+/** 登录成功后的公共处理：写入令牌、同步空闲超时配置、加载权限、跳转 */
+async function finishLogin(token, idleTimeoutMs) {
   setToken(token)
+  // UX-03：后端在登录响应下发 idleTimeoutMs 时生效并缓存，供 Layout 看门狗使用
+  if (idleTimeoutMs) configureIdleTimeout(idleTimeoutMs, { persist: true })
   ElMessage.success('登录成功')
   try { await loadPermissions(true) } catch (e) { /* 守卫会兜底加载 */ }
   router.push('/dashboard')
@@ -345,7 +348,7 @@ function handleLogin() {
           return
         }
         if (!data?.token) throw new Error('登录响应缺少令牌')
-        await finishLogin(data.token)
+        await finishLogin(data.token, data.idleTimeoutMs)
       }
     } catch (err) {
       if (!err?.response) ElMessage.error(err?.message || '登录失败')
@@ -370,7 +373,7 @@ async function handleMfaVerify() {
     const token = res?.data?.token
     if (!token) throw new Error('二次验证未返回令牌')
     mfaRequired.value = false
-    await finishLogin(token)
+    await finishLogin(token, res?.data?.idleTimeoutMs)
   } catch (err) {
     ElMessage.error(err?.response?.data?.message || err?.message || '验证失败，请重试')
     mfaCode.value = ''
@@ -423,7 +426,7 @@ async function handleMfaSetup() {
     if (!data?.token) throw new Error('绑定成功但未返回令牌')
     mfaSetupRequired.value = false
     mfaSetup.value = null
-    await finishLogin(data.token)
+    await finishLogin(data.token, data.idleTimeoutMs)
   } catch (err) {
     ElMessage.error(err?.response?.data?.message || err?.message || '绑定失败，请重试')
     mfaSetupCode.value = ''
@@ -466,7 +469,7 @@ async function handlePasswordChange() {
     pwdChangeRequired.value = false
     newPassword.value = ''
     confirmPassword.value = ''
-    await finishLogin(token)
+    await finishLogin(token, res?.data?.idleTimeoutMs)
   } catch (err) {
     ElMessage.error(err?.response?.data?.message || err?.message || '修改失败，请重试')
   } finally {

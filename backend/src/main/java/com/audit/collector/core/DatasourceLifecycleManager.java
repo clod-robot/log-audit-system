@@ -169,6 +169,7 @@ public class DatasourceLifecycleManager {
     /** 每 60 秒自愈：启用的数据源若通道缺失则重建（失败按指数退避，避免重试风暴） */
     @Scheduled(fixedDelay = 60_000L)
     public synchronized void heal() {
+        // FUN-03 角色矩阵：both（数据源适配器由当前进程按需拉起，自愈必须跟随实际运行进程）
         List<CollectDatasource> list = datasourceMapper.selectEnabled();
         for (CollectDatasource ds : list) {
             if (ds == null || ds.getId() == null) {

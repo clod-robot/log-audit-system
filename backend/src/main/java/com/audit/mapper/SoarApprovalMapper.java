@@ -30,9 +30,9 @@ public interface SoarApprovalMapper extends BaseMapper<SoarApproval> {
     /** G8 SLA 扫描：待审批且带截止时间的记录（按截止时间升序） */
     List<SoarApproval> selectPendingWithDeadline(@Param("limit") int limit);
 
-    /** G8 超时升级：CAS 延长截止时间并追加升级说明（仅 PENDING 生效） */
+    /** G8 超时升级：CAS 延长截止时间并追加升级说明（仅 PENDING 且 expire_time 未被并发修改时生效） */
     int extendExpire(@Param("id") Long id, @Param("expireTime") LocalDateTime expireTime,
-                     @Param("remark") String remark);
+                     @Param("remark") String remark, @Param("expectedExpire") LocalDateTime expectedExpire);
 
     List<Map<String, Object>> statusStats(@Param("from") LocalDateTime from);
 

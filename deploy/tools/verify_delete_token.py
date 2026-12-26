@@ -3,7 +3,7 @@
 
 （修复前：软删行占用 uk_rule_code，第二次重建即触发 1062 静默失败）
 """
-from captcha_login import login as captcha_login
+from captcha_login import login as captcha_login, get_env, require_env
 import json
 import sys
 import urllib.error
@@ -25,7 +25,7 @@ def req(method, path, token=None, body=None):
         return e.code, e.read().decode()
 
 
-tk = captcha_login("admin", "HC4taIEpavpvpGVG")
+tk = captcha_login(get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD"))
 
 fails = []
 for round_no in (1, 2, 3):

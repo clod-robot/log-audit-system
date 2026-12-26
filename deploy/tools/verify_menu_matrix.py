@@ -1,15 +1,15 @@
 # -*- coding: utf-8 -*-
 """三权分立前端菜单矩阵验证：按各账号实际权限档案计算可见菜单。"""
-from captcha_login import login as captcha_login
+from captcha_login import login as captcha_login, get_env, require_env
 import json, urllib.request, urllib.error
 
 BASE = "http://192.168.100.3:8090/api"
 
 ACCOUNTS = [
-    ("admin",        "HC4taIEpavpvpGVG"),
-    ("gov_sys_adm",  "Sys#2024adm11"),
-    ("gov_sec_adm",  "Sec#2024adm11"),
-    ("gov_aud_adm",  "Aud#2024adm11"),
+    (get_env("ADMIN_USER", "admin"),             require_env("ADMIN_PASSWORD")),
+    (get_env("SYS_ADMIN_USER", "gov_sys_adm"),   require_env("SYS_ADMIN_PASSWORD")),
+    (get_env("SEC_ADMIN_USER", "gov_sec_adm"),   require_env("SEC_ADMIN_PASSWORD")),
+    (get_env("AUDIT_ADMIN_USER", "gov_aud_adm"), require_env("AUDIT_ADMIN_PASSWORD")),
 ]
 
 def req(method, path, token=None, body=None):

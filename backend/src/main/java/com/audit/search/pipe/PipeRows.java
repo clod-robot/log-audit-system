@@ -1,5 +1,6 @@
 package com.audit.search.pipe;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -7,6 +8,29 @@ import java.util.Map;
 final class PipeRows {
 
     private PipeRows() {
+    }
+
+    /**
+     * 可携带截断标记的结果列表（ES 聚合桶预算超限时置位），
+     * 避免改动 {@link PipeExecutor} 接口签名，且每次调用独立、线程安全。
+     */
+    static final class RowList extends ArrayList<Map<String, Object>> {
+        private boolean truncated;
+
+        RowList() {
+        }
+
+        RowList(int initialCapacity) {
+            super(initialCapacity);
+        }
+
+        boolean truncated() {
+            return truncated;
+        }
+
+        void markTruncated() {
+            this.truncated = true;
+        }
     }
 
     static Map<String, Object> normalizeScan(Map<String, Object> row) {

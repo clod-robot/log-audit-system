@@ -477,6 +477,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { soarApi } from '@/api'
+import { downloadBlob } from '@/utils/csv'
 import { permStore } from '@/utils/permission'
 
 const EXEC_STATUSES = ['RUNNING', 'WAITING', 'WAITING_APPROVAL', 'SUCCEEDED', 'FAILED', 'CANCELLED']
@@ -827,18 +828,11 @@ async function removeAction(row) {
 }
 
 // ---- 导出 ----
-async function downloadBlob(promise, filename) {
+async function exportFromApi(promise, filename) {
   try {
     const res = await promise
-    const blob = res instanceof Blob ? res : new Blob([res], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    // 后端已做 CSV 公式注入防护，这里统一复用公共下载工具
+    downloadBlob(res, filename, 'text/csv;charset=utf-8')
     ElMessage.success(`已导出 ${filename}`)
   } catch (e) {
     ElMessage.error('导出失败：' + (e?.message || '请稍后重试'))
@@ -853,13 +847,13 @@ function executionFilters() {
   return params
 }
 function exportExecutions() {
-  downloadBlob(soarApi.exportExecutions(executionFilters()), 'soar-executions.csv')
+  exportFromApi(soarApi.exportExecutions(executionFilters()), 'soar-executions.csv')
 }
 function exportApprovals() {
   const params = {}
   if (aQuery.status) params.status = aQuery.status
   if (aQuery.executionId?.toString().trim()) params.executionId = aQuery.executionId.toString().trim()
-  downloadBlob(soarApi.exportApprovals(params), 'soar-approvals.csv')
+  exportFromApi(soarApi.exportApprovals(params), 'soar-approvals.csv')
 }
 
 onMounted(() => { refreshAll() })

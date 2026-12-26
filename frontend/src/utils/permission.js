@@ -13,6 +13,7 @@ export const permStore = reactive({
   role: '',
   username: '',
   dataScope: '',
+  idleTimeoutMs: 0,
   loaded: false,
   loading: null
 })
@@ -45,6 +46,8 @@ export async function loadPermissions(force = false) {
         permStore.role = d.role || ''
         permStore.username = d.username || ''
         permStore.dataScope = d.dataScope || ''
+        const idle = Number(d.idleTimeoutMs)
+        if (Number.isFinite(idle) && idle > 0) permStore.idleTimeoutMs = idle
         permStore.loaded = true
       })
       .catch(() => { /* 401 由拦截器统一处理；失败时按无权限处理，菜单裁剪到公共页 */ })
@@ -59,5 +62,6 @@ export function resetPermissions() {
   permStore.role = ''
   permStore.username = ''
   permStore.dataScope = ''
+  permStore.idleTimeoutMs = 0
   permStore.loaded = false
 }

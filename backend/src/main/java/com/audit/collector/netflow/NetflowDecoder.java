@@ -2,7 +2,6 @@ package com.audit.collector.netflow;
 
 import com.audit.collector.model.NormalizedLogEvent;
 import com.audit.concurrent.MetricsCollector;
-import lombok.RequiredArgsConstructor;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -20,7 +19,6 @@ import java.util.Map;
  * <p>所有读取都做边界检查；单报文记录数、模板字段数、字段长度均有上限；
  * 异常报文返回已解析部分并计数，不影响采集主链路。</p>
  */
-@RequiredArgsConstructor
 public final class NetflowDecoder {
 
     public static final int MAX_FIELDS_PER_TEMPLATE = 64;
@@ -30,12 +28,21 @@ public final class NetflowDecoder {
     private final NetflowTemplateRegistry templates;
     private final MetricsCollector metrics;
     private final int maxRecords;
-    private volatile int currentVersion;
 
     public NetflowDecoder(NetflowTemplateRegistry templates, MetricsCollector metrics) {
         this(templates, metrics, MAX_RECORDS_PER_DATAGRAM);
     }
 
+    public NetflowDecoder(NetflowTemplateRegistry templates, MetricsCollector metrics, int maxRecords) {
+        this.templates = templates;
+        this.metrics = metrics;
+        this.maxRecords = maxRecords > 0 ? maxRecords : MAX_RECORDS_PER_DATAGRAM;
+    }
+
+    /**
+     * 解码单个报文。版本等解析上下文全部为调用栈局部变量/参数传递，
+     * 实例无可变状态，可被多线程并发安全复用（BUG-05）。
+     */
     public List<NormalizedLogEvent> decode(byte[] packet, String exporterIp) {
         List<NormalizedLogEvent> out = new ArrayList<>();
         if (packet == null || packet.length < 4) {
@@ -44,7 +51,6 @@ public final class NetflowDecoder {
         }
         ByteBuffer buf = ByteBuffer.wrap(packet).order(ByteOrder.BIG_ENDIAN);
         int version = buf.getShort(0) & 0xFFFF;
-        currentVersion = version;
         try {
             switch (version) {
                 case 5 -> decodeV5(buf, exporterIp, out);
@@ -115,7 +121,7 @@ public final class NetflowDecoder {
             return;
         }
         int before = out.size();
-        parseFlowSets(b, exporterIp, out, sourceId, unixSecs, uptime, 0, 1);
+        parseFlowSets(b, exporterIp, out, sourceId, unixSecs, uptime, 0, 1, 9);
         decoded(out.size() - before);
     }
 
@@ -134,7 +140,7 @@ public final class NetflowDecoder {
             b.limit(Math.min(length, b.limit()));
         }
         int before = out.size();
-        parseFlowSets(b, exporterIp, out, sourceId, exportTime, 0, 2, 3);
+        parseFlowSets(b, exporterIp, out, sourceId, exportTime, 0, 2, 3, 10);
         decoded(out.size() - before);
     }
 
@@ -143,7 +149,8 @@ public final class NetflowDecoder {
      * @param optionSetId   选项模板 FlowSet ID（v9=1 / IPFIX=3），跳过
      */
     private void parseFlowSets(ByteBuffer b, String exporterIp, List<NormalizedLogEvent> out,
-                               int sourceId, long unixSecs, long uptime, int templateSetId, int optionSetId) {
+                               int sourceId, long unixSecs, long uptime, int templateSetId, int optionSetId,
+                               int version) {
         while (b.remaining() >= 4) {
             int setId = u16(b);
             int setLength = u16(b);
@@ -163,7 +170,7 @@ public final class NetflowDecoder {
                         || t.recordLength() > MAX_FIELDS_PER_TEMPLATE * MAX_FIELD_BYTES) {
                     unknownTemplate();
                 } else {
-                    parseData(b, end, t, exporterIp, out, unixSecs, uptime);
+                    parseData(b, end, t, exporterIp, out, unixSecs, uptime, version);
                 }
             }
             b.position(end);
@@ -191,8 +198,9 @@ public final class NetflowDecoder {
     }
 
     private void parseData(ByteBuffer b, int end, NetflowTemplateRegistry.Template t, String exporterIp,
-                           List<NormalizedLogEvent> out, long unixSecs, long uptime) {
+                           List<NormalizedLogEvent> out, long unixSecs, long uptime, int version) {
         int recordLen = t.recordLength();
+        boolean v9 = version == 9;
         while (b.position() + recordLen <= end && out.size() < maxRecords) {
             String src = null, dst = null;
             int srcPort = 0, dstPort = 0, proto = 0;
@@ -217,8 +225,8 @@ public final class NetflowDecoder {
                 }
             }
             if (src != null && dst != null) {
-                out.add(event(currentVersion == 9 ? "netflow-v9" : "ipfix",
-                        currentVersion == 9 ? "NetFlow v9" : "IPFIX", exporterIp, src, dst,
+                out.add(event(v9 ? "netflow-v9" : "ipfix",
+                        v9 ? "NetFlow v9" : "IPFIX", exporterIp, src, dst,
                         srcPort, dstPort, proto, packets, bytes,
                         start == null ? LocalDateTime.now() : start,
                         end2 == null ? LocalDateTime.now() : end2));

@@ -67,6 +67,8 @@ public class CloudDiscoveryService {
     /** 定时扫描到期规则（默认 30 秒检查一次） */
     @Scheduled(fixedDelay = 30_000L)
     public void scan() {
+        // FUN-03 角色矩阵：web 专属（发现规则编排与建源只由主进程执行，避免多进程重复发现）
+        if (!com.audit.utils.RoleGuard.isWeb()) return;
         List<CollectRule> rules = ruleMapper.selectEnabled();
         LocalDateTime now = LocalDateTime.now();
         for (CollectRule rule : rules) {

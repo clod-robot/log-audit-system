@@ -26,6 +26,9 @@ public interface ThreatIocMapper extends BaseMapper<ThreatIoc> {
     /** 幂等 upsert：唯一键冲突时更新置信度/严重度/来源/过期时间 */
     int upsert(ThreatIoc ioc);
 
+    /** PERF-05：批量幂等 upsert（多行 VALUES + ON DUPLICATE KEY UPDATE），减少逐条往返 */
+    int upsertBatch(@Param("list") List<ThreatIoc> iocs);
+
     /** 命中后累加计数并更新时间 */
     int incrementHit(@Param("id") Long id, @Param("time") java.time.LocalDateTime time);
 

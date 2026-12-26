@@ -3,7 +3,7 @@
 
 用法：python deploy/tools/verify_scope_e2e.py [--host 192.168.100.3:8090]
 """
-from captcha_login import login as captcha_login
+from captcha_login import login as captcha_login, get_env, require_env
 import argparse
 import json
 import sys
@@ -11,8 +11,8 @@ import time
 import urllib.error
 import urllib.request
 
-ADMIN = ("admin", "HC4taIEpavpvpGVG")
-VIEWER = ("scope_e2e_viewer", "Scope#2024e2e")
+ADMIN = (get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD"))
+VIEWER = (get_env("SCOPE_E2E_VIEWER_USER", "scope_e2e_viewer"), require_env("SCOPE_E2E_VIEWER_PASSWORD"))
 MARK = "SCOPE-E2E-" + str(int(time.time()))[-6:]
 
 

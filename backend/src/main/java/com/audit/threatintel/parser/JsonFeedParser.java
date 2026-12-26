@@ -1,6 +1,7 @@
 package com.audit.threatintel.parser;
 
 import com.audit.entity.ThreatIoc;
+import com.audit.threatintel.FeedParseException;
 import com.audit.threatintel.IocNormalizer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,25 +36,43 @@ public class JsonFeedParser implements FeedParser {
 
     @Override
     public List<ThreatIoc> parse(String raw, String defaultIocType, String source) {
-        List<ThreatIoc> out = new ArrayList<>();
-        if (raw == null || raw.isBlank()) return out;
+        if (raw == null || raw.isBlank()) {
+            throw new FeedParseException("JSON 情报内容为空");
+        }
         JsonNode root;
         try {
             root = JSON.readTree(raw);
         } catch (Exception e) {
-            return out;
+            throw new FeedParseException("JSON 解析失败（格式错误或内容截断）: " + e.getMessage(), e);
         }
-        if (root == null) return out;
+        if (root == null || root.isNull() || root.isMissingNode()) {
+            throw new FeedParseException("JSON 解析结果为空");
+        }
 
+        List<ThreatIoc> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         if (root.has("results")) {
-            parseOtx(root.get("results"), source, out, seen);
+            JsonNode results = root.get("results");
+            if (!results.isArray()) {
+                throw new FeedParseException("JSON 字段 results 应为数组");
+            }
+            parseOtx(results, source, out, seen);
         } else if (root.has("objects")) {
-            parseStix(root.get("objects"), source, out, seen);
+            JsonNode objects = root.get("objects");
+            if (!objects.isArray()) {
+                throw new FeedParseException("JSON 字段 objects 应为数组");
+            }
+            parseStix(objects, source, out, seen);
         } else if (root.has("vulnerabilities")) {
-            parseKev(root.get("vulnerabilities"), source, out, seen);
+            JsonNode vulns = root.get("vulnerabilities");
+            if (!vulns.isArray()) {
+                throw new FeedParseException("JSON 字段 vulnerabilities 应为数组");
+            }
+            parseKev(vulns, source, out, seen);
         } else if (root.isArray()) {
             parseGenericArray(root, defaultIocType, source, out, seen);
+        } else {
+            throw new FeedParseException("非预期的 JSON 情报结构（缺少 results/objects/vulnerabilities 或数组根节点）");
         }
         return out;
     }

@@ -158,6 +158,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { forensicApi, normalizerApi } from '@/api'
+import { downloadBlob } from '@/utils/csv'
 
 const query = reactive({ keyword: '', sourceIp: '', destIp: '', userName: '', hostName: '',
   eventCategory: '', eventName: '', logType: '', threatLevel: null, minRisk: null })
@@ -254,13 +255,8 @@ async function exportCsv() {
   exporting.value = true
   try {
     const res = await forensicApi.export({ query: buildQuery(), limit: 10000 })
-    const blob = res instanceof Blob ? res : new Blob([res])
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `forensic-evidence-${Date.now()}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
+    // 后端已做 CSV 公式注入防护，这里统一复用公共下载工具
+    downloadBlob(res, `forensic-evidence-${Date.now()}.csv`, 'text/csv;charset=utf-8')
     ElMessage.success('取证 CSV 已导出（最多10000条）')
   } finally { exporting.value = false }
 }

@@ -96,4 +96,23 @@ class PipeEngineTest {
         assertEquals(0, r.rows().size());
         verify(executor).scan(any(), any(), anyInt());
     }
+
+    @Test
+    void topAndHeadLimitsArePushedToExecutor() {
+        when(executor.aggregate(any(), any(), anyInt())).thenReturn(List.of(
+                Map.of("field", "a", "count", 1L), Map.of("field", "b", "count", 9L)));
+        // cap=2，top=1，head=3 -> 下推 limit = min(2, 1, 3) = 1
+        engine.execute("search threatLevel=4 | stats count by userName | top 1 by count | head 3", Map.of());
+        verify(executor).aggregate(any(), any(), eq(1));
+    }
+
+    @Test
+    void propagatesExecutorTruncatedFlag() {
+        PipeRows.RowList rows = new PipeRows.RowList();
+        rows.add(Map.of("field", "a", "count", 1L));
+        rows.markTruncated();
+        when(executor.aggregate(any(), any(), anyInt())).thenReturn(rows);
+        PipeModel.Result r = engine.execute("search threatLevel=4 | stats count by sourceIp", Map.of());
+        assertTrue(r.truncated(), "ES 聚合桶预算超限的 truncated 标记应透传到 Result");
+    }
 }

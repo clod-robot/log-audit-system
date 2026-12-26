@@ -1,7 +1,12 @@
 package com.audit.search;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * 检索引擎配置（前缀 audit.search）。
@@ -9,28 +14,39 @@ import org.springframework.stereotype.Component;
  * <p>版本切换的唯一开关是 {@code engine}；ES 相关参数仅在 engine=elasticsearch 时使用。
  * 设计成单一配置类，两个版本共用同一份 application.yml，靠环境变量覆盖。</p>
  */
+@Validated
 @Component
 @ConfigurationProperties(prefix = "audit.search")
 public class SearchProperties {
 
     /** 引擎：mysql（版本A，默认） / elasticsearch（版本B） */
+    @NotBlank(message = "audit.search.engine 不能为空")
+    @Pattern(regexp = "(?i)^(mysql|elasticsearch)$", message = "audit.search.engine 仅支持 mysql / elasticsearch")
     private String engine = "mysql";
 
     /** ES 连接地址（host:port），支持逗号分隔多个节点 */
+    @NotBlank(message = "audit.search.es-hosts 不能为空")
     private String esHosts = "localhost:9200";
     /** ES scheme：http / https */
+    @Pattern(regexp = "(?i)^(http|https)$", message = "audit.search.es-scheme 仅支持 http / https")
     private String esScheme = "http";
     /** ES 用户名（开启 xpack.security 时必填） */
     private String esUsername = "";
     /** ES 密码 */
     private String esPassword = "";
     /** ES 索引名（别名）：检索/写入统一走该别名，物理索引命名为 {别名}-{analyzer}-{时间戳} */
+    @NotBlank(message = "audit.search.es-index 不能为空")
     private String esIndex = "audit-log-fulltext";
     /** ES 中文分词器：ngram（默认，无需插件）/ ik_smart / ik_max_word（后两者需 ES 安装 analysis-ik） */
+    @Pattern(regexp = "(?i)^(ngram|ik_smart|ik_max_word)$", message = "audit.search.es-analyzer 仅支持 ngram / ik_smart / ik_max_word")
     private String esAnalyzer = "ngram";
     /** ES 批量写批次大小 */
+    @Min(value = 1, message = "audit.search.es-bulk-size 必须 >= 1")
+    @Max(value = 10000, message = "audit.search.es-bulk-size 不能超过 10000")
     private int esBulkSize = 500;
     /** ES 连接/ socket 超时（毫秒） */
+    @Min(value = 100, message = "audit.search.es-timeout-ms 必须 >= 100")
+    @Max(value = 600000, message = "audit.search.es-timeout-ms 不能超过 600000")
     private int esTimeoutMs = 5000;
     /** ES 写入失败是否影响主流程：默认 false（异步尽力而为，失败仅告警） */
     private boolean esFailFast = false;
@@ -40,12 +56,19 @@ public class SearchProperties {
 
     // ===== P1 单节点保守配置：按周索引 + 分片/副本 + ILM =====
     /** 每个周索引的主分片数。单节点保守默认 3（每周约 133GB / 3 ≈ 44GB/片，落在 ES 推荐 30~50GB） */
+    @Min(value = 1, message = "audit.search.es-shards 必须 >= 1")
+    @Max(value = 1024, message = "audit.search.es-shards 不能超过 1024")
     private int esShards = 3;
     /** 副本数。单节点无副本意义，默认 0；多节点可设 1 做高可用（磁盘翻倍） */
+    @Min(value = 0, message = "audit.search.es-replicas 不能为负数")
+    @Max(value = 100, message = "audit.search.es-replicas 不能超过 100")
     private int esReplicas = 0;
     /** 索引粒度：week（默认，52 索引/年）/ month（12 索引/年）。仅影响新建索引命名 */
+    @Pattern(regexp = "(?i)^(week|month)$", message = "audit.search.es-index-granularity 仅支持 week / month")
     private String esIndexGranularity = "week";
     /** 日志保留天数，交给 ILM delete 阶段按索引创建时间清理；默认 365（合规 ≥180 天） */
+    @Min(value = 1, message = "audit.search.es-retention-days 必须 >= 1")
+    @Max(value = 36500, message = "audit.search.es-retention-days 不能超过 36500")
     private int esRetentionDays = 365;
     /** 是否创建并绑定 ILM 生命周期策略（hot + delete 两阶段，单节点不做跨介质 allocate） */
     private boolean esIlmEnabled = true;
@@ -58,14 +81,23 @@ public class SearchProperties {
     /** 是否按查询时间范围裁剪候选周索引（true 时只查询命中周索引；false 回退整别名，一键回滚） */
     private boolean esPruneIndices = true;
     /** 单次检索精确统计总数上限（ES track_total_hits）：防止亿级范围做全量计数 */
+    @Min(value = 1, message = "audit.search.es-track-total-hits 必须 >= 1")
+    @Max(value = 100000000, message = "audit.search.es-track-total-hits 不能超过 100000000")
     private int esTrackTotalHits = 10000;
     /** 深分页保护窗口（from+size 上限），对齐 ES index.max_result_window 默认 10000 */
+    @Min(value = 1, message = "audit.search.es-max-result-window 必须 >= 1")
+    @Max(value = 1000000, message = "audit.search.es-max-result-window 不能超过 1000000")
     private int esMaxResultWindow = 10000;
     /** 慢查询阈值（毫秒）：超过则计入 slow 指标并打 WARN 日志 */
+    @Min(value = 1, message = "audit.search.es-slow-query-ms 必须 >= 1")
+    @Max(value = 600000, message = "audit.search.es-slow-query-ms 不能超过 600000")
     private long esSlowQueryMs = 1000;
     /** 新建索引 mapping 字段数上限（index.mapping.total_fields.limit），防字段爆炸 */
+    @Min(value = 1, message = "audit.search.es-total-fields-limit 必须 >= 1")
+    @Max(value = 10000, message = "audit.search.es-total-fields-limit 不能超过 10000")
     private int esTotalFieldsLimit = 200;
     /** 新建索引 ES 侧 search slowlog 阈值（index.search.slowlog.threshold.query.warn） */
+    @Pattern(regexp = "^\\d+(ms|s|m|h|d)?$", message = "audit.search.es-slowlog-query-warn 格式应为 数字+ms/s/m/h/d")
     private String esSlowlogQueryWarn = "2s";
 
     public boolean isEsPruneIndices() {
@@ -265,17 +297,31 @@ public class SearchProperties {
 
     // ===== R5 类 SPL 管道与定时检索 =====
     /** 管道语句最大字符数 */
+    @Min(value = 1, message = "audit.search.pipe-max-length 必须 >= 1")
+    @Max(value = 1000000, message = "audit.search.pipe-max-length 不能超过 1000000")
     private int pipeMaxLength = 4000;
     /** 管道最大段数 */
+    @Min(value = 1, message = "audit.search.pipe-max-stages 必须 >= 1")
+    @Max(value = 100, message = "audit.search.pipe-max-stages 不能超过 100")
     private int pipeMaxStages = 8;
     /** 单次管道扫描/分组的最大行数 */
+    @Min(value = 1, message = "audit.search.pipe-max-rows 必须 >= 1")
+    @Max(value = 1000000, message = "audit.search.pipe-max-rows 不能超过 1000000")
     private int pipeMaxRows = 1000;
     /** 单次管道最大时间范围（天）；未传时间时按该天数回溯 */
+    @Min(value = 1, message = "audit.search.pipe-max-range-days 必须 >= 1")
+    @Max(value = 3650, message = "audit.search.pipe-max-range-days 不能超过 3650")
     private int pipeMaxRangeDays = 90;
     /** 定时检索扫描开关（仅 web 进程生效） */
     private boolean scheduleEnabled = true;
     /** 定时检索轮询间隔（毫秒） */
+    @Min(value = 100, message = "audit.search.schedule.poll-ms 必须 >= 100")
+    @Max(value = 3600000, message = "audit.search.schedule.poll-ms 不能超过 3600000")
     private long schedulePollMs = 30000;
+    /** REL-06：定时检索执行留痕保留天数（<=0 不清理） */
+    @Min(value = 0, message = "audit.search.schedule-run-retention-days 不能为负数")
+    @Max(value = 36500, message = "audit.search.schedule-run-retention-days 不能超过 36500")
+    private int scheduleRunRetentionDays = 90;
 
     public int getPipeMaxLength() { return pipeMaxLength; }
     public void setPipeMaxLength(int pipeMaxLength) { this.pipeMaxLength = pipeMaxLength; }
@@ -289,6 +335,8 @@ public class SearchProperties {
     public void setScheduleEnabled(boolean scheduleEnabled) { this.scheduleEnabled = scheduleEnabled; }
     public long getSchedulePollMs() { return schedulePollMs; }
     public void setSchedulePollMs(long schedulePollMs) { this.schedulePollMs = schedulePollMs; }
+    public int getScheduleRunRetentionDays() { return scheduleRunRetentionDays; }
+    public void setScheduleRunRetentionDays(int scheduleRunRetentionDays) { this.scheduleRunRetentionDays = scheduleRunRetentionDays; }
 
     public boolean isElasticsearch() {
         return "elasticsearch".equalsIgnoreCase(engine);

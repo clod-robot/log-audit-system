@@ -37,6 +37,29 @@ done
 
 log() { [[ $QUIET -eq 1 ]] || echo "$@"; }
 
+die() {
+    echo "[FATAL] $*" >&2
+    exit 2
+}
+
+# 合法主机名/域名（仅字母数字、连字符、点；至少两个标签）
+is_domain() {
+    local d="$1"
+    [[ ${#d} -ge 3 && ${#d} -le 253 ]] || return 1
+    [[ "$d" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$ ]]
+}
+
+# 合法 IPv4 地址（resolve_host 返回的 A 记录）
+is_ipv4() {
+    local ip="$1" o1 o2 o3 o4 o
+    [[ "$ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || return 1
+    IFS=. read -r o1 o2 o3 o4 <<< "$ip"
+    for o in "$o1" "$o2" "$o3" "$o4"; do
+        (( 10#$o <= 255 )) || return 1
+    done
+    return 0
+}
+
 # 判断 IP 是否为"禁止加入白名单"的地址（与 OutboundUrlGuard.isForbidden 同语义）
 is_forbidden_ip() {
     local ip="$1"
@@ -69,6 +92,14 @@ if [[ -z "$DOMAINS" ]]; then
     exit 0
 fi
 
+# 执行任何命令前先校验配置，非法值直接退出
+[[ "${IPSET_V4:-}" =~ ^[A-Za-z0-9_.-]{1,31}$ ]] || die "IPSET_V4 非法: ${IPSET_V4:-<空>}"
+[[ "${MAX_ELEM:-65536}" =~ ^[0-9]+$ ]] || die "MAX_ELEM 非法: ${MAX_ELEM:-<空>}"
+[[ "${IPSET:-ipset}" =~ ^[A-Za-z0-9_./-]+$ ]] || die "IPSET_BIN 非法: ${IPSET:-<空>}"
+for d in $DOMAINS; do
+    is_domain "$d" || die "ALLOWED_DOMAINS 含非法域名: $d"
+done
+
 if [[ $DRY -eq 1 ]]; then
     echo "[DRY-RUN] 将解析并加入 ipset $IPSET_V4 的域名:"
     for d in $DOMAINS; do echo "  - $d"; done
@@ -90,6 +121,11 @@ for d in $DOMAINS; do
     fi
     while IFS= read -r ip; do
         [[ -z "$ip" ]] && continue
+        if ! is_ipv4 "$ip"; then
+            log "[WARN] 域名 $d 解析到非法 IPv4 地址 $ip，已忽略"
+            skipped=$((skipped+1))
+            continue
+        fi
         if is_forbidden_ip "$ip"; then
             log "[WARN] 域名 $d 解析到受限地址 $ip，已忽略（防 DNS 劫持投毒白名单）"
             skipped=$((skipped+1))

@@ -105,6 +105,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as echarts from 'echarts'
 import { customReportApi } from '@/api'
+import { downloadBlob } from '@/utils/csv'
 
 const dict = ref({ datasources: [], fields: {}, metrics: {}, charts: [] })
 const reports = ref([])
@@ -184,10 +185,7 @@ async function remove(id) {
 async function download(format) {
   try {
     const blob = format === 'csv' ? await customReportApi.exportCsv(payload()) : await customReportApi.exportWord(payload())
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a'); a.href = url
-    a.download = `${form.reportName || '自定义报表'}.${format}`
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    downloadBlob(blob, `${form.reportName || '自定义报表'}.${format}`)
   } catch (e) {
     const data = e?.response?.data
     let msg = '导出失败'

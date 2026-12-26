@@ -41,8 +41,30 @@ class ExternalFeedParserTest {
     }
 
     @Test
-    void malformedPayloadReturnsNoIocs() {
-        assertTrue(new MispFeedParser().parse("not json", null, "misp").isEmpty());
-        assertTrue(new TaxiiFeedParser().parse("{}", null, "taxii").isEmpty());
+    void malformedOrUnexpectedStructureThrowsParseException() {
+        assertThrows(com.audit.threatintel.FeedParseException.class,
+                () -> new MispFeedParser().parse("not json", null, "misp"));
+        assertThrows(com.audit.threatintel.FeedParseException.class,
+                () -> new MispFeedParser().parse("{}", null, "misp"));
+        assertThrows(com.audit.threatintel.FeedParseException.class,
+                () -> new TaxiiFeedParser().parse("{}", null, "taxii"));
+        assertThrows(com.audit.threatintel.FeedParseException.class,
+                () -> new TaxiiFeedParser().parse("not json", null, "taxii"));
+    }
+
+    @Test
+    void validEmptyStructuresReturnEmptyList() {
+        assertTrue(new MispFeedParser().parse("{\"Event\":{\"Attribute\":[]}}", null, "misp").isEmpty());
+        assertTrue(new TaxiiFeedParser().parse("{\"objects\":[]}", null, "taxii").isEmpty());
+    }
+
+    @Test
+    void parsesMispResponseArray() {
+        String raw = "{\"response\":[{\"Event\":{\"threat_level_id\":2,\"Attribute\":["
+                + "{\"type\":\"ip-dst\",\"value\":\"198.51.100.9\"}]}}]}";
+        List<ThreatIoc> iocs = new MispFeedParser().parse(raw, null, "misp");
+        assertEquals(1, iocs.size());
+        assertEquals("198.51.100.9", iocs.get(0).getIocValue());
+        assertEquals(80, iocs.get(0).getConfidence());
     }
 }

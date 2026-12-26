@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """验证接入协议改造：协议接口返回端口/接入方式，端口修改接口可持久化并回读。"""
 import json
-from captcha_login import login, api
+from captcha_login import login, api, get_env, require_env
 
 BASE = "http://192.168.100.3:8090/api"
-USER, PASS = "admin", "HC4taIEpavpvpGVG"
+USER, PASS = get_env("ADMIN_USER", "admin"), require_env("ADMIN_PASSWORD")
 
 token = login(USER, PASS, base=BASE)
 print("登录成功, token 长度:", len(token))

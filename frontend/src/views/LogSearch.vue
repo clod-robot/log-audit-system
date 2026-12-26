@@ -279,6 +279,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { logApi, pipeApi, savedSearchApi } from '@/api'
+import { downloadCsv } from '@/utils/csv'
 
 const logTypes = ['syslog', 'snmp_trap', 'file', 'agent', 'database', 'web']
 const levels = [
@@ -444,15 +445,8 @@ function exportLogs() {
     parseText(r.parseStatus), r.parserName,
     String(r.rawMessage || '').replace(/[\r\n]+/g, ' ')
   ])
-  const csv = '\uFEFF' + [header, ...rows]
-    .map(cols => cols.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
-    .join('\r\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `audit-logs-${Date.now()}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  // SEC-07：统一走公共 CSV 工具（公式注入中和 / 引号转义 / 换行规范 / 长度上限 / BOM）
+  downloadCsv(rows, `audit-logs-${Date.now()}.csv`, { headers: header, bom: true })
   ElMessage.success(`已导出当前页 ${tableData.value.length} 条日志`)
 }
 onMounted(fetchLogs)

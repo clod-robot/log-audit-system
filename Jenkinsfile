@@ -50,7 +50,19 @@ exit /b 0
       }
     }
 
-    stage('02 质量闸门') {
+    stage('02 密钥扫描') {
+      steps {
+        bat label: 'secret scan（硬编码凭据与危险模式阻断）',
+          script: '''
+@echo off
+python deploy/secret_scan.py
+if errorlevel 1 exit /b 1
+exit /b 0
+'''
+      }
+    }
+
+    stage('03 质量闸门') {
       steps {
         bat label: 'Mapper 绑定校验 / 禁用 MyBatis-Plus',
           script: '''
@@ -69,7 +81,7 @@ exit /b 0
       }
     }
 
-    stage('03 后端构建') {
+    stage('04 后端构建') {
       when { expression { return !params.DO_DEPLOY } }
       steps {
         bat label: 'mvn clean package',
@@ -86,7 +98,7 @@ if errorlevel 1 exit /b 1
       }
     }
 
-    stage('04 前端构建') {
+    stage('05 前端构建') {
       when { expression { return !params.DO_DEPLOY } }
       steps {
         bat label: 'npm 依赖安装 + vite build',
@@ -106,7 +118,7 @@ if errorlevel 1 exit /b 1
       }
     }
 
-    stage('05 制品校验') {
+    stage('06 制品校验') {
       when { expression { return !params.DO_DEPLOY } }
       steps {
         bat label: 'SHA-256 清单',
@@ -119,7 +131,7 @@ exit /b 0
       }
     }
 
-    stage('06 全链路部署') {
+    stage('07 全链路部署') {
       when { expression { return params.DO_DEPLOY } }
       steps {
         bat label: 'deploy/cicd_run.sh 全链路',

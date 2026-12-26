@@ -26,7 +26,16 @@ public class MysqlPipeExecutor implements PipeExecutor {
 
     @Override
     public List<Map<String, Object>> scan(AuditLogQuery base, PipeModel.Query pipe, int limit) {
-        List<Map<String, Object>> rows = auditLogMapper.pipeScan(base, pipe.allFilters(), limit);
+        // BUG-03：sort/top 下推为白名单列 ORDER BY，limit 已由 PipeEngine 收敛为 min(pipeMaxRows, head/top N)
+        String sortField = null;
+        boolean sortDesc = true;
+        PipeModel.Sort effective = effectiveSort(pipe);
+        if (effective != null && PipeFieldCatalog.names().contains(effective.field())) {
+            sortField = effective.field();
+            sortDesc = effective.desc();
+        }
+        List<PipeModel.Condition> filters = new PipeFilterList(pipe.allFilters(), sortField, sortDesc);
+        List<Map<String, Object>> rows = auditLogMapper.pipeScan(base, filters, PipeExecutor.effectiveLimit(pipe, limit));
         List<Map<String, Object>> out = new ArrayList<>();
         if (rows != null) {
             for (Map<String, Object> row : rows) out.add(PipeRows.normalizeScan(row));
@@ -37,8 +46,17 @@ public class MysqlPipeExecutor implements PipeExecutor {
     @Override
     public List<Map<String, Object>> aggregate(AuditLogQuery base, PipeModel.Query pipe, int limit) {
         PipeModel.Agg agg = pipe.agg();
+        // BUG-03：stats 的 sort/top 映射到聚合列别名（count->cnt / metric->metric / field->val）
+        String sortField = null;
+        boolean sortDesc = true;
+        PipeModel.Sort effective = effectiveSort(pipe);
+        if (effective != null && isAggregateSortKey(effective.field())) {
+            sortField = effective.field();
+            sortDesc = effective.desc();
+        }
+        List<PipeModel.Condition> filters = new PipeFilterList(pipe.allFilters(), sortField, sortDesc);
         List<Map<String, Object>> rows = auditLogMapper.pipeAggregate(
-                base, pipe.allFilters(), pipe.groupBy(), agg.func(), agg.field(), limit);
+                base, filters, pipe.groupBy(), agg.func(), agg.field(), PipeExecutor.effectiveLimit(pipe, limit));
         List<Map<String, Object>> out = new ArrayList<>();
         if (rows != null) {
             for (Map<String, Object> row : rows) {
@@ -46,6 +64,18 @@ public class MysqlPipeExecutor implements PipeExecutor {
             }
         }
         return out;
+    }
+
+    /** top N by 字段 等价于按该字段降序排序后取前 N；与 top 同时存在时 top 的排序覆盖 sort */
+    private static PipeModel.Sort effectiveSort(PipeModel.Query pipe) {
+        if (pipe.top() != null) {
+            return new PipeModel.Sort(pipe.topField(), true);
+        }
+        return pipe.sort();
+    }
+
+    private static boolean isAggregateSortKey(String field) {
+        return "count".equals(field) || "metric".equals(field) || "field".equals(field);
     }
 
 }

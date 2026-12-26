@@ -138,6 +138,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'
 import { reportHubApi } from '@/api'
+import { downloadBlob } from '@/utils/csv'
 
 const LEVEL_NAMES = { 5:'严重(5级)', 4:'高危(4级)', 3:'中危(3级)', 2:'低危(2级)', 1:'信息(1级)' }
 const facets = ref({ standards: [], types: [], periods: [], scopes: [] })
@@ -223,11 +224,7 @@ async function exportReport(format) {
   exporting.value = true
   try {
     const blob = format === 'pdf' ? await reportHubApi.exportPdf(payload()) : await reportHubApi.exportWord(payload())
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `${currentTemplate.value?.templateName || '报表'}-${fmtDay(new Date())}.${format}`
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+    downloadBlob(blob, `${currentTemplate.value?.templateName || '报表'}-${fmtDay(new Date())}.${format}`)
     ElMessage.success(`${format.toUpperCase()} 已生成`)
     loadRecords()
   } catch (e) {

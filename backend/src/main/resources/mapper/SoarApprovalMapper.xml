@@ -163,8 +163,9 @@
 
   <update id="extendExpire">
     UPDATE soar_approval SET expire_time = #{expireTime},
-      decide_remark = CONCAT(IFNULL(decide_remark, ''), #{remark})
-    WHERE id = #{id} AND deleted = 0 AND status = 'PENDING'
+      decide_remark = CONCAT(IFNULL(decide_remark, ''), #{remark}),
+      update_time = NOW()
+    WHERE id = #{id} AND deleted = 0 AND status = 'PENDING' AND expire_time = #{expectedExpire}
   </update>
 
   <update id="logicalDeleteByExecutionIds">

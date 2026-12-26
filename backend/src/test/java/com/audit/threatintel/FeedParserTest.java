@@ -57,8 +57,16 @@ class FeedParserTest {
     }
 
     @Test
-    void malformedJsonReturnsEmpty() {
-        assertTrue(json.parse("{not json", "ip", "x").isEmpty());
+    void malformedJsonThrowsParseException() {
+        assertThrows(FeedParseException.class, () -> json.parse("{not json", "ip", "x"));
+        assertThrows(FeedParseException.class, () -> json.parse("{\"unexpected\":1}", "ip", "x"));
+        assertThrows(FeedParseException.class, () -> json.parse("", "ip", "x"));
+    }
+
+    @Test
+    void validEmptyStructureReturnsEmptyList() {
+        assertTrue(json.parse("{\"results\":[]}", "ip", "x").isEmpty());
+        assertTrue(json.parse("[]", "ip", "x").isEmpty());
     }
 
     @Test

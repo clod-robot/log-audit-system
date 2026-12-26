@@ -3,22 +3,24 @@
 
 用法：python deploy/tools/regress_all.py [--host 192.168.100.3:8090]
 """
-from captcha_login import login as captcha_login
+from captcha_login import login as captcha_login, get_env, require_env
 import argparse
 import json
 import sys
 import urllib.error
 import urllib.request
 
-ADMIN = ("admin", "HC4taIEpavpvpGVG")
+ADMIN_USER = get_env("ADMIN_USER", "admin")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="192.168.100.3:8090")
-    ap.add_argument("--user", default=ADMIN[0])
-    ap.add_argument("--password", default=ADMIN[1])
+    ap.add_argument("--user", default=ADMIN_USER)
+    ap.add_argument("--password", default=None)
     args = ap.parse_args()
+    if not args.password:
+        args.password = require_env("ADMIN_PASSWORD")
     base = f"http://{args.host}/api"
 
     def req(method, path, token=None, body=None, timeout=25):

@@ -89,7 +89,21 @@ public class IngestPipeline {
             try {
                 poolManager.getWritePool().submit(() -> {
                     try {
-                        logProducer.send(topic, rawKey, event.toRawMap());
+                        // REL-02：发送成功回调里才累加已发送计数，失败计入失败指标/告警
+                        var future = logProducer.send(topic, rawKey, event.toRawMap());
+                        if (future == null) {
+                            metrics.increment("logs.raw_dropped");
+                            log.warn("原始日志通道发送未返回结果 topic={}", topic);
+                            return;
+                        }
+                        future.whenComplete((result, ex) -> {
+                            if (ex != null) {
+                                metrics.increment("logs.raw_dropped");
+                                log.warn("原始日志通道投递失败 topic={}: {}", topic, ex.getMessage());
+                            } else {
+                                metrics.increment("logs.raw_sent");
+                            }
+                        });
                     } catch (Exception e) {
                         metrics.increment("logs.raw_dropped");
                         log.warn("原始日志通道投递失败: {}", e.getMessage());
@@ -108,7 +122,8 @@ public class IngestPipeline {
         // service 内部有 enabled 开关，默认关闭时几乎零开销；重复日志也参与匹配，
         // 因为去重窗口本身会抑制重复告警。
         try {
-            poolManager.getAlertPool().submit(() -> {
+            // PERF-03：威胁情报匹配使用独立 tiMatchPool，避免与告警/检测链路共用 alertPool 造成饥饿
+            poolManager.getTiMatchPool().submit(() -> {
                 try {
                     threatIntelService.onLog(record);
                 } catch (Exception e) {

@@ -222,6 +222,7 @@ public class LogAggregator {
     /** 定时清理过期窗口（默认 30s），避免短命指纹长期占用内存 */
     @Scheduled(fixedDelay = 30_000L, initialDelay = 30_000L)
     public void sweep() {
+        // FUN-03 角色矩阵：both（聚合窗口为进程内内存态，任何接收日志的进程都需清理过期桶）
         int removed = evictExpired(System.currentTimeMillis(), windowSeconds * 1000L);
         if (removed > 0) {
             evicted.add(removed);

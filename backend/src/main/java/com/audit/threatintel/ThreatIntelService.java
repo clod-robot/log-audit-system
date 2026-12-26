@@ -11,6 +11,7 @@ import com.audit.mapper.IocHitMapper;
 import com.audit.mapper.SecurityRuleMapper;
 import com.audit.mapper.ThreatFeedMapper;
 import com.audit.mapper.ThreatIocMapper;
+import com.audit.mybatis.IdGen;
 import com.audit.security.SsrfSafeHttpClient;
 import com.audit.service.AlertService;
 import com.audit.threatintel.matcher.IocMatcher;
@@ -22,12 +23,16 @@ import com.audit.threatintel.parser.PlainListParser;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * 威胁情报服务：IOC 匹配提权、缓存刷新、情报源拉取、批量导入、命中统计与 ATT&CK 覆盖度。
@@ -58,6 +63,15 @@ public class ThreatIntelService {
     private final AlertSuppressionService suppressionService;
     /** R2 情报回溯：新 IOC 入库后对近 N 天日志回溯命中 */
     private final RetroHuntService retroHuntService;
+    /** SEC-02：鉴权头加解密与存量迁移 */
+    private final ThreatFeedSecretService feedSecretService;
+
+    /** PERF-05：IOC 批量 upsert 每批条数 */
+    private static final int IOC_BATCH_SIZE = 500;
+
+    /** BUG-08：拉取结果替换旧数据在事务内执行；单测手工构造时可为 null（直接执行） */
+    @Autowired(required = false)
+    TransactionTemplate txTemplate;
 
     private final Map<String, FeedParser> parsers = Map.of(
             "text", new PlainListParser(),
@@ -224,22 +238,74 @@ public class ThreatIntelService {
 
     /** 批量导入 IOC（手动 CSV/STIX/纯文本） */
     public int importIocs(String content, String format, String type, String source, String tactic) {
+        if (content != null && content.getBytes(StandardCharsets.UTF_8).length > props.getMaxImportBytes()) {
+            throw new IllegalArgumentException("导入内容超过上限 " + props.getMaxImportBytes() + " 字节");
+        }
         FeedParser parser = parsers.get(format == null ? "text" : format.toLowerCase(Locale.ROOT));
         if (parser == null) throw new IllegalArgumentException("不支持的导入格式: " + format);
         List<ThreatIoc> iocs = parser.parse(content, type, source == null ? "manual" : source);
-        int saved = 0;
-        for (ThreatIoc ioc : iocs) {
-            if (tactic != null && !tactic.isBlank() && AttackTactic.validTactic(tactic)) {
-                ioc.setAttackTactic(tactic);
-            }
-            try {
-                iocMapper.upsert(ioc);
-                saved++;
-            } catch (Exception e) {
-                log.debug("IOC 导入跳过: {} - {}", ioc.getIocValue(), e.getMessage());
-            }
+        return importParsedIocs(iocs, tactic);
+    }
+
+    /** PERF-05：已解析 IOC 列表去重 + 上限截断 + 分批 upsert（供外部分页客户端复用） */
+    public int importParsedIocs(List<ThreatIoc> iocs, String tactic) {
+        boolean[] truncated = {false};
+        List<ThreatIoc> prepared = prepareIocs(iocs, tactic, truncated);
+        if (truncated[0]) {
+            log.warn("IOC 导入超过单次上限 {} 条，已截断 truncated", props.getMaxIocsPerPull());
         }
+        int saved = upsertInBatches(prepared);
         refreshCache();
+        return saved;
+    }
+
+    /** HashSet 去重（O(N)）+ 归一化 + 上限截断，替代全量 list.contains 的 O(N²) 去重 */
+    private List<ThreatIoc> prepareIocs(List<ThreatIoc> raw, String tactic, boolean[] truncatedOut) {
+        if (raw == null || raw.isEmpty()) return List.of();
+        int max = Math.max(1, props.getMaxIocsPerPull());
+        Set<String> seen = new HashSet<>();
+        List<ThreatIoc> out = new ArrayList<>(Math.min(raw.size(), max));
+        boolean truncated = false;
+        for (ThreatIoc src : raw) {
+            if (src == null) continue;
+            String type = src.getIocType() == null ? null : src.getIocType().trim().toLowerCase(Locale.ROOT);
+            String value = src.getIocValue();
+            if (type == null || type.isEmpty() || value == null || value.isBlank()) continue;
+            value = "domain".equals(type) ? IocNormalizer.normalizeDomain(value) : IocNormalizer.normalize(value);
+            if (value == null || value.isEmpty()) continue;
+            if (!seen.add(type + "|" + value)) continue;
+            if (out.size() >= max) {
+                truncated = true;
+                break;
+            }
+            src.setIocType(type);
+            src.setIocValue(value);
+            if (tactic != null && !tactic.isBlank() && AttackTactic.validTactic(tactic)) {
+                src.setAttackTactic(tactic);
+            }
+            if (src.getEnabled() == null) src.setEnabled(1);
+            if (src.getConfidence() == null) src.setConfidence(50);
+            if (src.getSeverity() == null) src.setSeverity(3);
+            out.add(src);
+        }
+        if (truncatedOut != null && truncatedOut.length > 0) truncatedOut[0] = truncated;
+        return out;
+    }
+
+    /** 每 500 条一批执行多行 upsert，避免逐条 SQL 往返 */
+    private int upsertInBatches(List<ThreatIoc> iocs) {
+        if (iocs == null || iocs.isEmpty()) return 0;
+        int saved = 0;
+        for (int from = 0; from < iocs.size(); from += IOC_BATCH_SIZE) {
+            int to = Math.min(iocs.size(), from + IOC_BATCH_SIZE);
+            List<ThreatIoc> batch = new ArrayList<>(iocs.subList(from, to));
+            long[] ids = IdGen.nextIds(batch.size());
+            for (int i = 0; i < batch.size(); i++) {
+                if (batch.get(i).getId() == null) batch.get(i).setId(ids[i]);
+            }
+            iocMapper.upsertBatch(batch);
+            saved += batch.size();
+        }
         return saved;
     }
 
@@ -253,6 +319,8 @@ public class ThreatIntelService {
         if (value == null || value.isEmpty()) return false;
         ioc.setIocType(type);
         ioc.setIocValue(value);
+        if (ioc.getId() == null) ioc.setId(IdGen.nextId());
+        if (ioc.getEnabled() == null) ioc.setEnabled(1);
         iocMapper.upsert(ioc);
         refreshCache();
         // R2：新 IOC 入库后异步回溯近 N 天日志命中（失败只记日志，不影响入库）
@@ -266,8 +334,23 @@ public class ThreatIntelService {
         return true;
     }
 
-    /** 拉取单个启用的情报源（全走 SsrfSafeHttpClient） */
+    /** 拉取单个启用的情报源（全走 SsrfSafeHttpClient）；空结果默认不清空旧数据 */
     public int pullFeed(String feedCode) {
+        return pullFeed(feedCode, false);
+    }
+
+    /** 兼容别名：刷新单个情报源（默认不允许空结果清空旧数据） */
+    public int refreshFeed(String feedCode) {
+        return pullFeed(feedCode, false);
+    }
+
+    /**
+     * 拉取单个启用的情报源。
+     *
+     * <p>BUG-08：先完整拉取并解析校验，再在事务内替换旧数据；解析失败/超时/HTTP 错误均保留旧数据。
+     * 空结果默认记 SKIPPED 并保留旧数据，仅显式 {@code allowEmpty=true} 时才清空。</p>
+     */
+    public int pullFeed(String feedCode, boolean allowEmpty) {
         ThreatFeed feed = feedMapper.selectByCode(feedCode);
         if (feed == null) throw new IllegalArgumentException("情报源不存在: " + feedCode);
         if (feed.getEnabled() == null || feed.getEnabled() != 1) {
@@ -279,32 +362,61 @@ public class ThreatIntelService {
             throw new IllegalArgumentException("情报源未配置地址");
         }
         Map<String, String> headers = new HashMap<>();
-        if (feed.getAuthHeader() != null && !feed.getAuthHeader().isBlank()) {
+        feedSecretService.migrateIfPlaintext(feed);
+        String authPlain = feedSecretService.reveal(feed.getAuthHeader());
+        if (authPlain != null && !authPlain.isBlank()) {
             // 约定格式："Header-Name: value"，仅允许一个冒号分隔的安全头
-            int idx = feed.getAuthHeader().indexOf(':');
+            int idx = authPlain.indexOf(':');
             if (idx > 0) {
-                headers.put(feed.getAuthHeader().substring(0, idx).trim(),
-                        feed.getAuthHeader().substring(idx + 1).trim());
+                headers.put(authPlain.substring(0, idx).trim(),
+                        authPlain.substring(idx + 1).trim());
             }
         }
+        String sourceTag = feedCode.toLowerCase(Locale.ROOT);
         try {
             SsrfSafeHttpClient.HttpResult result = SsrfSafeHttpClient.request(
-                    feed.getFeedUrl(), "GET", null, headers, props.getPullTimeoutMs());
+                    feed.getFeedUrl(), "GET", null, headers,
+                    props.getPullTimeoutMs(), props.getMaxImportBytes());
             if (result.statusCode() < 200 || result.statusCode() >= 300) {
                 feedMapper.updatePullResult(feed.getId(), LocalDateTime.now(), "FAILED", 0);
                 throw new IllegalStateException("情报源返回 HTTP " + result.statusCode());
             }
-            // 重新拉取前按 source 清理旧数据（增量刷新），保持幂等
-            String sourceTag = feedCode.toLowerCase(Locale.ROOT);
-            iocMapper.deleteBySource(sourceTag);
             String format = feed.getFeedFormat() == null ? "text" : feed.getFeedFormat().toLowerCase(Locale.ROOT);
-            int count = importIocs(result.body(), format, feed.getIocType(), sourceTag, null);
-            feedMapper.updatePullResult(feed.getId(), LocalDateTime.now(), "OK", count);
+            FeedParser parser = parsers.get(format);
+            if (parser == null) throw new IllegalArgumentException("不支持的情报格式: " + format);
+            // 先完整解析校验：解析异常（FeedParseException）直接失败，旧数据保持不动
+            List<ThreatIoc> parsed = parser.parse(result.body(), feed.getIocType(), sourceTag);
+            boolean[] truncated = {false};
+            List<ThreatIoc> prepared = prepareIocs(parsed, null, truncated);
+            if (prepared.isEmpty() && !allowEmpty) {
+                log.info("情报源 {} 解析结果为空，保留旧数据（allowEmpty=false）", feedCode);
+                feedMapper.updatePullResult(feed.getId(), LocalDateTime.now(), "SKIPPED", 0);
+                return 0;
+            }
+            // 事务内替换旧数据：删除或写入任一步失败整体回滚，旧数据保持可用
+            Integer saved = inTx(() -> {
+                iocMapper.deleteBySource(sourceTag);
+                return upsertInBatches(prepared);
+            });
+            int count = saved == null ? 0 : saved;
+            refreshCache();
+            if (truncated[0]) {
+                log.warn("情报源 {} 拉取结果超过单次上限 {} 条，已截断 truncated", feedCode, props.getMaxIocsPerPull());
+            }
+            feedMapper.updatePullResult(feed.getId(), LocalDateTime.now(),
+                    truncated[0] ? "TRUNCATED" : "OK", count);
             return count;
         } catch (Exception e) {
             feedMapper.updatePullResult(feed.getId(), LocalDateTime.now(), "FAILED", 0);
             throw e;
         }
+    }
+
+    /** 事务模板执行；无事务模板（单测手工构造）时直接执行 */
+    private Integer inTx(Supplier<Integer> work) {
+        TransactionTemplate tt = txTemplate;
+        if (tt == null) return work.get();
+        return tt.execute(status -> work.get());
     }
 
     /** 拉取全部启用的情报源（异步，供定时任务调用） */

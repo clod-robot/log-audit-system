@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
 """SSH/SFTP helper for remote deployment (paramiko based).
 
+凭据只从环境变量或 deploy/.env 读取（deploy/.env 已被 .gitignore 排除）。
+主机密钥强制使用固定 known_hosts + RejectPolicy（fail-closed）：known_hosts 缺失、
+主机密钥未知或变更时一律抛错，不做自动信任。
+
 NOTE: When calling from Git Bash on Windows, set env to avoid MSYS path mangling:
   MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*' python ssh_helper.py ...
 """
 import sys, os, argparse, json
 import paramiko
+
+_DEPLOY_DIR = os.path.dirname(os.path.abspath(__file__))
+_ENV_FILE = os.path.join(_DEPLOY_DIR, ".env")
+_ENV_CACHE = None
+
 
 # Normalize accidental Git-Bash-mangled remote paths like
 # C:/software/.../PortableGit/opt/... back to /opt/...
@@ -16,35 +25,80 @@ def normalize_remote(p):
         return p[idx:]
     return p
 
+
 def _load_deploy_env():
     """凭据只从环境变量或 deploy/.env 读取；该文件已被 .gitignore 排除。"""
+    global _ENV_CACHE
+    if _ENV_CACHE is not None:
+        return _ENV_CACHE
     values = {}
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-    if os.path.isfile(path):
-        with open(path, "r", encoding="utf-8") as fh:
+    if os.path.isfile(_ENV_FILE):
+        with open(_ENV_FILE, "r", encoding="utf-8") as fh:
             for line in fh:
                 line = line.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
                 k, v = line.split("=", 1)
                 values[k.strip()] = v.strip().strip('"').strip("'")
+    _ENV_CACHE = values
     return values
 
 
-_DEPLOY_ENV = _load_deploy_env()
-HOST = os.environ.get("DEPLOY_HOST") or _DEPLOY_ENV.get("DEPLOY_HOST", "")
-USER = os.environ.get("DEPLOY_USER") or _DEPLOY_ENV.get("DEPLOY_USER", "")
-PASS = os.environ.get("DEPLOY_SSH_PASSWORD") or _DEPLOY_ENV.get("DEPLOY_SSH_PASSWORD", "")
-ROOT_PASS = os.environ.get("DEPLOY_ROOT_PASSWORD") or _DEPLOY_ENV.get("DEPLOY_ROOT_PASSWORD", "")
-if not all([HOST, USER, PASS, ROOT_PASS]):
-    raise SystemExit("部署凭据缺失：请配置环境变量 DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_PASSWORD/DEPLOY_ROOT_PASSWORD，或创建 deploy/.env")
+def get_setting(name, default=""):
+    """环境变量优先，其次 deploy/.env，最后默认值。"""
+    val = os.environ.get(name)
+    if val is not None and val != "":
+        return val
+    return _load_deploy_env().get(name, default)
 
 
-def connect(host=HOST, user=USER, password=PASS, timeout=15):
+def _required(name):
+    val = get_setting(name)
+    if not val:
+        raise SystemExit(
+            "部署凭据缺失：请设置环境变量 %s（或写入 deploy/.env，参见 deploy/SECRETS.md）" % name
+        )
+    return val
+
+
+def known_hosts_path():
+    """固定 known_hosts 路径：DEPLOY_KNOWN_HOSTS 可覆盖，默认 ~/.ssh/known_hosts。"""
+    return os.path.expanduser(get_setting("DEPLOY_KNOWN_HOSTS", "~/.ssh/known_hosts"))
+
+
+def connect(host=None, user=None, password=None, timeout=15, port=None, known_hosts=None):
+    """建立 SSH 连接：固定 known_hosts + RejectPolicy，主机密钥未知/变更直接失败。"""
+    host = host or _required("DEPLOY_HOST")
+    user = user or _required("DEPLOY_USER")
+    password = password if password is not None else _required("DEPLOY_SSH_PASSWORD")
+    port = int(port or get_setting("DEPLOY_SSH_PORT", "22") or "22")
+    kh = os.path.expanduser(known_hosts) if known_hosts else known_hosts_path()
+    if not kh or not os.path.isfile(kh):
+        raise SystemExit(
+            "known_hosts 文件不存在：%s（请先按 deploy/SECRETS.md 初始化并校验主机指纹）" % kh
+        )
+
     c = paramiko.SSHClient()
-    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-    c.connect(host, port=22, username=user, password=password,
-              timeout=timeout, allow_agent=False, look_for_keys=False)
+    c.set_missing_host_key_policy(paramiko.RejectPolicy())
+    try:
+        c.load_host_keys(kh)
+    except Exception as e:  # noqa: BLE001
+        c.close()
+        raise SystemExit("加载 known_hosts 失败：%s（%s）" % (kh, type(e).__name__))
+
+    try:
+        c.connect(host, port=port, username=user, password=password,
+                  timeout=timeout, allow_agent=False, look_for_keys=False)
+    except Exception as e:  # noqa: BLE001
+        c.close()
+        # 异常信息脱敏：绝不回显密码
+        msg = str(e)
+        if password:
+            msg = msg.replace(password, "***")
+        raise SystemExit(
+            "SSH 连接失败（主机密钥必须已存在于 %s 且匹配）：%s: %s"
+            % (kh, type(e).__name__, msg)
+        )
     return c
 
 
@@ -56,15 +110,34 @@ def run(c, cmd, timeout=120):
     return rc, out, err
 
 
-def sudo_run(c, cmd, password=ROOT_PASS, timeout=180):
-    """Run command via sudo -S, feeding root password on stdin."""
-    full = "sudo -S bash -c " + json.dumps(cmd)
+def _sudo_password():
+    pwd = (get_setting("DEPLOY_SUDO_PASSWORD") or get_setting("DEPLOY_ROOT_PASSWORD")
+           or get_setting("DEPLOY_SSH_PASSWORD"))
+    if not pwd:
+        raise SystemExit(
+            "部署凭据缺失：请设置环境变量 DEPLOY_ROOT_PASSWORD/DEPLOY_SSH_PASSWORD（或写入 deploy/.env）"
+        )
+    return pwd
+
+
+def _shell_quote(s):
+    """POSIX shell 单引号转义（保留换行，避免 json.dumps 把 \\n 变成字面量）。"""
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def sudo_run(c, cmd, password=None, timeout=180):
+    """Run command via sudo -S, feeding password on stdin (never via command line)."""
+    pwd = password if password is not None else _sudo_password()
+    full = "sudo -S -p '' bash -c " + _shell_quote(cmd)
     stdin, stdout, stderr = c.exec_command(full, timeout=timeout)
-    stdin.write(password + "\n")
+    stdin.write(pwd + "\n")
     stdin.flush()
     out = stdout.read().decode("utf-8", "replace")
     err = stderr.read().decode("utf-8", "replace")
     rc = stdout.channel.recv_exit_status()
+    if pwd:
+        out = out.replace(pwd, "***")
+        err = err.replace(pwd, "***")
     return rc, out, err
 
 
@@ -88,9 +161,10 @@ def main():
             args.cmd = f.read()
     if args.action in ("put", "putdir", "get", "mkdir"):
         args.remote = normalize_remote(args.remote)
-    user = "root" if args.root else USER
-    pwd = ROOT_PASS if args.root else PASS
-    c = connect(user=user, password=pwd)
+    host = _required("DEPLOY_HOST")
+    user = "root" if args.root else _required("DEPLOY_USER")
+    pwd = _required("DEPLOY_ROOT_PASSWORD") if args.root else _required("DEPLOY_SSH_PASSWORD")
+    c = connect(host=host, user=user, password=pwd)
     try:
         if args.action == "probe":
             cmds = [
@@ -124,7 +198,7 @@ def main():
                 print("[stderr]", err.strip(), file=sys.stderr)
             sys.exit(rc)
         elif args.action == "mkdir":
-            rc, out, err = sudo_run(c, "mkdir -p " + json.dumps(args.remote) + " && chmod -R a+rwx " + json.dumps(args.remote))
+            rc, out, err = sudo_run(c, "mkdir -p " + _shell_quote(args.remote) + " && chmod -R a+rwx " + _shell_quote(args.remote))
             print(out, err)
             sys.exit(rc)
         elif args.action == "putfile":

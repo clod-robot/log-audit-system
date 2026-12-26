@@ -40,6 +40,7 @@ public class ThreatIntelController {
     private final com.audit.security.DataScopeHelper dataScopeHelper;
     private final MispTaxiiClient externalClient;
     private final StixExportService stixExportService;
+    private final ThreatFeedSecretService feedSecretService;
 
     // ---------- IOC 管理 ----------
 
@@ -104,7 +105,15 @@ public class ThreatIntelController {
     @PreAuthorize("hasAnyRole('ADMIN','SYS_ADMIN','SEC_ADMIN','AUDITOR')")
     @GetMapping("/feeds")
     public Result<List<ThreatFeed>> feeds() {
-        return Result.ok(feedMapper.selectAll());
+        List<ThreatFeed> rows = feedMapper.selectAll();
+        if (rows != null) {
+            for (ThreatFeed feed : rows) {
+                // 存量明文首次读取时迁移为密文；接口一律返回脱敏占位符
+                feedSecretService.migrateIfPlaintext(feed);
+                feed.setAuthHeader(feedSecretService.mask(feed.getAuthHeader()));
+            }
+        }
+        return Result.ok(rows);
     }
 
     @Operation(summary = "保存情报源（启用前须确认出站白名单已放通）")
@@ -119,17 +128,28 @@ public class ThreatIntelController {
         }
         if (feed.getId() == null) {
             ThreatFeed exist = feedMapper.selectByCode(feed.getFeedCode());
-            if (exist == null) feedMapper.insert(feed);
-            else {
+            if (exist == null) {
+                feed.setAuthHeader(feedSecretService.sealForSave(feed.getAuthHeader(), null));
+                feedMapper.insert(feed);
+            } else {
+                feedSecretService.migrateIfPlaintext(exist);
                 exist.setFeedUrl(feed.getFeedUrl());
                 exist.setFeedFormat(feed.getFeedFormat());
                 exist.setIocType(feed.getIocType());
-                exist.setAuthHeader(feed.getAuthHeader());
+                // 占位/空值保留旧密文，避免误清空
+                exist.setAuthHeader(feedSecretService.sealForSave(feed.getAuthHeader(), exist.getAuthHeader()));
                 exist.setEnabled(feed.getEnabled());
                 exist.setPullIntervalMin(feed.getPullIntervalMin());
                 feedMapper.updateById(exist);
             }
         } else {
+            ThreatFeed exist = feedMapper.selectById(feed.getId());
+            if (exist != null) {
+                feedSecretService.migrateIfPlaintext(exist);
+                feed.setAuthHeader(feedSecretService.sealForSave(feed.getAuthHeader(), exist.getAuthHeader()));
+            } else {
+                feed.setAuthHeader(feedSecretService.sealForSave(feed.getAuthHeader(), null));
+            }
             feedMapper.updateById(feed);
         }
         return Result.ok();

@@ -213,6 +213,7 @@ public class SyslogAutoRegistrationService {
     /** 定时批量刷采集计数（60 秒），避免逐条写库；同时清理被删数据源的陈旧缓存、补登记排队来源 */
     @Scheduled(fixedDelay = 60_000L, initialDelay = 60_000L)
     public void flushCounts() {
+        // FUN-03 角色矩阵：both（Syslog 监听在 web/collector 均可能开启，计数与登记跟随监听进程）
         // 先补登记上个窗口因配额用尽而排队的来源（不丢弃、只延后）
         try {
             drainPending();

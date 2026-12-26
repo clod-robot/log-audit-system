@@ -2,10 +2,10 @@
 """部门清理回归验证：关键接口 + 数据范围解析"""
 import json, sys
 sys.path.insert(0, '.')
-from captcha_login import login, api
+from captcha_login import login, api, get_env, require_env
 
 BASE = 'http://192.168.100.3:8090/api'
-t = login('admin', 'HC4taIEpavpvpGVG', base=BASE)
+t = login(get_env('ADMIN_USER', 'admin'), require_env('ADMIN_PASSWORD'), base=BASE)
 
 def get(path):
     st, b = api('GET', path, token=t, base=BASE)

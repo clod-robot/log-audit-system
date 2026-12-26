@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
@@ -65,52 +66,62 @@ public class HttpIngestController {
 
     @Operation(summary = "HTTP 推送日志")
     @PostMapping("/http")
-    public Result<Map<String, Object>> ingest(@RequestHeader(value = "X-Ingest-Token", required = false) String token,
-                                              @RequestBody(required = false) String body,
-                                              HttpServletRequest request) {
+    public ResponseEntity<Result<Map<String, Object>>> ingest(
+            @RequestHeader(value = "X-Ingest-Token", required = false) String token,
+            @RequestBody(required = false) String body,
+            HttpServletRequest request) {
         CollectDatasource ds = resolveDatasource(token);
         if (ds == null) {
-            return Result.fail(401, "接入令牌无效或数据源未启用");
+            return status(401, Result.fail(401, "接入令牌无效或数据源未启用"));
         }
         // V4：按数据源令牌的固定窗口限流，防合法令牌被高频重试/泄露后放大写入
         if (!rateLimiter.tryAcquire("ingest:" + ds.getId())) {
-            return Result.fail(429, "接入请求过于频繁，请稍后再试");
+            return status(429, Result.fail(429, "接入请求过于频繁，请稍后再试"));
         }
         if (body == null || body.isBlank()) {
-            return Result.fail(400, "请求体为空");
+            return status(400, Result.fail(400, "请求体为空"));
         }
         // V5：超长报文直接拒绝，不再截断（截断 JSON 会使解析失败并降级按行入库半截报文）
         if (body.length() > MAX_BODY) {
-            return Result.fail(413, "请求体超过上限：" + MAX_BODY + " 字符");
+            return status(413, Result.fail(413, "请求体超过上限：" + MAX_BODY + " 字符"));
         }
         String payload = body;
         String sourceIp = request.getRemoteAddr();
         int accepted = 0;
         String trimmed = payload.trim();
+        String contentType = request.getContentType();
+        boolean declaredJson = contentType != null
+                && contentType.toLowerCase().contains("application/json");
 
-        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+        if (declaredJson || trimmed.startsWith("{") || trimmed.startsWith("[")) {
+            // BUG-06：JSON 解析与入库隔离。解析失败必须明确返回 400，绝不回退按行入库半截/非法报文；
+            // 入库阶段的异常也不得被误判为解析失败。
+            JsonNode root;
             try {
-                JsonNode root = objectMapper.readTree(trimmed);
-                if (root.isArray() && root.size() > maxItems) {
-                    return Result.fail(413, "单次推送条数超过上限：" + maxItems);
-                }
-                if (root.isArray()) {
-                    for (JsonNode node : root) {
-                        if (ingestNode(ds, node, sourceIp)) {
-                            accepted++;
-                        }
-                    }
-                } else if (ingestNode(ds, root, sourceIp)) {
-                    accepted = 1;
-                }
+                root = objectMapper.readTree(trimmed);
             } catch (Exception e) {
-                log.debug("HTTP 接入 JSON 解析失败，按纯文本处理: {}", e.getMessage());
-                accepted = ingestLines(ds, payload, sourceIp);
+                log.debug("HTTP 接入 JSON 解析失败: {}", e.getMessage());
+                return status(400, Result.fail(400, "JSON 格式非法"));
+            }
+            if (root == null || root.isNull() || root.isMissingNode()) {
+                return status(400, Result.fail(400, "JSON 内容为空"));
+            }
+            if (root.isArray() && root.size() > maxItems) {
+                return status(413, Result.fail(413, "单次推送条数超过上限：" + maxItems));
+            }
+            if (root.isArray()) {
+                for (JsonNode node : root) {
+                    if (ingestNode(ds, node, sourceIp)) {
+                        accepted++;
+                    }
+                }
+            } else if (ingestNode(ds, root, sourceIp)) {
+                accepted = 1;
             }
         } else {
             long lines = payload.lines().filter(l -> !l.isBlank()).count();
             if (lines > maxItems) {
-                return Result.fail(413, "单次推送条数超过上限：" + maxItems);
+                return status(413, Result.fail(413, "单次推送条数超过上限：" + maxItems));
             }
             accepted = ingestLines(ds, payload, sourceIp);
         }
@@ -119,7 +130,12 @@ public class HttpIngestController {
         data.put("datasourceId", ds.getId());
         data.put("datasource", ds.getSourceName());
         data.put("accepted", accepted);
-        return Result.ok(data);
+        data.put("failed", 0);
+        return status(200, Result.ok(data));
+    }
+
+    private static <T> ResponseEntity<Result<T>> status(int httpStatus, Result<T> body) {
+        return ResponseEntity.status(httpStatus).body(body);
     }
 
     private int ingestLines(CollectDatasource ds, String payload, String sourceIp) {
