@@ -112,6 +112,9 @@ public class PrometheusMetricsController {
         counter(sb, "audit_collect_stats_flush_failed_total", "采集统计计数回写失败次数", collector.get("collect.stats.flush_failed"));
         counter(sb, "audit_logs_direct_persist_total", "直写落库的日志条数", collector.get("logs.direct_persist"));
         counter(sb, "audit_alerts_evaluated_total", "进入规则评估的日志条数", collector.get("logs.evaluated"));
+        counter(sb, "audit_logs_eval_completed_total", "规则评估实际完成的日志条数", collector.get("logs.eval.completed"));
+        counter(sb, "audit_logs_eval_hint_skipped_total", "字面量预过滤跳过的规则评估次数", collector.get("logs.eval.hint_skipped"));
+        counter(sb, "audit_logs_raw_gated_total", "原始通道关闭时按配置门控的日志条数", collector.get("logs.raw_gated"));
         counter(sb, "audit_alerts_raised_total", "触发的告警数", collector.get("alerts.raised"));
         counter(sb, "audit_alerts_eval_dropped_total", "告警评估线程池满被丢弃的评估数", collector.get("alerts.eval.dropped"));
         counter(sb, "audit_threatintel_pool_dropped_total", "情报匹配线程池满被丢弃的匹配数", collector.get("ti.pool_dropped"));

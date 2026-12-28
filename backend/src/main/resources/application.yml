@@ -33,8 +33,8 @@ spring:
       acks: all                         # 审计日志可靠性优先，等待所有 ISR 确认
       retries: 3
       properties:
-        linger.ms: 20
-        batch.size: 16384
+        linger.ms: ${KAFKA_PRODUCER_LINGER_MS:10}
+        batch.size: ${KAFKA_PRODUCER_BATCH_BYTES:32768}
         enable.idempotence: true
         # 修复 P0-1：Kafka 元数据不可用时 send 默认最多阻塞 60s，会拖死调用线程。
         # 这里把阻塞上界压到 200ms，并收紧请求/投递超时，保证采集链路快速失败而不是卡死。
@@ -54,10 +54,10 @@ spring:
         spring.json.key.default.type: java.lang.String
       auto-offset-reset: earliest        # 审计日志不漏消费
       # 批量消费：单次 poll 最多 500 条，配合 LogConsumer 的批量插入降低 MySQL 往返
-      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:500}
+      max-poll-records: ${KAFKA_MAX_POLL_RECORDS:1000}
     listener:
       type: batch                        # 容器按批交付（LogConsumer 接收 List）
-      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:2}
+      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:3}
       ack-mode: batch
 
   # ---------------- Redis ----------------
@@ -104,6 +104,9 @@ netty:
     boss-threads: 1
     worker-threads: 4
     max-frame-length: 65535
+    # EPS 软件层优化：UDP 接收缓冲（Linux 自动翻倍并受 rmem_max 约束）与 SO_REUSEPORT 多通道并行收包
+    recv-buffer-bytes: ${SYSLOG_RECV_BUFFER_BYTES:2097152}
+    udp-receive-channels: ${SYSLOG_UDP_RECEIVE_CHANNELS:1}
     # 可信源网段白名单（CIDR，逗号分隔；为空表示不限制，生产必须配置）
     allowed-sources: ${SYSLOG_ALLOWED_SOURCES:}
     # ---------------- Syslog over TLS (RFC 5425) ----------------
@@ -123,6 +126,16 @@ audit:
   # 进程角色：web=主进程（Web/入库/告警/SSE），collector=独立采集进程（收包/解码/投递Kafka）
   # 两个进程跑同一份 jar，用 AUDIT_ROLE 环境变量区分；默认 web 保持原行为
   role: ${AUDIT_ROLE:web}
+  # ============ EPS 软件层性能参数（仅代码/缓冲/批量，不涉及硬件）============
+  pool:
+    alert:
+      threads: ${AUDIT_POOL_ALERT_THREADS:0}            # 0=按 CPU 核数 Math.max(2,cores)
+      queue-capacity: ${AUDIT_POOL_ALERT_QUEUE_CAPACITY:10000}
+  log:
+    flush-batch-size: ${AUDIT_LOG_FLUSH_BATCH_SIZE:1000}
+    flush-interval-ms: ${AUDIT_LOG_FLUSH_INTERVAL_MS:100}
+    mysql-batch-size: ${AUDIT_LOG_MYSQL_BATCH_SIZE:1000}
+    spool-dir: ${AUDIT_LOG_SPOOL_DIR:./data/spool}
   # 云账号 AK/SK 加密主密钥（AES-256-GCM 派生，缺省回退 JWT 密钥）
   secret-key: ${AUDIT_SECRET_KEY:}
   # Agent 注册接入口令：为空时注册接口不限来源，生产必须配置

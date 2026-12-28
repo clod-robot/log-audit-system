@@ -16,8 +16,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.StandardProtocolFamily;
+import java.net.StandardSocketOptions;
+import java.nio.channels.DatagramChannel;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -52,12 +57,20 @@ public class NettySyslogServer {
     @Value("${netty.syslog.allowed-sources:}")
     private String allowedSources;
 
+    /** UDP 接收缓冲字节数（Linux 实际值会自动翻倍并受 net.core.rmem_max 限制） */
+    @Value("${netty.syslog.recv-buffer-bytes:2097152}")
+    private int recvBufferBytes = 2 * 1024 * 1024;
+
+    /** SO_REUSEPORT 多通道 UDP 接收数；>1 时每个 socket 绑定独立 EventLoop，不支持则回落 1 */
+    @Value("${netty.syslog.udp-receive-channels:1}")
+    private int udpReceiveChannels = 1;
+
     private final SyslogChannelHandler syslogChannelHandler;
     private final ReceiverPortResolver receiverPortResolver;
 
     private List<String> allowedRanges = List.of();
     private EventLoopGroup group;
-    private volatile Channel channel;
+    private volatile List<Channel> channels = List.of();
     private volatile int activePort = -1;
     private volatile String activeBindAddress = "0.0.0.0";
     /** 当前生效的可信源白名单（规范化串），用于判断配置是否真的发生变化 */
@@ -113,47 +126,100 @@ public class NettySyslogServer {
     /** 绑定监听端口；成功返回 true 并更新 activePort。每次绑定时同步刷新白名单 */
     private synchronized boolean bindTo(int port, String bindAddr) {
         refreshAllowedRanges();
+        final List<String> effectiveRanges = allowedRanges;
+        final InetSocketAddress bindAddr2;
         try {
-            Bootstrap bootstrap = new Bootstrap();
-            bootstrap.group(group)
-                    .channel(NioDatagramChannel.class)
-                    .option(ChannelOption.SO_BROADCAST, false)   // 安全修复：不接收广播包
-                    .option(ChannelOption.SO_RCVBUF, 1024 * 1024)
-                    .handler(new ChannelInitializer<NioDatagramChannel>() {
-                        @Override
-                        protected void initChannel(NioDatagramChannel ch) {
-                            ChannelPipeline p = ch.pipeline();
-                            // 安全修复：源 IP 白名单过滤器（放在解码器之前）
-                            if (!allowedRanges.isEmpty()) {
-                                p.addLast(new SimpleChannelInboundHandler<DatagramPacket>(false) {
-                                    @Override
-                                    protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket packet) {
-                                        String ip = IpUtils.normalize(packet.sender().getAddress().getHostAddress());
-                                        if (IpUtils.inAny(allowedRanges, ip)) {
-                                            ctx.fireChannelRead(packet); // autoRelease=false，由下游 SyslogDecoder 负责释放
-                                        } else {
-                                            log.debug("拒绝非可信源的 syslog 报文: {}", ip);
-                                            packet.release();
-                                        }
-                                    }
-                                });
-                            }
-                            p.addLast(new SyslogDecoder());
-                            p.addLast(syslogChannelHandler);
-                        }
-                    });
-            InetSocketAddress bindAddr2 = "0.0.0.0".equals(bindAddr)
+            bindAddr2 = "0.0.0.0".equals(bindAddr)
                     ? new InetSocketAddress(port)
                     : new InetSocketAddress(InetAddress.getByName(bindAddr), port);
-            Channel ch = bootstrap.bind(bindAddr2).sync().channel();
-            channel = ch;
-            activePort = port;
-            activeBindAddress = bindAddr;
-            log.info("Syslog UDP 接收器启动成功，监听 {}:{}", bindAddr, port);
-            return true;
         } catch (Exception e) {
-            log.error("Syslog UDP 接收器绑定端口 {} 失败: {}", port, e.getMessage());
+            log.error("Syslog UDP 绑定地址解析失败 {}: {}", bindAddr, e.getMessage());
             return false;
+        }
+        int desired = Math.max(1, Math.min(udpReceiveChannels, Math.max(1, workerThreads)));
+        if (desired > 1) {
+            List<Channel> multi = bindChannels(port, bindAddr, bindAddr2, desired, true, effectiveRanges);
+            if (multi != null) {
+                channels = multi;
+                activePort = port;
+                activeBindAddress = bindAddr;
+                log.info("Syslog UDP 接收器启动成功（SO_REUSEPORT {} 通道），监听 {}:{}, SO_RCVBUF={}",
+                        multi.size(), bindAddr, port, recvBufferBytes);
+                return true;
+            }
+            log.warn("SO_REUSEPORT 多通道 UDP 绑定不可用，回落单通道监听 {}:{}", bindAddr, port);
+        }
+        List<Channel> single = bindChannels(port, bindAddr, bindAddr2, 1, false, effectiveRanges);
+        if (single == null) {
+            log.error("Syslog UDP 接收器绑定端口 {} 失败", port);
+            return false;
+        }
+        channels = single;
+        activePort = port;
+        activeBindAddress = bindAddr;
+        log.info("Syslog UDP 接收器启动成功，监听 {}:{}, SO_RCVBUF={}", bindAddr, port, recvBufferBytes);
+        return true;
+    }
+
+    /**
+     * 绑定 count 个 UDP 通道；reusePort=true 时在各通道 bind 前设置 SO_REUSEPORT，
+     * 每个通道由独立 EventLoop 承载，实现多核并行收包。任一失败则关闭已建通道并返回 null。
+     */
+    private List<Channel> bindChannels(int port, String bindAddr, InetSocketAddress bindAddr2,
+                                       int count, boolean reusePort, List<String> effectiveRanges) {
+        List<Channel> created = new ArrayList<>(count);
+        List<DatagramChannel> openedSockets = new ArrayList<>(count);
+        try {
+            for (int i = 0; i < count; i++) {
+                // 在 bind 前通过 JDK NIO 打开 socket 并设置 SO_REUSEPORT，再交给 Netty 包装
+                StandardProtocolFamily family = bindAddr2.getAddress() instanceof Inet6Address
+                        ? StandardProtocolFamily.INET6 : StandardProtocolFamily.INET;
+                DatagramChannel javaChannel = DatagramChannel.open(family);
+                if (reusePort) {
+                    javaChannel.setOption(StandardSocketOptions.SO_REUSEPORT, true);
+                }
+                javaChannel.configureBlocking(false);
+                openedSockets.add(javaChannel);
+                Bootstrap bootstrap = new Bootstrap();
+                bootstrap.group(group.next())
+                        .channelFactory(() -> new NioDatagramChannel(javaChannel))
+                        .option(ChannelOption.SO_BROADCAST, false)   // 安全修复：不接收广播包
+                        .option(ChannelOption.SO_RCVBUF, recvBufferBytes)
+                        .handler(new ChannelInitializer<NioDatagramChannel>() {
+                            @Override
+                            protected void initChannel(NioDatagramChannel ch) {
+                                ChannelPipeline p = ch.pipeline();
+                                // 安全修复：源 IP 白名单过滤器（放在解码器之前）
+                                if (!effectiveRanges.isEmpty()) {
+                                    p.addLast(new SimpleChannelInboundHandler<DatagramPacket>(false) {
+                                        @Override
+                                        protected void channelRead0(ChannelHandlerContext ctx, DatagramPacket packet) {
+                                            String ip = IpUtils.normalize(packet.sender().getAddress().getHostAddress());
+                                            if (IpUtils.inAny(effectiveRanges, ip)) {
+                                                ctx.fireChannelRead(packet); // autoRelease=false，由下游 SyslogDecoder 负责释放
+                                            } else {
+                                                log.debug("拒绝非可信源的 syslog 报文: {}", ip);
+                                                packet.release();
+                                            }
+                                        }
+                                    });
+                                }
+                                p.addLast(new SyslogDecoder());
+                                p.addLast(syslogChannelHandler);
+                            }
+                        });
+                created.add(bootstrap.bind(bindAddr2).sync().channel());
+            }
+            return created;
+        } catch (Exception e) {
+            log.warn("Syslog UDP 绑定 port={} count={} reusePort={} 失败: {}", port, count, reusePort, e.getMessage());
+            for (Channel ch : created) {
+                try { ch.close().syncUninterruptibly(); } catch (Exception ignored) { }
+            }
+            for (DatagramChannel dc : openedSockets) {
+                try { dc.close(); } catch (Exception ignored) { }
+            }
+            return null;
         }
     }
 
@@ -184,11 +250,7 @@ public class NettySyslogServer {
         }
         int previous = activePort;
         String previousAddr = activeBindAddress;
-        Channel old = channel;
-        if (old != null) {
-            old.close().syncUninterruptibly();
-            channel = null;
-        }
+        closeChannels();
         String addr = resolvedAddr;
         if (bindTo(newPort, addr)) {
             log.info("Syslog UDP 接收器已重绑: {}:{} -> {}:{}", previousAddr, previous, addr, newPort);
@@ -203,13 +265,11 @@ public class NettySyslogServer {
 
     /** 重建当前监听通道（白名单等 pipeline 级配置变更时复用端口重开） */
     private void rebuildChannel() {
-        Channel old = channel;
-        if (old == null) {
+        if (channels.isEmpty()) {
             return;
         }
         try {
-            old.close().syncUninterruptibly();
-            channel = null;
+            closeChannels();
             if (!bindTo(activePort, activeBindAddress)) {
                 log.error("Syslog UDP 通道重建失败");
             }
@@ -218,10 +278,19 @@ public class NettySyslogServer {
         }
     }
 
+    private void closeChannels() {
+        List<Channel> old = channels;
+        channels = List.of();
+        for (Channel ch : old) {
+            try { ch.close().syncUninterruptibly(); } catch (Exception ignored) { }
+        }
+    }
+
     @PreDestroy
     public void stop() {
-        if (channel != null) channel.close();
+        closeChannels();
         if (group != null) group.shutdownGracefully();
         log.info("Syslog 接收器已停止");
     }
+
 }

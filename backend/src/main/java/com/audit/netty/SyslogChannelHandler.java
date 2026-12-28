@@ -6,6 +6,7 @@ import com.audit.concurrent.RingBuffer;
 import com.audit.concurrent.ThreadPoolManager;
 import com.audit.kafka.LogProducer;
 import com.audit.rule.RuleEngine;
+import com.audit.search.SearchProperties;
 import com.audit.service.LogService;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -36,6 +37,7 @@ public class SyslogChannelHandler extends SimpleChannelInboundHandler<SyslogMess
     private final LogService logService;
     private final ThreadPoolManager poolManager;
     private final SyslogAutoRegistrationService autoRegistration;
+    private final SearchProperties searchProperties;
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, SyslogMessage msg) {
@@ -61,9 +63,13 @@ public class SyslogChannelHandler extends SimpleChannelInboundHandler<SyslogMess
         ruleEngine.evaluateAsync(msg);
 
         // 3) 原始日志实时通道 -> Logstash -> Elasticsearch（全文检索）
-        //    与 RingBuffer 批量通道目标不同（后者经 audit-normalized 落 MySQL），不存在重复入库。
-        //    修复 P0-1：Kafka 抖动时 send 会阻塞（即使已限制 max.block.ms），也绝不能在 Netty I/O
-        //    线程上执行，否则收包通道会被拖死；统一投递到写线程池（虚拟线程），失败仅计数。
+        //    与 IngestPipeline 保持一致：仅当 audit.search.raw-channel-enabled=true 时启用；
+        //    关闭时不为每条日志创建虚拟线程任务与 Kafka 消息，避免无效吞吐损耗。
+        //    修复 P0-1：Kafka 抖动时 send 绝不能在 Netty I/O 线程上执行，统一投递到写线程池。
+        if (!searchProperties.isRawChannelEnabled()) {
+            metrics.increment("logs.raw_gated");
+            return;
+        }
         try {
             poolManager.getWritePool().submit(() -> logProducer.sendSyslog(msg));
         } catch (RuntimeException e) {

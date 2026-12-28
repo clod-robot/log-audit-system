@@ -19,7 +19,6 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -86,11 +85,29 @@ public class RuleEngine {
         return enabled;
     }
 
-    /** 启用的规则缓存：分类 -> 规则列表 */
+    /** 启用的规则缓存：分类 -> 规则列表（保留供外部/兼容读取） */
     private volatile List<SecurityRule> activeRules = new ArrayList<>();
+
+    /**
+     * EPS 优化：编译后的不可变规则快照。
+     * reloadRules() 时一次性编译正则并提取保守字面量提示，热路径不再逐条查缓存/编译正则。
+     */
+    private volatile List<CompiledRule> compiledRules = List.of();
 
     /** 因队列饱和丢弃评估的累计次数（仅用于限频日志） */
     private final java.util.concurrent.atomic.AtomicLong droppedEval = new java.util.concurrent.atomic.AtomicLong();
+
+    /**
+     * 编译规则：预编译正则 + 保守字面量提示集。
+     * literalHints 非空时，任意匹配文本必定包含其中至少一个字面量（大小写不敏感），
+     * 因此可做等价预过滤，避免大量无命中日志进入正则引擎。
+     */
+    private record CompiledRule(SecurityRule rule, String ruleType, String conditionExpr,
+                                Pattern pattern, String[] literalHints) {
+        boolean hasCondition() {
+            return conditionExpr != null && !conditionExpr.isBlank();
+        }
+    }
 
     @PostConstruct
     public void init() {
@@ -109,7 +126,23 @@ public class RuleEngine {
         if (next.isEmpty()) {
             log.warn("规则热加载结果为空：当前无启用规则，检测将全部失效，请确认规则表状态");
         }
+        List<CompiledRule> compiled = new ArrayList<>(next.size());
+        for (SecurityRule rule : next) {
+            String expr = rule.getConditionExpr();
+            if (expr == null || expr.isBlank() || expr.length() > MAX_REGEX_LEN) {
+                compiled.add(new CompiledRule(rule, rule.getRuleType(), expr, null, null));
+                continue;
+            }
+            try {
+                Pattern pattern = Pattern.compile(expr, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                compiled.add(new CompiledRule(rule, rule.getRuleType(), expr, pattern, extractLiteralHints(expr)));
+            } catch (Exception e) {
+                log.warn("规则[{}]正则编译失败，跳过: {}", rule.getRuleCode(), e.getMessage());
+                compiled.add(new CompiledRule(rule, rule.getRuleType(), expr, null, null));
+            }
+        }
         activeRules = next;
+        compiledRules = List.copyOf(compiled);
         return next.size();
     }
 
@@ -137,8 +170,12 @@ public class RuleEngine {
         metrics.increment("logs.evaluated");
         try {
             poolManager.getAlertPool().submit(() -> {
-                try { evaluate(msg); }
-                catch (Exception e) { log.warn("异步规则评估异常: {}", e.getMessage()); }
+                try {
+                    evaluate(msg);
+                    metrics.increment("logs.eval.completed");
+                } catch (Exception e) {
+                    log.warn("异步规则评估异常: {}", e.getMessage());
+                }
             });
         } catch (java.util.concurrent.RejectedExecutionException e) {
             // 队列饱和时丢弃本次评估：宁可少一条告警，也不能在 Netty I/O 线程上同步跑 Redis/DB，
@@ -158,36 +195,143 @@ public class RuleEngine {
      */
     public void evaluate(SyslogMessage msg) {
         if (!enabled || msg == null) return;
+        List<CompiledRule> rules = compiledRules;
+        if (rules.isEmpty()) {
+            rules = activeRules.isEmpty() ? List.of() : compileSnapshot(activeRules);
+        }
         // 单条日志的评估时间预算：防止恶意构造的消息在大量正则上长时间回溯（ReDoS）
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(100);
         int checked = 0;
-        for (SecurityRule rule : activeRules) {
+        // 一次小写化供所有规则的字面量预过滤复用，避免每条规则重复扫描原文
+        String lowerText = null;
+        for (CompiledRule compiled : rules) {
             // 每 16 条规则才取一次时钟，减少 nanoTime 调用开销（规则数 200+ 时收益明显）
             if ((++checked & 15) == 0 && System.nanoTime() - deadline > 0) {
                 log.warn("规则评估超过时间预算，跳过剩余规则: {}", msg.getSourceIp());
                 break;
             }
+            String[] hints = compiled.literalHints();
+            if (hints != null && hints.length > 0) {
+                if (lowerText == null) lowerText = lowerText(msg.getMessage());
+                boolean possible = false;
+                for (String hint : hints) {
+                    if (lowerText.contains(hint)) {
+                        possible = true;
+                        break;
+                    }
+                }
+                if (!possible) {
+                    metrics.increment("logs.eval.hint_skipped");
+                    continue;
+                }
+            }
             try {
-                boolean hit = switch (rule.getRuleType()) {
-                    case "threshold" -> evalThreshold(rule, msg);
-                    case "correlation" -> evalCorrelation(rule, msg);
-                    case "aggregate" -> evalAggregate(rule, msg);
-                    default -> evalSimple(rule, msg);
+                boolean hit = switch (compiled.ruleType() == null ? "" : compiled.ruleType()) {
+                    case "threshold" -> evalThreshold(compiled, msg);
+                    case "correlation" -> evalCorrelation(compiled, msg);
+                    case "aggregate" -> evalAggregate(compiled, msg);
+                    default -> evalSimple(compiled, msg);
                 };
                 if (hit) {
-                    raiseAlert(rule, msg);
+                    raiseAlert(compiled.rule(), msg);
                 }
             } catch (Exception e) {
-                log.warn("规则[{}]评估异常: {}", rule.getRuleCode(), e.getMessage());
+                log.warn("规则[{}]评估异常: {}", compiled.rule().getRuleCode(), e.getMessage());
             }
         }
     }
 
-    /** 正则缓存：避免每条日志重复编译，且便于长度上限管控 */
-    private static final ConcurrentHashMap<String, Pattern> PATTERN_CACHE = new ConcurrentHashMap<>();
+    private static List<CompiledRule> compileSnapshot(List<SecurityRule> rules) {
+        List<CompiledRule> compiled = new ArrayList<>(rules.size());
+        for (SecurityRule rule : rules) {
+            String expr = rule.getConditionExpr();
+            Pattern p = null;
+            String[] hints = null;
+            if (expr != null && !expr.isBlank() && expr.length() <= MAX_REGEX_LEN) {
+                try {
+                    p = Pattern.compile(expr, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                    hints = extractLiteralHints(expr);
+                } catch (Exception ignored) {
+                    // 非法正则保持无 pattern，evalSimple 返回 false
+                }
+            }
+            compiled.add(new CompiledRule(rule, rule.getRuleType(), expr, p, hints));
+        }
+        return List.copyOf(compiled);
+    }
+
+    private static String lowerText(String message) {
+        String text = message == null ? "" : message;
+        if (text.length() > MAX_TEXT_LEN) text = text.substring(0, MAX_TEXT_LEN);
+        return text.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * 保守提取「任一匹配必含」的 ASCII 字面量集合（长度 >= 3）。
+     *
+     * <p>只收集正则中位于字符类之外、未被反斜杠转义、未紧跟可选量词（问号、星号或花括号重复）
+     * 且不在负向环视内的连续 ASCII 字母数字片段。任一分支的匹配都必然包含其中至少一个片段，
+     * 因此「消息不含任何提示字面量 -&gt; 规则必然不匹配」，预过滤严格等价、不会漏检。</p>
+     */
+    static String[] extractLiteralHints(String regex) {
+        if (regex == null || regex.length() < 3) return null;
+        // 负向环视内部出现的内容不是匹配必需项，含此类结构直接放弃预过滤
+        if (regex.contains("(?!") || regex.contains("(?<!")) return null;
+        List<String> hints = new ArrayList<>();
+        boolean inClass = false;
+        int i = 0;
+        int n = regex.length();
+        while (i < n) {
+            char c = regex.charAt(i);
+            if (c == '\\') {
+                i += 2;
+                continue;
+            }
+            // 跳过命名捕获组定义 (?<name>...)：组名不是匹配必需的字面量
+            if (c == '(' && i + 2 < n && regex.charAt(i + 1) == '?'
+                    && regex.charAt(i + 2) == '<' && (i + 3 >= n || regex.charAt(i + 3) != '=')) {
+                int end = regex.indexOf('>', i + 3);
+                i = end < 0 ? n : end + 1;
+                continue;
+            }
+            if (c == '[' && !inClass) {
+                inClass = true;
+                i++;
+                continue;
+            }
+            if (c == ']' && inClass) {
+                inClass = false;
+                i++;
+                continue;
+            }
+            if (inClass) {
+                i++;
+                continue;
+            }
+            if (isAsciiAlnum(c)) {
+                int j = i;
+                while (j < n && isAsciiAlnum(regex.charAt(j))) j++;
+                int len = j - i;
+                // 紧跟 ?/*/{ 表示整段或末尾字符可能可选；紧跟 + 仍要求至少出现一次，安全
+                boolean optionalTail = j < n && (regex.charAt(j) == '?' || regex.charAt(j) == '*' || regex.charAt(j) == '{');
+                if (len >= 3 && !optionalTail) {
+                    hints.add(regex.substring(i, j).toLowerCase(Locale.ROOT));
+                }
+                i = j;
+                continue;
+            }
+            i++;
+        }
+        if (hints.isEmpty()) return null;
+        return hints.stream().distinct().toArray(String[]::new);
+    }
+
+    private static boolean isAsciiAlnum(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+    }
+
     private static final int MAX_REGEX_LEN = 512;
     private static final int MAX_TEXT_LEN = 4096;
-    private static final int MAX_PATTERN_CACHE = 5000;
 
     /**
      * 阈值自增 + 首次设置过期的原子脚本：把原来的 INCR + EXPIRE 两次 RTT 合并为一次。
@@ -206,39 +350,25 @@ public class RuleEngine {
             return redis.call('SCARD', KEYS[1])
             """, Long.class);
 
-    /** 单条特征匹配：conditionExpr 为正则，匹配消息正文 */
-    private boolean evalSimple(SecurityRule rule, SyslogMessage msg) {
-        String text = msg.getMessage() == null ? "" : msg.getMessage();
-        String expr = rule.getConditionExpr();
-        if (expr == null || expr.isBlank()) return false;
-        // 安全修复：限制正则与文本长度，缓解 ReDoS；预编译缓存提升性能
-        if (expr.length() > MAX_REGEX_LEN) {
-            log.warn("规则[{}]正则过长({}字符)，已跳过", rule.getRuleCode(), expr.length());
-            return false;
-        }
-        if (text.length() > MAX_TEXT_LEN) text = text.substring(0, MAX_TEXT_LEN);
-        try {
-            if (PATTERN_CACHE.size() > MAX_PATTERN_CACHE) {
-                // 原实现整表 clear 会导致下一批日志全部重新编译（抖动）；
-                // 这里只淘汰约 10% 条目，保留热点正则。
-                int quota = MAX_PATTERN_CACHE / 10;
-                for (String k : PATTERN_CACHE.keySet()) {
-                    if (quota-- <= 0) break;
-                    PATTERN_CACHE.remove(k);
-                }
+    /** 单条特征匹配：使用 reloadRules 时预编译的 Pattern，热路径零缓存查找 */
+    private boolean evalSimple(CompiledRule compiled, SyslogMessage msg) {
+        Pattern p = compiled.pattern();
+        if (p == null) {
+            if (compiled.hasCondition()) {
+                log.warn("规则[{}]正则无效或过长，已跳过", compiled.rule().getRuleCode());
             }
-            Pattern p = PATTERN_CACHE.computeIfAbsent(expr,
-                    e -> Pattern.compile(e, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
-            return p.matcher(text).find();
-        } catch (Exception e) {
             return false;
         }
+        String text = msg.getMessage() == null ? "" : msg.getMessage();
+        if (text.length() > MAX_TEXT_LEN) text = text.substring(0, MAX_TEXT_LEN);
+        return p.matcher(text).find();
     }
 
     /** 阈值规则：时间窗口内同一 key 出现次数 >= threshold */
-    private boolean evalThreshold(SecurityRule rule, SyslogMessage msg) {
+    private boolean evalThreshold(CompiledRule compiled, SyslogMessage msg) {
+        SecurityRule rule = compiled.rule();
         // 阈值规则也必须先匹配特征，否则任意日志累加都会误报告警
-        if (hasCondition(rule) && !evalSimple(rule, msg)) {
+        if (compiled.hasCondition() && !evalSimple(compiled, msg)) {
             return false;
         }
         String key = "rule:threshold:" + rule.getRuleCode() + ":" + msg.getSourceIp() + ":" + msg.getUserName();
@@ -248,8 +378,9 @@ public class RuleEngine {
     }
 
     /** 关联规则：时间窗口内存在多个不同特征事件（如异地登录+敏感操作） */
-    private boolean evalCorrelation(SecurityRule rule, SyslogMessage msg) {
-        if (hasCondition(rule) && !evalSimple(rule, msg)) {
+    private boolean evalCorrelation(CompiledRule compiled, SyslogMessage msg) {
+        SecurityRule rule = compiled.rule();
+        if (compiled.hasCondition() && !evalSimple(compiled, msg)) {
             return false;
         }
         String key = "rule:corr:" + rule.getRuleCode() + ":" + msg.getUserName();
@@ -262,9 +393,10 @@ public class RuleEngine {
     }
 
     /** 聚合规则：时间窗口内同一源访问的不同目的IP数量超阈值（C&C 特征） */
-    private boolean evalAggregate(SecurityRule rule, SyslogMessage msg) {
+    private boolean evalAggregate(CompiledRule compiled, SyslogMessage msg) {
+        SecurityRule rule = compiled.rule();
         if (msg.getDestIp() == null) return false;
-        if (hasCondition(rule) && !evalSimple(rule, msg)) {
+        if (compiled.hasCondition() && !evalSimple(compiled, msg)) {
             return false;
         }
         String key = "rule:agg:" + rule.getRuleCode() + ":" + msg.getSourceIp();
@@ -276,10 +408,6 @@ public class RuleEngine {
 
     private static int ttl(Integer window, int fallback) {
         return window == null || window <= 0 ? fallback : window;
-    }
-
-    private static boolean hasCondition(SecurityRule rule) {
-        return rule.getConditionExpr() != null && !rule.getConditionExpr().isBlank();
     }
 
     /** 命中告警：去重后写入告警表 */

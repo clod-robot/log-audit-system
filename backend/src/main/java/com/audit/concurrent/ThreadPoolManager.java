@@ -70,6 +70,11 @@ public class ThreadPoolManager {
     int notifyMaxConcurrency = 16;
     @Value("${audit.pool.notify.queue-capacity:128}")
     int notifyQueueCapacity = 128;
+    /** 0 表示按 CPU 核数回落 Math.max(2, cores) */
+    @Value("${audit.pool.alert.threads:0}")
+    int alertThreads = 0;
+    @Value("${audit.pool.alert.queue-capacity:10000}")
+    int alertQueueCapacity = 10000;
 
     @PostConstruct
     public void init() {
@@ -81,7 +86,9 @@ public class ThreadPoolManager {
         // 告警评估原为“每条日志一个虚拟线程”，流量洪峰时会瞬间创建海量线程并拖垮 Redis/DB；
         // 改为有界队列限制内存占用。队列满时由 RuleEngine 丢弃该次评估并计数，
         // 不能像采集池那样 CallerRuns 到 Netty I/O 线程上（Redis 阻塞会拖垮整个接收链路）。
-        alertPool = newFixed("alert-eval", Math.max(2, cores), new LinkedBlockingQueue<>(10000),
+        int alertConcurrency = alertThreads > 0 ? alertThreads : Math.max(2, cores);
+        int alertQueue = Math.max(100, alertQueueCapacity);
+        alertPool = newFixed("alert-eval", alertConcurrency, new LinkedBlockingQueue<>(alertQueue),
                 new ThreadPoolExecutor.AbortPolicy());
         // 聚合与外部通知都是 I/O 等待型任务，用有界虚拟线程与 CPU 池隔离：
         // 原实现大屏聚合挤占 parsePool，通知 webhook 挤占 alertPool，会相互拖慢。
@@ -90,9 +97,9 @@ public class ThreadPoolManager {
         // 威胁情报匹配独立池：与告警/检测解耦，避免大量匹配任务占满 alertPool 造成告警饥饿
         tiMatchPool = newFixedTracked("ti-match", "tiMatch", Math.max(2, cores / 2),
                 new LinkedBlockingQueue<>(5000));
-        log.info("线程池初始化完成: CPU核数={}, 解析={}, 压缩={}, 索引={}, 告警={}, 情报匹配={}, "
+        log.info("线程池初始化完成: CPU核数={}, 解析={}, 压缩={}, 索引={}, 告警={}/队列{}, 情报匹配={}, "
                         + "写入/推送/聚合/通知=有界虚拟线程({}/{}/{}/{})",
-                cores, cores, cores, Math.max(2, cores / 2), Math.max(2, cores),
+                cores, cores, cores, Math.max(2, cores / 2), alertConcurrency, alertQueue,
                 Math.max(2, cores / 2), writeMaxConcurrency, sseMaxConcurrency,
                 aggregateMaxConcurrency, notifyMaxConcurrency);
     }

@@ -14,6 +14,7 @@ import com.audit.security.DataScopeHelper;
 import com.audit.service.LogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -76,8 +77,9 @@ public class LogServiceImpl implements LogService {
     private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
-    /** 批量插入分片大小：单条 SQL 占位符数量控制在 MySQL 上限内 */
-    private static final int BATCH_SIZE = 500;
+    /** 批量插入分片大小：单条 SQL 占位符数量控制在 MySQL 上限内（可配置） */
+    @Value("${audit.log.mysql-batch-size:1000}")
+    private int batchSize = 1000;
 
     @Override
     public void saveNormalizedLog(Map<String, Object> record) {
@@ -154,8 +156,8 @@ public class LogServiceImpl implements LogService {
 
     /** 分片批量落库；aggregated=true 时走「重复次数累加」语句 */
     private void persistChunks(List<AuditLog> entities, boolean aggregated) {
-        for (int from = 0; from < entities.size(); from += BATCH_SIZE) {
-            List<AuditLog> chunk = entities.subList(from, Math.min(from + BATCH_SIZE, entities.size()));
+        for (int from = 0; from < entities.size(); from += batchSize) {
+            List<AuditLog> chunk = entities.subList(from, Math.min(from + batchSize, entities.size()));
             // 批量路径不走 MyBatis 填充插件（参数是 Map），这里显式补齐主键/时间/逻辑删除位
             long[] ids = IdGen.nextIds(chunk.size());
             LocalDateTime now = LocalDateTime.now();

@@ -38,6 +38,13 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
             "^<(\\d{1,3})>(\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:?\\d{2})?)\\s+(\\S+)\\s+([^\\[\\s:]+)(?:\\[(\\d+)\\])?:\\s*(.*)$");
 
     private static final DateTimeFormatter ISO_FMT = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+    private static final Pattern HAS_OFFSET = Pattern.compile(".*[+-]\\d{2}:?\\d{2}$");
+    private static final Pattern VENDOR_TIME = Pattern.compile(
+            "[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}");
+    private static final DateTimeFormatter VENDOR_TIME_FMT =
+            DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", java.util.Locale.ENGLISH);
+    private static final DateTimeFormatter RFC3164_TIME_FMT =
+            DateTimeFormatter.ofPattern("yyyy MMM d HH:mm:ss", java.util.Locale.ENGLISH);
 
     // 预编译：原实现为每条报文重复 compile 4 个正则，是高频采集下的主要 CPU 热点
     private static final Pattern SRC_IP = Pattern.compile(
@@ -91,12 +98,15 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
         m.setTransport("UDP");
         m.setLogTime(LocalDateTime.now());
 
-        Matcher iso = ISO_PREFIX.matcher(raw);
-        Matcher rfc5424 = RFC5424.matcher(raw);
-        Matcher vendorYear = VENDOR_YEAR.matcher(raw);
-        Matcher rfc3164 = RFC3164.matcher(raw);
-
+        // EPS 优化：非标准报文直接短路，标准报文按概率顺序惰性匹配，避免每包创建 4 个 Matcher
+        if (raw.isEmpty() || raw.charAt(0) != '<') {
+            m.setMessage(raw);
+            m.setHostName(clientIp);
+            finalizeParse(m, clientIp);
+            return m;
+        }
         try {
+            Matcher iso = ISO_PREFIX.matcher(raw);
             if (iso.matches()) {
                 int pri = Integer.parseInt(iso.group(1));
                 setPriority(m, pri);
@@ -105,50 +115,65 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
                 m.setProgram(iso.group(4));
                 m.setProcessId(iso.group(5));
                 m.setMessage(iso.group(6));
-            } else if (vendorYear.matches()) {
-                int pri = Integer.parseInt(vendorYear.group(1));
-                setPriority(m, pri);
-                parseTime(m, vendorYear.group(2));
-                m.setHostName(vendorYear.group(3));
-                m.setProgram(vendorYear.group(4));
-                m.setProcessId(vendorYear.group(5));
-                // 正文只包含 msg 部分，PRI/时间戳/tag 不再参与规则正则匹配
-                m.setMessage(vendorYear.group(6));
-                m.setVendor("华为");
-            } else if (rfc5424.matches()) {
-                int pri = Integer.parseInt(rfc5424.group(1));
-                setPriority(m, pri);
-                parseTime(m, rfc5424.group(3));
-                m.setHostName(rfc5424.group(4));
-                m.setProgram(rfc5424.group(5));
-                m.setProcessId(rfc5424.group(6));
-                m.setMessage(rfc5424.group(8));
-            } else if (rfc3164.matches()) {
-                int pri = Integer.parseInt(rfc3164.group(1));
-                setPriority(m, pri);
-                parseTime(m, rfc3164.group(2));
-                m.setHostName(rfc3164.group(3));
-                m.setProgram(rfc3164.group(4));
-                m.setProcessId(rfc3164.group(5));
-                m.setMessage(rfc3164.group(6));
             } else {
-                // 非标准格式：整行作为消息正文，尽力提取 IP 和用户名
-                m.setMessage(raw);
-                m.setHostName(clientIp);
+                Matcher vendorYear = VENDOR_YEAR.matcher(raw);
+                if (vendorYear.matches()) {
+                    int pri = Integer.parseInt(vendorYear.group(1));
+                    setPriority(m, pri);
+                    parseTime(m, vendorYear.group(2));
+                    m.setHostName(vendorYear.group(3));
+                    m.setProgram(vendorYear.group(4));
+                    m.setProcessId(vendorYear.group(5));
+                    // 正文只包含 msg 部分，PRI/时间戳/tag 不再参与规则正则匹配
+                    m.setMessage(vendorYear.group(6));
+                    m.setVendor("华为");
+                } else {
+                    Matcher rfc5424 = RFC5424.matcher(raw);
+                    if (rfc5424.matches()) {
+                        int pri = Integer.parseInt(rfc5424.group(1));
+                        setPriority(m, pri);
+                        parseTime(m, rfc5424.group(3));
+                        m.setHostName(rfc5424.group(4));
+                        m.setProgram(rfc5424.group(5));
+                        m.setProcessId(rfc5424.group(6));
+                        m.setMessage(rfc5424.group(8));
+                    } else {
+                        Matcher rfc3164 = RFC3164.matcher(raw);
+                        if (rfc3164.matches()) {
+                            int pri = Integer.parseInt(rfc3164.group(1));
+                            setPriority(m, pri);
+                            parseTime(m, rfc3164.group(2));
+                            m.setHostName(rfc3164.group(3));
+                            m.setProgram(rfc3164.group(4));
+                            m.setProcessId(rfc3164.group(5));
+                            m.setMessage(rfc3164.group(6));
+                        } else {
+                            // 非标准格式：整行作为消息正文，尽力提取 IP 和用户名
+                            m.setMessage(raw);
+                            m.setHostName(clientIp);
+                        }
+                    }
+                }
             }
         } catch (Exception e) {
             m.setMessage(raw);
         }
 
-        // 尽力提取源/目的 IP 与用户名（覆盖常见厂商字段命名）
-        enrichFields(m);
+        finalizeParse(m, clientIp);
+        return m;
+    }
+
+    private static void finalizeParse(SyslogMessage m, String clientIp) {
+        // 尽力提取源/目的 IP 与用户名（覆盖常见厂商字段命名）；小写文本在富化与厂商识别间复用
+        String text = m.getMessage() == null ? "" : m.getMessage();
+        if (text.length() > ENRICH_MAX_CHARS) text = text.substring(0, ENRICH_MAX_CHARS);
+        enrichFields(m, text, text.toLowerCase(java.util.Locale.ROOT));
         // 缺少显式源 IP 时，以报文发送方地址作为日志来源，避免审计记录出现空来源
         if (m.getSourceIp() == null || m.getSourceIp().isBlank()) {
             m.setSourceIp(clientIp);
         }
         m.setThreatLevel(mapThreatLevel(m.getSeverity()));
         m.setVendor(guessVendor(m.getRawMessage()));
-        return m;
     }
 
     private static void setPriority(SyslogMessage m, int pri) {
@@ -159,35 +184,31 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
     private static void parseTime(SyslogMessage m, String ts) {
         try {
             String s = ts.trim();
-            boolean hasOffset = s.endsWith("Z") || s.matches(".*[+-]\\d{2}:?\\d{2}$");
+            boolean hasOffset = s.endsWith("Z") || HAS_OFFSET.matcher(s).find();
             if (hasOffset) {
                 m.setLogTime(LocalDateTime.ofInstant(Instant.from(ISO_FMT.parse(s)), ZoneId.systemDefault()));
-            } else if (s.matches("\\d{4}-\\d{2}-\\d{2}T.*")) {
+            } else if (s.length() >= 10 && s.charAt(4) == '-' && s.charAt(7) == '-'
+                    && s.charAt(10) == 'T') {
                 // RFC5424 允许省略时区（NILVALUE），按本地时间解析（原实现会回退到当前时间）
                 m.setLogTime(LocalDateTime.parse(s));
-            } else if (s.matches("[A-Z][a-z]{2}\\s+\\d{1,2}\\s+\\d{4}\\s+\\d{2}:\\d{2}:\\d{2}")) {
+            } else if (VENDOR_TIME.matcher(s).matches()) {
                 // 厂商变体：MMM d yyyy HH:mm:ss（年份居中，华为 VRP/H3C 常见）
-                m.setLogTime(LocalDateTime.parse(s.replaceAll("\\s+", " "),
-                        DateTimeFormatter.ofPattern("MMM d yyyy HH:mm:ss", java.util.Locale.ENGLISH)));
-            } else if (s.matches("\\d{4}-\\d{2}-\\d{2}\\s+.*")) {
+                m.setLogTime(LocalDateTime.parse(s.replaceAll("\\s+", " "), VENDOR_TIME_FMT));
+            } else if (s.length() >= 10 && s.charAt(4) == '-' && s.charAt(7) == '-'
+                    && s.charAt(10) == ' ') {
                 m.setLogTime(LocalDateTime.parse(s.replace(' ', 'T')));
             } else {
                 // RFC3164: MMM dd HH:mm:ss (无年份)，补当前年
                 String withYear = LocalDateTime.now().getYear() + " " + s;
-                m.setLogTime(LocalDateTime.parse(withYear,
-                        DateTimeFormatter.ofPattern("yyyy MMM d HH:mm:ss", java.util.Locale.ENGLISH)));
+                m.setLogTime(LocalDateTime.parse(withYear, RFC3164_TIME_FMT));
             }
         } catch (Exception e) {
             m.setLogTime(LocalDateTime.now());
         }
     }
 
-    /** 从正文中尽力提取 IP/用户名（兼容多厂商字段） */
-    private static void enrichFields(SyslogMessage m) {
-        String text = m.getMessage() == null ? "" : m.getMessage();
-        if (text.length() > ENRICH_MAX_CHARS) {
-            text = text.substring(0, ENRICH_MAX_CHARS);
-        }
+    /** 从正文中尽力提取 IP/用户名（兼容多厂商字段）；复用调用方已计算的小写文本 */
+    private static void enrichFields(SyslogMessage m, String text, String lowerText) {
         Matcher ipm = SRC_IP.matcher(text);
         if (ipm.find()) m.setSourceIp(ipm.group(1));
         Matcher dipm = DST_IP.matcher(text);
@@ -196,9 +217,9 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
         if (um.find()) m.setUserName(um.group(1));
 
         // 登录失败 -> 暴力破解候选（使用预编译正则 + find，避免每条报文重复编译）
-        if (FAIL_HINT.matcher(text).find()) {
+        if (FAIL_HINT.matcher(lowerText).find()) {
             m.setEventCategory("认证失败");
-        } else if (LOGIN_HINT.matcher(text).find()) {
+        } else if (LOGIN_HINT.matcher(lowerText).find()) {
             m.setEventCategory("登录事件");
         }
     }
@@ -215,10 +236,10 @@ public class SyslogDecoder extends MessageToMessageDecoder<DatagramPacket> {
         };
     }
 
-    /** 根据报文特征猜测厂商 */
+    /** 根据报文特征猜测厂商（只看前 2048 字符，避免大报文整体小写化开销） */
     private static String guessVendor(String raw) {
         if (raw == null) return "通用";
-        String r = raw.toLowerCase();
+        String r = (raw.length() > 2048 ? raw.substring(0, 2048) : raw).toLowerCase(java.util.Locale.ROOT);
         if (r.contains("huawei") || r.contains("%%01") || r.contains("huawei-")) return "华为";
         if (r.contains("h3c") || r.contains("h3c-")) return "华三";
         if (r.contains("cisco") || r.contains("%lineproto") || r.contains("%auth")) return "思科";

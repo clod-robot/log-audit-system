@@ -70,8 +70,10 @@ public class BatchFlushWorker {
     private Future<?> recoveryTask;
     private ExecutorService stopPersistExecutor;
 
-    private static final int BATCH_SIZE = 500;
-    private static final int FLUSH_INTERVAL_MS = 200;
+    @Value("${audit.log.flush-batch-size:1000}")
+    private int batchSize = 1000;
+    @Value("${audit.log.flush-interval-ms:100}")
+    private int flushIntervalMs = 100;
 
     @Autowired
     public BatchFlushWorker(RingBuffer<Map<String, Object>> ringBuffer,
@@ -121,13 +123,13 @@ public class BatchFlushWorker {
         // 专注的 drain 线程（虚拟线程）
         drainTask = poolManager.getWritePool().submit(this::drainLoop);
         // 定时 flush 兜底：即使未满批也按时刷盘，保证延迟上界
-        scheduler.scheduleAtFixedRate(this::flush, FLUSH_INTERVAL_MS, FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS);
+        scheduler.scheduleAtFixedRate(this::flush, flushIntervalMs, flushIntervalMs, TimeUnit.MILLISECONDS);
         // 启动后后台回放上次遗留的 spool（失败退避重试）
         if (recoveryEnabled) {
             recoveryTask = poolManager.getWritePool().submit(this::recoveryLoop);
         }
         log.info("批量刷盘 Worker 启动: batchSize={}, flushInterval={}ms, spoolDir={}",
-                BATCH_SIZE, FLUSH_INTERVAL_MS, spoolDir);
+                batchSize, flushIntervalMs, spoolDir);
     }
 
     /**
@@ -153,7 +155,7 @@ public class BatchFlushWorker {
                 } else {
                     // 由生产者在积压达到阈值时唤醒；超时 200ms 与定时 flush 对齐，
                     // 替代原来的 5ms 忙轮询（空闲时唤醒次数从 200/s 降到约 5/s）。
-                    ringBuffer.awaitWork(FLUSH_INTERVAL_MS);
+                    ringBuffer.awaitWork(flushIntervalMs);
                     ringBuffer.clearSignals();
                 }
             } catch (InterruptedException e) {
@@ -204,8 +206,8 @@ public class BatchFlushWorker {
         if (stopping) {
             return flushDuringStop(stopDeadline);
         }
-        List<Map<String, Object>> batch = new ArrayList<>(BATCH_SIZE);
-        int n = ringBuffer.drain(BATCH_SIZE, batch::add);
+        List<Map<String, Object>> batch = new ArrayList<>(batchSize);
+        int n = ringBuffer.drain(batchSize, batch::add);
         if (n <= 0) {
             return true;
         }
@@ -232,8 +234,8 @@ public class BatchFlushWorker {
      * 停机阶段刷盘：在剩余停机预算内尝试持久化，超时/失败则写入 spool。
      */
     private boolean flushDuringStop(long deadline) {
-        List<Map<String, Object>> batch = new ArrayList<>(BATCH_SIZE);
-        int n = ringBuffer.drain(BATCH_SIZE, batch::add);
+        List<Map<String, Object>> batch = new ArrayList<>(batchSize);
+        int n = ringBuffer.drain(batchSize, batch::add);
         if (n <= 0) {
             return true;
         }
@@ -368,8 +370,8 @@ public class BatchFlushWorker {
             }
             // 3. 预算耗尽后剩余记录全部写入 spool，绝不静默丢弃
             while (ringBuffer.pending() > 0) {
-                List<Map<String, Object>> rest = new ArrayList<>(BATCH_SIZE);
-                int n = ringBuffer.drain(BATCH_SIZE, rest::add);
+                List<Map<String, Object>> rest = new ArrayList<>(batchSize);
+                int n = ringBuffer.drain(batchSize, rest::add);
                 if (n <= 0) {
                     break;
                 }

@@ -107,6 +107,8 @@ public class ConfigSanityGuard {
         intValue("netty.syslog.boss-threads", "Syslog Boss 线程数", 1, 1, 64, errors);
         intValue("netty.syslog.worker-threads", "Syslog Worker 线程数", 4, 1, 64, errors);
         intValue("netty.syslog.max-frame-length", "Syslog 单帧最大字节数", 65535, 1, 10 * 1024 * 1024, errors);
+        intValue("netty.syslog.recv-buffer-bytes", "Syslog UDP 接收缓冲字节数", 2097152, 65536, 67108864, errors);
+        intValue("netty.syslog.udp-receive-channels", "Syslog UDP 并行接收通道数", 1, 1, 16, errors);
         intValue("audit.netflow.max-packet-bytes", "NetFlow 单包最大字节数", 65535, 1, 65535, errors);
         intValue("audit.netflow.max-records-per-datagram", "NetFlow 单报文最大记录数", 1000, 1, 10000, errors);
 
@@ -273,6 +275,8 @@ public class ConfigSanityGuard {
 
         intValue("audit.ingest.rate-limit-per-minute", "接入限流每分钟请求数", 60, 0, 1_000_000, errors);
         intValue("audit.ingest.http.max-batch-records", "HTTP 单批最大条数", 2000, 1, 100000, errors);
+        intValue("spring.kafka.consumer.max-poll-records", "Kafka 单次拉取最大条数", 1000, 1, 10000, errors);
+        intValue("spring.kafka.listener.concurrency", "Kafka 批量消费并发度", 3, 1, 64, errors);
     }
 
     // ================= 安全 / 会话 / SSE =================
@@ -400,6 +404,11 @@ public class ConfigSanityGuard {
         longValue("audit.log.spool-max-file-bytes", "日志 spool 单文件最大字节数", 64L * 1024 * 1024, 1L, 10L * 1024 * 1024 * 1024, errors);
         longValue("audit.log.spool-max-total-bytes", "日志 spool 总容量最大字节数", 512L * 1024 * 1024, 1L, 100L * 1024 * 1024 * 1024, errors);
         longValue("audit.log.stop-timeout-ms", "日志停机刷盘超时毫秒", 5000, 100, 600000, errors);
+        intValue("audit.pool.alert.threads", "告警评估线程数（0=按CPU核数）", 0, 0, 256, errors);
+        intValue("audit.pool.alert.queue-capacity", "告警评估队列容量", 10000, 100, 200000, errors);
+        intValue("audit.log.flush-batch-size", "日志刷盘批量大小", 1000, 100, 10000, errors);
+        intValue("audit.log.flush-interval-ms", "日志刷盘间隔毫秒", 100, 20, 5000, errors);
+        intValue("audit.log.mysql-batch-size", "MySQL 批量插入分片大小", 1000, 100, 5000, errors);
     }
 
     // ================= 取值辅助 =================
