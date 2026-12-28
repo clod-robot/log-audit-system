@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.UebaMapper;
@@ -31,6 +32,8 @@ public class FirstSeenModel implements BehaviorModel {
 
     private final UebaMapper uebaMapper;
     private final UebaModelStateMapper stateMapper;
+    /** OPT-C4：UEBA 状态短 TTL 缓存 */
+    private final DetectionQueryCache queryCache;
 
     @Override
     public String code() {
@@ -112,12 +115,16 @@ public class FirstSeenModel implements BehaviorModel {
     private BehaviorSignal checkAndLearn(String user, String bucket, String feature, String anomalyType,
                                          int score, String expected, String fieldName, LocalDateTime time) {
         String key = UebaStates.trunc(bucket, 128);
-        UebaModelState st = stateMapper.selectOne(CODE, "USER", user, feature, key);
+        String cacheKey = "FIRST_SEEN|USER|" + user + '|' + feature + '|' + key;
+        UebaModelState st = queryCache.get(DetectionQueryCache.Kind.UEBA_STATE, cacheKey,
+                () -> stateMapper.selectOne(CODE, "USER", user, feature, key));
         if (st != null) return null;
         // 在线学习：记录该新关系，后续不再重复触发
         UebaModelState learned = UebaStates.of(CODE, "USER", user, feature, key,
                 1.0, 0.0, 1L, "{\"firstTime\":\"" + time + "\",\"online\":true}", time);
         stateMapper.batchUpsert(List.of(learned));
+        // 在线学习写入了该关系：立即失效空值缓存，避免 TTL 内同关系再次被判首次
+        queryCache.invalidate(DetectionQueryCache.Kind.UEBA_STATE, cacheKey);
 
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("model", CODE);

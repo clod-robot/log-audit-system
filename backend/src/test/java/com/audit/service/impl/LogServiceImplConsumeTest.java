@@ -94,6 +94,7 @@ class LogServiceImplConsumeTest {
         ReflectionTestUtils.setField(s, "consumeEnrichChunkSize", 16);
         ReflectionTestUtils.setField(s, "consumeDetectEnabled", true);
         ReflectionTestUtils.setField(s, "consumeDetectBatchSize", 8);
+        ReflectionTestUtils.setField(s, "consumeDetectDedupeEnabled", true);
         return s;
     }
 
@@ -208,11 +209,42 @@ class LogServiceImplConsumeTest {
             Thread.currentThread().interrupt();
             fail("检测任务未在预期时间内完成");
         }
-        // 20 条实体 / 组大小 8 = 3 个任务，任务内仍逐条 detectBaseline（内部两个 detectAsync）
-        verify(baseline, times(20)).detectAsync(any());
-        verify(ueba, times(20)).detectAsync(any());
-        // 消费线程不再直接提交到 alertPool
+        // OPT-C4：组大小 8 → 每组内按「用户|主机|来源IP|目的端口」去重（records 用户按 i%7 轮转，同组内 sourceIp 相同）
+        int expectedDetect = 0;
+        for (int from = 0; from < 20; from += 8) {
+            expectedDetect += (int) java.util.stream.IntStream.range(from, Math.min(from + 8, 20))
+                    .mapToObj(i -> "user-" + (i % 7)).distinct().count();
+        }
+        assertTrue(expectedDetect < 20, "同批同主体应被合并");
+        verify(baseline, times(expectedDetect)).detectNow(any());
+        verify(ueba, times(expectedDetect)).detect(any());
+        // 独立检测池内同步执行，不再二次提交 alertPool
+        verify(baseline, never()).detectAsync(any());
+        verify(ueba, never()).detectAsync(any());
         verify(pm, never()).getAlertPool();
+    }
+
+    /** OPT-C4：去重开关关闭时回退为逐条检测（20 条 = 20 次） */
+    @Test
+    void detectionDedupeDisabledFallsBackToPerRecord() {
+        List<Map<String, Object>> input = records(20);
+        AuditLogMapper mapper = mock(AuditLogMapper.class);
+        BehaviorBaselineService baseline = mock(BehaviorBaselineService.class);
+        UebaModelService ueba = mock(UebaModelService.class);
+        LogServiceImpl s = service(poolManager(), new MetricsCollector(), mapper, baseline, ueba,
+                mock(LogIndexWriter.class));
+        ReflectionTestUtils.setField(s, "consumeDetectDedupeEnabled", false);
+
+        s.saveNormalizedLogBatch(input);
+        detectExecutor.shutdown();
+        try {
+            assertTrue(detectExecutor.awaitTermination(10, TimeUnit.SECONDS));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            fail("检测任务未在预期时间内完成");
+        }
+        verify(baseline, times(20)).detectNow(any());
+        verify(ueba, times(20)).detect(any());
     }
 
     @Test
@@ -228,6 +260,8 @@ class LogServiceImplConsumeTest {
         assertThrows(IllegalStateException.class, () -> s.saveNormalizedLogBatch(input));
         verify(baseline, never()).detectAsync(any());
         verify(ueba, never()).detectAsync(any());
+        verify(baseline, never()).detectNow(any());
+        verify(ueba, never()).detect(any());
     }
 
     /** OPT-K3/K4：落库行数/耗时埋点 + 新 Prometheus 指标渲染 */

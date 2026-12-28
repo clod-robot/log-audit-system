@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.AuditLogMapper;
@@ -23,7 +24,14 @@ class PeerGroupModelTest {
     private final UebaMapper uebaMapper = mock(UebaMapper.class);
     private final AuditLogMapper auditLogMapper = mock(AuditLogMapper.class);
     private final UebaModelStateMapper stateMapper = mock(UebaModelStateMapper.class);
-    private final PeerGroupModel model = new PeerGroupModel(uebaMapper, auditLogMapper, stateMapper);
+    private final PeerGroupModel model = new PeerGroupModel(uebaMapper, auditLogMapper, stateMapper, noCache());
+
+    /** 模型单测关注模型逻辑：缓存关闭，保证每次检测都回源 mapper */
+    private static DetectionQueryCache noCache() {
+        DetectionQueryCache c = new DetectionQueryCache();
+        c.setEnabled(false);
+        return c;
+    }
 
     private static Map<String, Object> row(String k, String d, long c) {
         Map<String, Object> m = new LinkedHashMap<>();

@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.AuditLogMapper;
@@ -36,6 +37,8 @@ public class SeasonalEwmaModel implements BehaviorModel {
     private final UebaMapper uebaMapper;
     private final AuditLogMapper auditLogMapper;
     private final UebaModelStateMapper stateMapper;
+    /** OPT-C4：UEBA 状态 / 计数短 TTL 缓存 */
+    private final DetectionQueryCache queryCache;
 
     @Override
     public String code() {
@@ -126,7 +129,8 @@ public class SeasonalEwmaModel implements BehaviorModel {
         int minCount = Math.max(1, Params.integer(params, "minCount", 3));
         double alpha = Params.num(params, "alpha", 0.3);
 
-        UebaModelState st = stateMapper.selectOne(CODE, "USER", user, FEATURE, String.valueOf(hour));
+        UebaModelState st = queryCache.get(DetectionQueryCache.Kind.UEBA_STATE, "SEASONAL_EWMA|USER|" + user + '|' + FEATURE + '|' + hour,
+                () -> stateMapper.selectOne(CODE, "USER", user, FEATURE, String.valueOf(hour)));
         if (st == null || st.getStatMean() == null || st.getSampleCount() == null
                 || st.getSampleCount() < minSamples) {
             return List.of();
@@ -135,7 +139,8 @@ public class SeasonalEwmaModel implements BehaviorModel {
         double rawStd = Math.sqrt(Math.max(0, st.getStatVar() == null ? 0 : st.getStatVar()));
         double std = Math.max(rawStd, Math.max(1.0, mean * 0.1));
 
-        long value = auditLogMapper.countByUserSince(user, time.truncatedTo(ChronoUnit.HOURS));
+        long value = queryCache.get(DetectionQueryCache.Kind.COUNT, "ueba-ewma|" + user + '|' + hour,
+                () -> auditLogMapper.countByUserSince(user, time.truncatedTo(ChronoUnit.HOURS)));
         double z = (value - mean) / std;
         if (value < minCount || z <= zThreshold) return List.of();
 

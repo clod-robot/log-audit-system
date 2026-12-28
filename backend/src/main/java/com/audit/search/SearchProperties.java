@@ -50,6 +50,22 @@ public class SearchProperties {
     private int esTimeoutMs = 5000;
     /** ES 写入失败是否影响主流程：默认 false（异步尽力而为，失败仅告警） */
     private boolean esFailFast = false;
+
+    // ===== OPT-C5：ES 写入调优（重试 / 并发上限 / 压缩） =====
+    /** bulk 失败重试次数（含 HTTP 429/5xx 与网络异常），0=不重试 */
+    @Min(value = 0, message = "audit.search.es-bulk-retries 不能为负数")
+    @Max(value = 10, message = "audit.search.es-bulk-retries 不能超过 10")
+    private int esBulkRetries = 3;
+    /** 重试退避基数（毫秒），按 2^n 指数退避，单次上限 5000ms */
+    @Min(value = 1, message = "audit.search.es-bulk-retry-backoff-ms 必须 >= 1")
+    @Max(value = 60000, message = "audit.search.es-bulk-retry-backoff-ms 不能超过 60000")
+    private int esBulkRetryBackoffMs = 200;
+    /** 并发 bulk 请求上限（信号量），防止写线程无界打爆 ES */
+    @Min(value = 1, message = "audit.search.es-bulk-concurrency 必须 >= 1")
+    @Max(value = 64, message = "audit.search.es-bulk-concurrency 不能超过 64")
+    private int esBulkConcurrency = 4;
+    /** bulk 请求体 gzip 压缩（跨机部署降低网络开销；本机 ES 可保持 false） */
+    private boolean esBulkCompress = false;
     /** 是否投递 audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写），
      *  仅当仍有外部 Logstash 等消费者时设为 true */
     private boolean rawChannelEnabled = false;
@@ -292,6 +308,38 @@ public class SearchProperties {
 
     public void setEsFailFast(boolean esFailFast) {
         this.esFailFast = esFailFast;
+    }
+
+    public int getEsBulkRetries() {
+        return esBulkRetries;
+    }
+
+    public void setEsBulkRetries(int esBulkRetries) {
+        this.esBulkRetries = esBulkRetries;
+    }
+
+    public int getEsBulkRetryBackoffMs() {
+        return esBulkRetryBackoffMs;
+    }
+
+    public void setEsBulkRetryBackoffMs(int esBulkRetryBackoffMs) {
+        this.esBulkRetryBackoffMs = esBulkRetryBackoffMs;
+    }
+
+    public int getEsBulkConcurrency() {
+        return esBulkConcurrency;
+    }
+
+    public void setEsBulkConcurrency(int esBulkConcurrency) {
+        this.esBulkConcurrency = esBulkConcurrency;
+    }
+
+    public boolean isEsBulkCompress() {
+        return esBulkCompress;
+    }
+
+    public void setEsBulkCompress(boolean esBulkCompress) {
+        this.esBulkCompress = esBulkCompress;
     }
 
 

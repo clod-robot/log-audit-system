@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.UebaMapper;
@@ -21,7 +22,14 @@ class FirstSeenModelTest {
 
     private final UebaMapper uebaMapper = mock(UebaMapper.class);
     private final UebaModelStateMapper stateMapper = mock(UebaModelStateMapper.class);
-    private final FirstSeenModel model = new FirstSeenModel(uebaMapper, stateMapper);
+    private final FirstSeenModel model = new FirstSeenModel(uebaMapper, stateMapper, noCache());
+
+    /** 模型单测关注模型逻辑：缓存关闭，保证每次检测都回源 mapper */
+    private static DetectionQueryCache noCache() {
+        DetectionQueryCache c = new DetectionQueryCache();
+        c.setEnabled(false);
+        return c;
+    }
 
     private static Map<String, Object> pair(String a, String b, String firstTime, long c) {
         Map<String, Object> m = new LinkedHashMap<>();

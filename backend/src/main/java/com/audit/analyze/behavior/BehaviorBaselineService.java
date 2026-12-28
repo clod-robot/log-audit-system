@@ -1,5 +1,6 @@
 package com.audit.analyze.behavior;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.AuditLog;
 import com.audit.entity.BehaviorAnomaly;
@@ -42,6 +43,8 @@ public class BehaviorBaselineService {
     private final BehaviorAnomalyMapper anomalyMapper;
     private final RedisTemplate<String, Object> redisTemplate;
     private final ThreadPoolManager poolManager;
+    /** OPT-C4：检测查询短 TTL 缓存（基线 / 计数），降低实时检测对 MySQL 的重复单行查询 */
+    private final DetectionQueryCache queryCache;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int TRAIN_DAYS = 14;
@@ -175,6 +178,7 @@ public class BehaviorBaselineService {
             b.setLastTrainTime(LocalDateTime.now());
             if (existing == null) baselineMapper.insert(b);
             else baselineMapper.updateById(b);
+            queryCache.invalidate(DetectionQueryCache.Kind.BASELINE, baselineKey(subjectType, subjectKey, dimension));
             return b;
         } catch (Exception ex) {
             log.debug("基线 upsert 失败 {} {} {}: {}", subjectType, subjectKey, dimension, ex.getMessage());
@@ -200,6 +204,44 @@ public class BehaviorBaselineService {
         }
     }
 
+    /**
+     * OPT-C4：同步检测入口，供 {@code consumeDetectPool} 任务内直接调用，
+     * 避免再向 {@code alertPool} 二次提交（该池已是独立有界池，拒绝由调用方计数）。
+     */
+    public void detectNow(AuditLog logEntity) {
+        if (logEntity == null) return;
+        try {
+            detect(logEntity);
+        } catch (Exception e) {
+            log.debug("行为偏离检测异常: {}", e.getMessage());
+        }
+    }
+
+    private static String baselineKey(String subjectType, String subjectKey, String dimension) {
+        return subjectType + '|' + subjectKey + '|' + dimension;
+    }
+
+    /** OPT-C4：带短 TTL 缓存的基线查询（TTL 内同一主体只回源一次） */
+    private BehaviorBaseline cachedBaseline(String subjectType, String subjectKey, String dimension) {
+        return queryCache.get(DetectionQueryCache.Kind.BASELINE,
+                baselineKey(subjectType, subjectKey, dimension),
+                () -> baselineMapper.selectBySubjectDimension(subjectType, subjectKey, dimension));
+    }
+
+    /** OPT-C4：用户从 from 起的计数（按 from 分桶缓存，默认 10s 近似实时） */
+    private long cachedUserCount(String userName, LocalDateTime from) {
+        return queryCache.get(DetectionQueryCache.Kind.COUNT,
+                "baseline-user|" + userName + '|' + from,
+                () -> auditLogMapper.countByUserSince(userName, from));
+    }
+
+    /** OPT-C4：主机从 from 起的计数（按 from 分桶缓存） */
+    private long cachedHostCount(String hostName, LocalDateTime from) {
+        return queryCache.get(DetectionQueryCache.Kind.COUNT,
+                "baseline-host|" + hostName + '|' + from,
+                () -> auditLogMapper.countByHostSince(hostName, from));
+    }
+
     private void detect(AuditLog l) {
         if (l.getUserName() != null && !l.getUserName().isBlank()) {
             detectLoginHour(l);
@@ -213,7 +255,7 @@ public class BehaviorBaselineService {
 
     /** 非常规时段操作：该用户该小时历史概率 < 2% 且样本充足 */
     private void detectLoginHour(AuditLog l) {
-        BehaviorBaseline b = baselineMapper.selectBySubjectDimension("USER", l.getUserName(), "LOGIN_HOUR");
+        BehaviorBaseline b = cachedBaseline("USER", l.getUserName(), "LOGIN_HOUR");
         if (b == null || b.getSampleCount() == null || b.getSampleCount() < MIN_HOUR_SAMPLES) return;
         try {
             Map<Integer, Long> hist = JSON.readValue(b.getBaselineJson(), new TypeReference<Map<Integer, Long>>() {});
@@ -235,7 +277,7 @@ public class BehaviorBaselineService {
     /** 陌生来源登录：来源 IP 不在 14 天基线内 */
     private void detectLoginIp(AuditLog l) {
         if (l.getSourceIp() == null || l.getSourceIp().isBlank()) return;
-        BehaviorBaseline b = baselineMapper.selectBySubjectDimension("USER", l.getUserName(), "LOGIN_IP");
+        BehaviorBaseline b = cachedBaseline("USER", l.getUserName(), "LOGIN_IP");
         if (b == null || b.getSampleCount() == null || b.getSampleCount() < MIN_IP_SAMPLES) return;
         try {
             Map<String, Long> dist = JSON.readValue(b.getBaselineJson(), new TypeReference<Map<String, Long>>() {});
@@ -252,9 +294,9 @@ public class BehaviorBaselineService {
 
     /** 操作频率异常：当日操作量 Z-Score > 3 */
     private void detectOpFreq(AuditLog l) {
-        BehaviorBaseline b = baselineMapper.selectBySubjectDimension("USER", l.getUserName(), "OP_FREQ");
+        BehaviorBaseline b = cachedBaseline("USER", l.getUserName(), "OP_FREQ");
         if (b == null || b.getMeanValue() == null || b.getStdValue() == null) return;
-        long todayCount = auditLogMapper.countByUserSince(l.getUserName(), LocalDate.now().atStartOfDay());
+        long todayCount = cachedUserCount(l.getUserName(), LocalDate.now().atStartOfDay());
         double z = zScore(todayCount, b.getMeanValue(), b.getStdValue());
         if (z > ZSCORE_THRESHOLD) {
             raiseAnomaly("USER", l.getUserName(), "OP_FREQ", "操作频率异常",
@@ -267,9 +309,9 @@ public class BehaviorBaselineService {
 
     /** 资产流量异常：当日生日志量 Z-Score > 3 */
     private void detectTraffic(AuditLog l) {
-        BehaviorBaseline b = baselineMapper.selectBySubjectDimension("ASSET", l.getHostName(), "TRAFFIC");
+        BehaviorBaseline b = cachedBaseline("ASSET", l.getHostName(), "TRAFFIC");
         if (b == null || b.getMeanValue() == null || b.getStdValue() == null) return;
-        long todayCount = auditLogMapper.countByHostSince(l.getHostName(), LocalDate.now().atStartOfDay());
+        long todayCount = cachedHostCount(l.getHostName(), LocalDate.now().atStartOfDay());
         double z = zScore(todayCount, b.getMeanValue(), b.getStdValue());
         if (z > ZSCORE_THRESHOLD) {
             raiseAnomaly("ASSET", l.getHostName(), "TRAFFIC", "资产生日志流量突增",

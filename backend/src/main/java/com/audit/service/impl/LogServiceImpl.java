@@ -108,6 +108,10 @@ public class LogServiceImpl implements LogService {
     @Value("${audit.log.consume-detect-batch-size:64}")
     private int consumeDetectBatchSize = 64;
 
+    /** OPT-C4：批内主体去重开关（false 回退为逐条检测） */
+    @Value("${audit.log.consume-detect-dedupe-enabled:true}")
+    private boolean consumeDetectDedupeEnabled = true;
+
     @Override
     public void saveNormalizedLog(Map<String, Object> record) {
         enrichIfUnparsed(record);
@@ -266,13 +270,38 @@ public class LogServiceImpl implements LogService {
             final int end = Math.min(from + group, entities.size());
             try {
                 poolManager.getConsumeDetectPool().submit(() -> {
+                    // OPT-C4：批内按「用户|主机|来源IP|目的端口」去重，同一主体同批只检测一次；
+                    // 检测在独立有界池内同步执行，不再向 alertPool 二次提交。
+                    java.util.Set<String> seen = consumeDetectDedupeEnabled ? new java.util.HashSet<>() : null;
                     for (int i = start; i < end; i++) {
-                        detectBaseline(entities.get(i));
+                        AuditLog e = entities.get(i);
+                        if (seen != null && !seen.add(detectSubjectKey(e))) {
+                            continue;
+                        }
+                        detectBaselineSync(e);
                     }
                 });
             } catch (RejectedExecutionException e) {
                 metrics.add("logs.consume.detect_dropped", end - start);
             }
+        }
+    }
+
+    /** OPT-C4：批内去重键（主体维度；不改变检测规则，仅同批同主体合并为一次检测） */
+    private static String detectSubjectKey(AuditLog e) {
+        return String.valueOf(e.getUserName()) + '\u0001' + String.valueOf(e.getHostName()) + '\u0001'
+                + String.valueOf(e.getSourceIp()) + '\u0001' + String.valueOf(e.getDestPort());
+    }
+
+    /** OPT-C4：独立检测池内同步执行基线 + UEBA 检测（不再二次提交 alertPool） */
+    private void detectBaselineSync(AuditLog logEntity) {
+        try {
+            behaviorBaselineService.detectNow(logEntity);
+        } catch (Exception ignored) {
+        }
+        try {
+            uebaModelService.detect(logEntity);
+        } catch (Exception ignored) {
         }
     }
 

@@ -53,10 +53,9 @@ CREATE TABLE IF NOT EXISTS audit_log (
   KEY idx_dest_ip (dest_ip),
   -- 留存趋势 / 归档扫描 / 资产发现按入库时间范围检索
   KEY idx_create_time (create_time),
-  KEY idx_event_category (event_category),
-  -- event_id 等值查询已由 uk_event_id 覆盖（最左前缀），不再重复建普通索引
-  KEY idx_parse_status (parse_status),
-  KEY idx_threat_level (threat_level)
+  KEY idx_event_category (event_category)
+  -- OPT-C1 索引精简：idx_node_code 被 idx_node_time(node_code, log_time) 最左前缀覆盖；
+  -- idx_parse_status（基数 3）/ idx_threat_level（基数 5）为低基数索引，过滤走 idx_deleted_log_time + 回表过滤
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审计日志表';
 
 -- ---------------- 安全告警表 ----------------
@@ -397,18 +396,11 @@ BEGIN
                  WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='watermark') THEN
     ALTER TABLE audit_log ADD COLUMN watermark VARCHAR(64) COMMENT '不可篡改水印 WM1-xxxx' AFTER parser_name;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
-                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND INDEX_NAME='idx_parse_status') THEN
-    ALTER TABLE audit_log ADD INDEX idx_parse_status (parse_status);
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                  WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='node_code') THEN
     ALTER TABLE audit_log ADD COLUMN node_code VARCHAR(64) COMMENT '归属节点编码（分级分权数据面过滤依据）' AFTER watermark;
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
-                 WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND INDEX_NAME='idx_node_code') THEN
-    ALTER TABLE audit_log ADD INDEX idx_node_code (node_code);
-  END IF;
+  -- OPT-C1：不再补建 idx_parse_status / idx_node_code（低基数 / 被 idx_node_time 覆盖）
   -- 重复日志聚合：计数与最近出现时间
   IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                  WHERE TABLE_SCHEMA='log_audit' AND TABLE_NAME='audit_log' AND COLUMN_NAME='repeat_count') THEN

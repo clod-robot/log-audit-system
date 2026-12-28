@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.UebaMapper;
@@ -36,6 +37,8 @@ public class RareComboModel implements BehaviorModel {
 
     private final UebaMapper uebaMapper;
     private final UebaModelStateMapper stateMapper;
+    /** OPT-C4：UEBA 状态短 TTL 缓存 */
+    private final DetectionQueryCache queryCache;
 
     @Override
     public String code() {
@@ -109,8 +112,11 @@ public class RareComboModel implements BehaviorModel {
         String host = log.getHostName();
         if (host == null || host.isBlank()) return List.of();
         host = UebaStates.trunc(host, 128);
+        final String cachedHost = host;
         // 仅对已建模主机生效：新主机/无历史的主机不产出信号
-        if (stateMapper.countByEntity(CODE, "HOST", host) <= 0) return List.of();
+        long modeled = queryCache.get(DetectionQueryCache.Kind.UEBA_STATE, "RARE_COMBO|cnt|HOST|" + cachedHost,
+                () -> stateMapper.countByEntity(CODE, "HOST", cachedHost));
+        if (modeled <= 0) return List.of();
         LocalDateTime time = log.getLogTime() == null ? LocalDateTime.now() : log.getLogTime();
 
         List<BehaviorSignal> signals = new ArrayList<>();
@@ -135,7 +141,8 @@ public class RareComboModel implements BehaviorModel {
         double rareRatio = Params.num(params, "rareRatio", 0.005);
         int minHostTotal = Math.max(1, Params.integer(params, "minHostTotal", 50));
 
-        UebaModelState st = stateMapper.selectOne(CODE, "HOST", host, feature, key);
+        UebaModelState st = queryCache.get(DetectionQueryCache.Kind.UEBA_STATE, "RARE_COMBO|" + host + '|' + feature + '|' + key,
+                () -> stateMapper.selectOne(CODE, "HOST", host, feature, key));
         boolean rare;
         String expected;
         Double count = null;

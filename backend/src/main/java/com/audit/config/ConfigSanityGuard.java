@@ -252,6 +252,10 @@ public class ConfigSanityGuard {
         }
 
         intValue("audit.search.es-bulk-size", "ES 批量写入大小", 500, 1, 10000, errors);
+        // OPT-C5：ES 写入调优参数
+        intValue("audit.search.es-bulk-retries", "ES bulk 重试次数", 3, 0, 10, errors);
+        intValue("audit.search.es-bulk-retry-backoff-ms", "ES bulk 重试退避毫秒", 200, 1, 60000, errors);
+        intValue("audit.search.es-bulk-concurrency", "ES bulk 并发上限", 4, 1, 64, errors);
         intValue("audit.search.es-timeout-ms", "ES 超时毫秒", 5000, 100, 600000, errors);
         intValue("audit.search.es-shards", "ES 主分片数", 3, 1, 1024, errors);
         intValue("audit.search.es-replicas", "ES 副本数", 0, 0, 100, errors);

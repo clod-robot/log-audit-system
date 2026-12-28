@@ -148,6 +148,8 @@ audit:
     consume-enrich-chunk-size: ${AUDIT_LOG_CONSUME_ENRICH_CHUNK_SIZE:128}
     consume-detect-enabled: ${AUDIT_LOG_CONSUME_DETECT_ENABLED:true}
     consume-detect-batch-size: ${AUDIT_LOG_CONSUME_DETECT_BATCH_SIZE:64}
+    # OPT-C4：批内主体去重（同批同主体只检测一次；false 回退逐条检测）
+    consume-detect-dedupe-enabled: ${AUDIT_LOG_CONSUME_DETECT_DEDUPE_ENABLED:true}
     spool-dir: ${AUDIT_LOG_SPOOL_DIR:./data/spool}
   # 云账号 AK/SK 加密主密钥（AES-256-GCM 派生，缺省回退 JWT 密钥）
   secret-key: ${AUDIT_SECRET_KEY:}
@@ -181,6 +183,11 @@ audit:
     # 切换分词器请用管理接口 POST /api/search/es/reanalyze?analyzer=xxx（自动重建 + 原子切别名，不停服务）
     es-analyzer: ${AUDIT_ES_ANALYZER:ngram}
     es-bulk-size: ${AUDIT_ES_BULK_SIZE:500}
+    # OPT-C5：ES 写入调优（失败重试 + 指数退避 / 并发上限 / 请求体 gzip）
+    es-bulk-retries: ${AUDIT_ES_BULK_RETRIES:3}
+    es-bulk-retry-backoff-ms: ${AUDIT_ES_BULK_RETRY_BACKOFF_MS:200}
+    es-bulk-concurrency: ${AUDIT_ES_BULK_CONCURRENCY:4}
+    es-bulk-compress: ${AUDIT_ES_BULK_COMPRESS:false}
     es-timeout-ms: ${AUDIT_ES_TIMEOUT_MS:5000}
     # 生产建议 false：ES 故障时不影响 MySQL 主流程（ES 可重建）
     es-fail-fast: ${AUDIT_ES_FAIL_FAST:false}
@@ -331,6 +338,13 @@ audit:
     cleanup-batch-size: ${AUDIT_SOAR_CLEANUP_BATCH_SIZE:500}
   # ============ R2 检测工程（Sigma 导入 / 规则回测）============
   detection:
+    # OPT-C4：实时检测查库治理 —— 基线/UEBA 状态/计数短 TTL 本地缓存（false 整体回退直查）
+    cache:
+      enabled: ${AUDIT_DETECTION_CACHE_ENABLED:true}
+      baseline-ttl-seconds: ${AUDIT_DETECTION_CACHE_BASELINE_TTL_SECONDS:60}
+      state-ttl-seconds: ${AUDIT_DETECTION_CACHE_STATE_TTL_SECONDS:120}
+      count-ttl-seconds: ${AUDIT_DETECTION_CACHE_COUNT_TTL_SECONDS:10}
+      max-entries: ${AUDIT_DETECTION_CACHE_MAX_ENTRIES:20000}
     backtest:
       # 单次回测最多扫描的日志条数（防止大时间范围拖垮库/ES）
       max-scan: ${AUDIT_BACKTEST_MAX_SCAN:200000}

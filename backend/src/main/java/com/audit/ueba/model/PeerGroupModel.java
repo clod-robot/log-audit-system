@@ -1,5 +1,6 @@
 package com.audit.ueba.model;
 
+import com.audit.analyze.DetectionQueryCache;
 import com.audit.entity.AuditLog;
 import com.audit.entity.UebaModelState;
 import com.audit.mapper.AuditLogMapper;
@@ -32,6 +33,8 @@ public class PeerGroupModel implements BehaviorModel {
     private final UebaMapper uebaMapper;
     private final AuditLogMapper auditLogMapper;
     private final UebaModelStateMapper stateMapper;
+    /** OPT-C4：UEBA 状态 / 计数短 TTL 缓存 */
+    private final DetectionQueryCache queryCache;
 
     @Override
     public String code() {
@@ -113,7 +116,8 @@ public class PeerGroupModel implements BehaviorModel {
         double zThreshold = Params.num(params, "zThreshold", 3.0);
         int windowHours = clampInt(Params.integer(params, "windowHours", 24), 1, 168);
 
-        UebaModelState st = stateMapper.selectOne(CODE, "GROUP", "ALL_USERS", FEATURE, "");
+        UebaModelState st = queryCache.get(DetectionQueryCache.Kind.UEBA_STATE, "PEER_GROUP|GROUP|ALL_USERS|" + FEATURE,
+                () -> stateMapper.selectOne(CODE, "GROUP", "ALL_USERS", FEATURE, ""));
         if (st == null || st.getStatMean() == null || st.getStatVar() == null) return List.of();
         long users = st.getSampleCount() == null ? 0 : st.getSampleCount();
         if (users < minUsers) return List.of();
@@ -122,7 +126,8 @@ public class PeerGroupModel implements BehaviorModel {
         if (std <= 0.0001) return List.of();
 
         LocalDateTime time = log.getLogTime() == null ? LocalDateTime.now() : log.getLogTime();
-        long count = auditLogMapper.countByUserSince(user, time.minusHours(windowHours));
+        long count = queryCache.get(DetectionQueryCache.Kind.COUNT, "ueba-pg|" + user + '|' + windowHours,
+                () -> auditLogMapper.countByUserSince(user, time.minusHours(windowHours)));
         double z = (count - mean) / std;
         if (count < minDailyCount || z <= zThreshold) return List.of();
 

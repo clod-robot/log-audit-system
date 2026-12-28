@@ -122,6 +122,9 @@ public class PrometheusMetricsController {
         counter(sb, "audit_logs_mysql_aggregated_total", "MySQL 批量累加的重复聚合实体数", collector.get("logs.mysql.aggregated"));
         counter(sb, "audit_logs_consume_detect_dropped_total", "落库后实时检测任务被拒绝的次数", collector.get("logs.consume.detect_dropped"));
         counter(sb, "audit_logs_consume_persist_ms_total", "MySQL 批量落库累计耗时毫秒", collector.get("logs.mysql.persist_ms"));
+        // OPT-C4：检测查库治理（缓存命中/回源）
+        counter(sb, "audit_detect_cache_hit_total", "实时检测查询缓存命中次数", collector.get("detect.cache.hit"));
+        counter(sb, "audit_detect_cache_miss_total", "实时检测查询缓存未命中回源次数", collector.get("detect.cache.miss"));
         counter(sb, "audit_alerts_raised_total", "触发的告警数", collector.get("alerts.raised"));
         counter(sb, "audit_alerts_eval_dropped_total", "告警评估线程池满被丢弃的评估数", collector.get("alerts.eval.dropped"));
         counter(sb, "audit_threatintel_pool_dropped_total", "情报匹配线程池满被丢弃的匹配数", collector.get("ti.pool_dropped"));
