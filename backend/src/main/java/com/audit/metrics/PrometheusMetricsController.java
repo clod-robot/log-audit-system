@@ -115,6 +115,13 @@ public class PrometheusMetricsController {
         counter(sb, "audit_logs_eval_completed_total", "规则评估实际完成的日志条数", collector.get("logs.eval.completed"));
         counter(sb, "audit_logs_eval_hint_skipped_total", "字面量预过滤跳过的规则评估次数", collector.get("logs.eval.hint_skipped"));
         counter(sb, "audit_logs_raw_gated_total", "原始通道关闭时按配置门控的日志条数", collector.get("logs.raw_gated"));
+        // OPT-K4：Kafka→MySQL 消费落库链路可观测性（web 进程 /api/metrics）
+        counter(sb, "audit_logs_consumed_total", "Kafka 消费到的规范化日志条数", collector.get("logs.consume.records"));
+        counter(sb, "audit_logs_consume_enriched_total", "消费侧解析补全与实体转换完成的日志条数", collector.get("logs.consume.enriched"));
+        counter(sb, "audit_logs_mysql_inserted_total", "MySQL 批量插入的普通日志实体数", collector.get("logs.mysql.inserted"));
+        counter(sb, "audit_logs_mysql_aggregated_total", "MySQL 批量累加的重复聚合实体数", collector.get("logs.mysql.aggregated"));
+        counter(sb, "audit_logs_consume_detect_dropped_total", "落库后实时检测任务被拒绝的次数", collector.get("logs.consume.detect_dropped"));
+        counter(sb, "audit_logs_consume_persist_ms_total", "MySQL 批量落库累计耗时毫秒", collector.get("logs.mysql.persist_ms"));
         counter(sb, "audit_alerts_raised_total", "触发的告警数", collector.get("alerts.raised"));
         counter(sb, "audit_alerts_eval_dropped_total", "告警评估线程池满被丢弃的评估数", collector.get("alerts.eval.dropped"));
         counter(sb, "audit_threatintel_pool_dropped_total", "情报匹配线程池满被丢弃的匹配数", collector.get("ti.pool_dropped"));
@@ -131,7 +138,8 @@ public class PrometheusMetricsController {
         Map<String, Object> pools = poolManager == null ? null : poolManager.metrics();
         if (pools != null) {
             String[] poolNames = {"parse", "compress", "index", "alert", "tiMatch",
-                    "writePool", "ssePool", "aggregatePool", "notifyPool"};
+                    "writePool", "ssePool", "aggregatePool", "notifyPool",
+                    "consumeEnrich", "consumeDetect"};
             sb.append("# HELP audit_pool_queue_depth 线程池队列积压任务数\n");
             sb.append("# TYPE audit_pool_queue_depth gauge\n");
             for (String name : poolNames) {

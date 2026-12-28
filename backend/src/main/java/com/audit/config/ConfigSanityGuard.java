@@ -409,6 +409,13 @@ public class ConfigSanityGuard {
         intValue("audit.log.flush-batch-size", "日志刷盘批量大小", 1000, 100, 10000, errors);
         intValue("audit.log.flush-interval-ms", "日志刷盘间隔毫秒", 100, 20, 5000, errors);
         intValue("audit.log.mysql-batch-size", "MySQL 批量插入分片大小", 1000, 100, 5000, errors);
+        // OPT-K5：Kafka→MySQL 消费落库链路新增参数启动期校验
+        intValue("audit.pool.consume-enrich.threads", "消费侧解析转换线程数（0=按CPU核数/2）", 0, 0, 64, errors);
+        intValue("audit.pool.consume-enrich.queue-capacity", "消费侧解析转换队列容量", 4096, 128, 200000, errors);
+        intValue("audit.pool.consume-detect.threads", "消费侧实时检测线程数（0=按CPU核数/2）", 0, 0, 64, errors);
+        intValue("audit.pool.consume-detect.queue-capacity", "消费侧实时检测队列容量", 2048, 128, 200000, errors);
+        intValue("audit.log.consume-enrich-chunk-size", "消费侧并行转换分片大小", 128, 1, 10000, errors);
+        intValue("audit.log.consume-detect-batch-size", "消费侧检测合并组大小", 64, 1, 10000, errors);
     }
 
     // ================= 取值辅助 =================

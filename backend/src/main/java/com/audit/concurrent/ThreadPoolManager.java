@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>PERF-02：虚拟线程池同样使用有界并发 + 有界队列（ThreadPoolExecutor + 虚拟线程工厂），
  * 队列满时快速拒绝并累计 rejected 指标，避免无界堆积 OOM。</p>
  * <p>PERF-03：新增独立 tiMatchPool 供威胁情报匹配使用，避免与 alertPool 争抢导致饥饿。</p>
+ * <p>OPT-K1/K2：新增 consumeEnrichPool（消费侧解析/实体转换 CPU 密集，CallerRuns 兜底不丢日志）
+ * 与 consumeDetectPool（落库后实时检测，有界 + 快速拒绝计数），把这两类工作从 Kafka 消费线程
+ * 与 alertPool 中剥离：消费线程只承担同步批量落库，解析与检测按批并行/合并提交。</p>
  */
 @Slf4j
 @Component
@@ -52,6 +55,10 @@ public class ThreadPoolManager {
     private ExecutorService notifyPool;
     /** 威胁情报匹配线程池（PERF-03）：独立有界队列，避免与告警评估互相饥饿 */
     private ExecutorService tiMatchPool;
+    /** OPT-K1：消费侧解析补全 + 实体转换（CPU 密集），CallerRuns 兜底保证不丢日志 */
+    private ExecutorService consumeEnrichPool;
+    /** OPT-K2：落库后实时行为基线/UEBA 检测（尽力而为），有界 + 快速拒绝计数 */
+    private ExecutorService consumeDetectPool;
 
     // 虚拟线程池有界并发/队列配置（可用 application.yml 覆盖；默认值保守）
     @Value("${audit.pool.write.max-concurrency:64}")
@@ -75,6 +82,16 @@ public class ThreadPoolManager {
     int alertThreads = 0;
     @Value("${audit.pool.alert.queue-capacity:10000}")
     int alertQueueCapacity = 10000;
+    /** OPT-K1：0 表示按 CPU 核数回落 Math.max(2, cores/2) */
+    @Value("${audit.pool.consume-enrich.threads:0}")
+    int consumeEnrichThreads = 0;
+    @Value("${audit.pool.consume-enrich.queue-capacity:4096}")
+    int consumeEnrichQueueCapacity = 4096;
+    /** OPT-K2：0 表示按 CPU 核数回落 Math.max(2, cores/2) */
+    @Value("${audit.pool.consume-detect.threads:0}")
+    int consumeDetectThreads = 0;
+    @Value("${audit.pool.consume-detect.queue-capacity:2048}")
+    int consumeDetectQueueCapacity = 2048;
 
     @PostConstruct
     public void init() {
@@ -97,10 +114,23 @@ public class ThreadPoolManager {
         // 威胁情报匹配独立池：与告警/检测解耦，避免大量匹配任务占满 alertPool 造成告警饥饿
         tiMatchPool = newFixedTracked("ti-match", "tiMatch", Math.max(2, cores / 2),
                 new LinkedBlockingQueue<>(5000));
+        // OPT-K1：消费侧解析/转换是纯 CPU，独立池让 Kafka 消费线程只做同步批量落库；
+        // CallerRunsPolicy 保证队列满时由消费线程自己执行，绝不因拒绝丢日志。
+        int enrichConcurrency = consumeEnrichThreads > 0 ? consumeEnrichThreads : Math.max(2, cores / 2);
+        int enrichQueue = Math.max(128, consumeEnrichQueueCapacity);
+        consumeEnrichPool = newFixed("consume-enrich", enrichConcurrency,
+                new LinkedBlockingQueue<>(enrichQueue), new ThreadPoolExecutor.CallerRunsPolicy());
+        // OPT-K2：检测是尽力而为，有界快速拒绝并计数，避免检测任务反向拖垮落库
+        int detectConcurrency = consumeDetectThreads > 0 ? consumeDetectThreads : Math.max(2, cores / 2);
+        int detectQueue = Math.max(128, consumeDetectQueueCapacity);
+        consumeDetectPool = newFixedTracked("consume-detect", "consumeDetect", detectConcurrency,
+                new LinkedBlockingQueue<>(detectQueue));
         log.info("线程池初始化完成: CPU核数={}, 解析={}, 压缩={}, 索引={}, 告警={}/队列{}, 情报匹配={}, "
+                        + "消费解析={}/队列{}, 消费检测={}/队列{}, "
                         + "写入/推送/聚合/通知=有界虚拟线程({}/{}/{}/{})",
                 cores, cores, cores, Math.max(2, cores / 2), alertConcurrency, alertQueue,
-                Math.max(2, cores / 2), writeMaxConcurrency, sseMaxConcurrency,
+                Math.max(2, cores / 2), enrichConcurrency, enrichQueue, detectConcurrency, detectQueue,
+                writeMaxConcurrency, sseMaxConcurrency,
                 aggregateMaxConcurrency, notifyMaxConcurrency);
     }
 
@@ -171,6 +201,10 @@ public class ThreadPoolManager {
     public ExecutorService getNotifyPool() { return notifyPool; }
     /** PERF-03：威胁情报匹配独立线程池 */
     public ExecutorService getTiMatchPool() { return tiMatchPool; }
+    /** OPT-K1：消费侧解析补全 / 实体转换线程池（CallerRuns 兜底） */
+    public ExecutorService getConsumeEnrichPool() { return consumeEnrichPool; }
+    /** OPT-K2：消费落库后实时检测线程池（有界快速拒绝） */
+    public ExecutorService getConsumeDetectPool() { return consumeDetectPool; }
 
     /** 线程池监控数据（active/queue/rejected 等） */
     public java.util.Map<String, Object> metrics() {
@@ -189,6 +223,9 @@ public class ThreadPoolManager {
         if (ssePool instanceof ThreadPoolExecutor p) m.put("ssePool", poolInfo("sse", p));
         if (aggregatePool instanceof ThreadPoolExecutor p) m.put("aggregatePool", poolInfo("aggregate", p));
         if (notifyPool instanceof ThreadPoolExecutor p) m.put("notifyPool", poolInfo("notify", p));
+        // OPT-K1/K2：新池的 queue/active/rejected 由 PrometheusMetricsController 统一暴露
+        if (consumeEnrichPool instanceof ThreadPoolExecutor p) m.put("consumeEnrich", poolInfo("consume-enrich", p));
+        if (consumeDetectPool instanceof ThreadPoolExecutor p) m.put("consumeDetect", poolInfo("consumeDetect", p));
         m.put("cpuCores", cores);
         return m;
     }

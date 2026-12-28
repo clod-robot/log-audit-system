@@ -8,6 +8,8 @@
   入库 EPS   = Δ collector /api/metrics audit_logs_persisted_total / Δt（Kafka 管道）
   终态落库   = Δ MySQL audit_log 行数 / Δt
   终态事件   = Δ MySQL SUM(repeat_count) / Δt（含重复聚合的等价事件数）
+  消费 EPS   = Δ web /api/metrics audit_logs_consumed_total / Δt（Kafka→MySQL 段）
+  落库 EPS   = Δ web /api/metrics audit_logs_mysql_inserted_total / Δt
   综合 EPS   = min(采集, 处理, 入库, 终态落库)（保留基线口径）
   综合事件 EPS = min(采集, 评估完成, 入库, 终态事件)（聚合语义下的真实事件吞吐）
 
@@ -239,8 +241,21 @@ def compute_window(a, b, sent):
     d["web_pool_rejected_total"] = sum(
         metric_delta(a, b, "audit_pool_rejected_total{pool=\"%s\"}" % p, "web")
         for p in ("parse", "compress", "index", "alert", "tiMatch",
-                  "writePool", "ssePool", "aggregatePool", "notifyPool")
+                  "writePool", "ssePool", "aggregatePool", "notifyPool",
+                  "consumeEnrich", "consumeDetect")
     )
+    # OPT-K4：Kafka→MySQL 消费落库链路指标（web 进程）
+    web_metrics = [
+        "audit_logs_consumed_total", "audit_logs_consume_enriched_total",
+        "audit_logs_mysql_inserted_total", "audit_logs_mysql_aggregated_total",
+        "audit_logs_consume_detect_dropped_total", "audit_logs_consume_persist_ms_total",
+    ]
+    d["web_rates"] = {k: delta_rate(a, b, k, "web") for k in web_metrics}
+    d["consume_eps"] = d["web_rates"]["audit_logs_consumed_total"]
+    d["mysql_insert_eps"] = d["web_rates"]["audit_logs_mysql_inserted_total"]
+    d["consume_enrich_eps"] = d["web_rates"]["audit_logs_consume_enriched_total"]
+    d["consume_detect_dropped"] = metric_delta(a, b, "audit_logs_consume_detect_dropped_total", "web")
+    d["consume_persist_ms"] = metric_delta(a, b, "audit_logs_consume_persist_ms_total", "web")
     d["composite_eps"] = round(min(
         d["audit_logs_received_total"],
         d["audit_alerts_evaluated_total"],
@@ -330,12 +345,14 @@ def main():
             w = stage["steady_window"]
             print(
                 "STAGE target=%d sent_eps=%.1f recv_eps=%.1f eval_eps=%.1f "
-                "eval_done=%.1f persist_eps=%.1f db_eps=%.1f db_event_eps=%.1f "
+                "eval_done=%.1f persist_eps=%.1f consume_eps=%.1f mysql_insert_eps=%.1f "
+                "db_eps=%.1f db_event_eps=%.1f "
                 "composite=%.1f composite_event=%.1f bp=%d suppressed=%d "
                 "pool_rej=%d eval_drop=%d rate_lim=%d" % (
                     rate, w["sent_eps"], w["audit_logs_received_total"],
                     w["audit_alerts_evaluated_total"], w["audit_logs_eval_completed_total"],
-                    w["audit_logs_persisted_total"], w["db_rows_eps"], w["db_events_eps"],
+                    w["audit_logs_persisted_total"], w["consume_eps"], w["mysql_insert_eps"],
+                    w["db_rows_eps"], w["db_events_eps"],
                     w["composite_eps"], w["composite_event_eps"],
                     w["deltas"]["audit_logs_backpressure_total"],
                     w["deltas"]["audit_logs_suppressed_total"],

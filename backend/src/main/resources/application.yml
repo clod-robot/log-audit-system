@@ -131,10 +131,23 @@ audit:
     alert:
       threads: ${AUDIT_POOL_ALERT_THREADS:0}            # 0=按 CPU 核数 Math.max(2,cores)
       queue-capacity: ${AUDIT_POOL_ALERT_QUEUE_CAPACITY:10000}
+    # OPT-K1：消费侧解析补全/实体转换池（CPU 密集，CallerRuns 兜底不丢日志）
+    consume-enrich:
+      threads: ${AUDIT_POOL_CONSUME_ENRICH_THREADS:0}       # 0=Math.max(2,cores/2)
+      queue-capacity: ${AUDIT_POOL_CONSUME_ENRICH_QUEUE_CAPACITY:4096}
+    # OPT-K2：落库后实时检测池（有界 + 快速拒绝计数，与告警/落库隔离）
+    consume-detect:
+      threads: ${AUDIT_POOL_CONSUME_DETECT_THREADS:0}       # 0=Math.max(2,cores/2)
+      queue-capacity: ${AUDIT_POOL_CONSUME_DETECT_QUEUE_CAPACITY:2048}
   log:
     flush-batch-size: ${AUDIT_LOG_FLUSH_BATCH_SIZE:1000}
     flush-interval-ms: ${AUDIT_LOG_FLUSH_INTERVAL_MS:100}
     mysql-batch-size: ${AUDIT_LOG_MYSQL_BATCH_SIZE:1000}
+    # OPT-K1/K2：消费落库链路开关、分片与合并组大小（false 可回退到优化前串行路径）
+    consume-enrich-enabled: ${AUDIT_LOG_CONSUME_ENRICH_ENABLED:true}
+    consume-enrich-chunk-size: ${AUDIT_LOG_CONSUME_ENRICH_CHUNK_SIZE:128}
+    consume-detect-enabled: ${AUDIT_LOG_CONSUME_DETECT_ENABLED:true}
+    consume-detect-batch-size: ${AUDIT_LOG_CONSUME_DETECT_BATCH_SIZE:64}
     spool-dir: ${AUDIT_LOG_SPOOL_DIR:./data/spool}
   # 云账号 AK/SK 加密主密钥（AES-256-GCM 派生，缺省回退 JWT 密钥）
   secret-key: ${AUDIT_SECRET_KEY:}

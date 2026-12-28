@@ -2,6 +2,8 @@ package com.audit.service.impl;
 
 import com.audit.ueba.UebaModelService;
 import com.audit.common.PageResult;
+import com.audit.concurrent.MetricsCollector;
+import com.audit.concurrent.ThreadPoolManager;
 import com.audit.entity.AuditLog;
 import com.audit.mapper.AuditLogMapper;
 import com.audit.analyze.behavior.BehaviorBaselineService;
@@ -23,6 +25,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 日志服务实现
@@ -57,6 +62,12 @@ public class LogServiceImpl implements LogService {
     /** 二级索引写入器：版本A=no-op，版本B=异步写 ES */
     private final LogIndexWriter indexWriter;
 
+    /** OPT-K1/K2：消费侧专用线程池管理器 */
+    private final ThreadPoolManager poolManager;
+
+    /** OPT-K3/K4：无锁指标收集器 */
+    private final MetricsCollector metrics;
+
     /** 与表结构对齐的字段长度上限，超长直接截断，避免整批插入因 Data too long 失败 */
     private static final int L_EVENT_ID = 64;
     private static final int L_LOG_TYPE = 32;
@@ -81,6 +92,22 @@ public class LogServiceImpl implements LogService {
     @Value("${audit.log.mysql-batch-size:1000}")
     private int batchSize = 1000;
 
+    /** OPT-K1：消费侧解析/实体转换并行化开关（false 回退到优化前串行路径） */
+    @Value("${audit.log.consume-enrich-enabled:true}")
+    private boolean consumeEnrichEnabled = true;
+
+    /** OPT-K1：并行转换的分片大小（每个任务处理多少条） */
+    @Value("${audit.log.consume-enrich-chunk-size:128}")
+    private int consumeEnrichChunkSize = 128;
+
+    /** OPT-K2：落库后实时检测开关（默认启用，不关闭检测能力） */
+    @Value("${audit.log.consume-detect-enabled:true}")
+    private boolean consumeDetectEnabled = true;
+
+    /** OPT-K2：每个检测任务承载的实体数（合并提交，降低任务数） */
+    @Value("${audit.log.consume-detect-batch-size:64}")
+    private int consumeDetectBatchSize = 64;
+
     @Override
     public void saveNormalizedLog(Map<String, Object> record) {
         enrichIfUnparsed(record);
@@ -103,13 +130,16 @@ public class LogServiceImpl implements LogService {
         if (records == null || records.isEmpty()) {
             return;
         }
+        metrics.add("logs.consume.records", records.size());
+        // OPT-K1：把 CPU 密集的解析补全 + 实体转换按分片并行到 consumeEnrichPool，
+        // 结果按下标保序；Kafka 消费线程只承担批内聚合与同步批量落库。
+        List<AuditLog> converted = convertRecords(records);
+        metrics.add("logs.consume.enriched", converted.size());
         List<AuditLog> entities = new ArrayList<>(records.size());
         // 批内聚合：同一 event_id（重复日志聚合器已让重复项复用 leader 的事件 ID）
         // 不能简单丢弃，必须把重复次数累加到保留实体，否则 repeat_count 会少计。
         java.util.Map<String, AuditLog> retained = new java.util.LinkedHashMap<>(Math.max(16, records.size() * 2));
-        for (Map<String, Object> record : records) {
-            enrichIfUnparsed(record);
-            AuditLog entity = toEntity(record);
+        for (AuditLog entity : converted) {
             // eventId 为空时 toEntity 已生成随机 UUID，不会误判为重复
             AuditLog existing = retained.get(entity.getEventId());
             if (existing == null) {
@@ -148,9 +178,101 @@ public class LogServiceImpl implements LogService {
         persistChunks(aggregated, true);
         // 版本B：MySQL 批量落库成功后异步写 ES；版本A：no-op
         indexWriter.writeBatch(entities);
-        // 行为基线检测保持逐条异步语义，异常不影响已入库数据
-        for (AuditLog e : entities) {
-            detectBaseline(e);
+        // OPT-K2：落库全部完成后才按组合并提交检测任务到独立有界池，
+        // 消费线程不再同步执行 2×N 次 alertPool 提交，避免与批量落库争用连接池。
+        submitDetection(entities);
+    }
+
+    /**
+     * OPT-K1：把「解析补全 + 实体转换」按分片并行化，结果严格按下标保序。
+     *
+     * <p>并行安全论证：</p>
+     * <ul>
+     *   <li>每个 record 是消费批内独立的 {@code Map}（JsonDeserializer 默认 LinkedHashMap），任务间不共享；</li>
+     *   <li>{@link LogAggregator} 内部为 {@code ConcurrentHashMap} + CAS 循环 + {@code LongAdder}，
+     *       本身按高并发设计（同窗口仅一个 leader，其余复用 leader eventId）；</li>
+     *   <li>结果写入按下标预分配的数组而非共享 List，保证与输入同序；
+     *       保序是批内 {@code LinkedHashMap} 聚合「首条语义」的前提；</li>
+     *   <li>池使用 {@code CallerRunsPolicy}，队列满时由消费线程自己执行该分片，绝不丢日志；</li>
+     *   <li>单条异常回退为「不解析、仅按原始字段转换」，与原有尽力而为语义一致，不影响整批。</li>
+     * </ul>
+     */
+    private List<AuditLog> convertRecords(List<Map<String, Object>> records) {
+        int n = records.size();
+        List<AuditLog> serial = new ArrayList<>(n);
+        if (!consumeEnrichEnabled || poolManager == null || n <= 1) {
+            for (Map<String, Object> r : records) {
+                serial.add(convertOne(r));
+            }
+            return serial;
+        }
+        int chunk = Math.max(1, consumeEnrichChunkSize);
+        @SuppressWarnings("unchecked")
+        AuditLog[] slots = new AuditLog[n];
+        List<Future<?>> futures = new ArrayList<>();
+        for (int from = 0; from < n; from += chunk) {
+            final int start = from;
+            final int end = Math.min(from + chunk, n);
+            futures.add(poolManager.getConsumeEnrichPool().submit(() -> {
+                for (int i = start; i < end; i++) {
+                    slots[i] = convertOne(records.get(i));
+                }
+            }));
+        }
+        for (Future<?> f : futures) {
+            try {
+                f.get();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("消费侧解析转换被中断", e);
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                if (cause instanceof RuntimeException re) {
+                    throw re;
+                }
+                throw new IllegalStateException("消费侧解析转换失败", cause);
+            }
+        }
+        for (AuditLog e : slots) {
+            if (e != null) {
+                serial.add(e);
+            }
+        }
+        return serial;
+    }
+
+    /** 单条解析补全 + 实体转换；异常时回退为原始字段转换，不吞掉、不影响整批 */
+    private AuditLog convertOne(Map<String, Object> record) {
+        try {
+            enrichIfUnparsed(record);
+        } catch (RuntimeException ex) {
+            log.debug("消费侧解析补全异常，回退原始字段: {}", ex.getMessage());
+        }
+        return toEntity(record);
+    }
+
+    /**
+     * OPT-K2：按 {@code consumeDetectBatchSize} 把检测合并为少量任务提交到 consumeDetectPool。
+     * 任务内仍逐条调用原有 detectAsync（检测能力与语义不变），但提交次数由 2×N 降为 N/组大小，
+     * 且被独立有界池削峰，不再与 Kafka 消费线程 / 批量落库争用 alertPool 与数据库连接。
+     */
+    private void submitDetection(List<AuditLog> entities) {
+        if (!consumeDetectEnabled || entities.isEmpty() || poolManager == null) {
+            return;
+        }
+        int group = Math.max(1, consumeDetectBatchSize);
+        for (int from = 0; from < entities.size(); from += group) {
+            final int start = from;
+            final int end = Math.min(from + group, entities.size());
+            try {
+                poolManager.getConsumeDetectPool().submit(() -> {
+                    for (int i = start; i < end; i++) {
+                        detectBaseline(entities.get(i));
+                    }
+                });
+            } catch (RejectedExecutionException e) {
+                metrics.add("logs.consume.detect_dropped", end - start);
+            }
         }
     }
 
@@ -173,11 +295,15 @@ public class LogServiceImpl implements LogService {
                     e.setDeleted(0);
                 }
             }
+            long t0 = System.currentTimeMillis();
             if (aggregated) {
                 auditLogMapper.insertBatchAggregated(chunk);
             } else {
                 auditLogMapper.insertBatch(chunk);
             }
+            // OPT-K3/K4：落库行数与耗时埋点，供复测区分「消费慢」与「写库慢」
+            metrics.add(aggregated ? "logs.mysql.aggregated" : "logs.mysql.inserted", chunk.size());
+            metrics.add("logs.mysql.persist_ms", System.currentTimeMillis() - t0);
         }
     }
 
