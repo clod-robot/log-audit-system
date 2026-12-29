@@ -21,10 +21,10 @@ class EsSearchPlannerTest {
     }
 
     private static final List<String> THREE_WEEKS = List.of(
-            idx(EsAnalyzer.NGRAM, "2026W50", "010000"),
-            idx(EsAnalyzer.NGRAM, "2026W51", "010000"),
-            idx(EsAnalyzer.NGRAM, "2026W52", "010000"));
-    private static final LocalDate TODAY = LocalDate.of(2026, 12, 21); // 2026W52
+            idx(EsAnalyzer.NGRAM, "2026w50", "010000"),
+            idx(EsAnalyzer.NGRAM, "2026w51", "010000"),
+            idx(EsAnalyzer.NGRAM, "2026w52", "010000"));
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 21); // 2026w52
 
     @Test
     void noTimeRangeFallsBackToAlias() {
@@ -36,7 +36,7 @@ class EsSearchPlannerTest {
         LocalDateTime start = LocalDateTime.of(2026, 12, 21, 0, 0, 0);
         LocalDateTime end = LocalDateTime.of(2026, 12, 21, 23, 59, 59);
         List<String> planned = EsSearchPlanner.plan(THREE_WEEKS, start, end, TODAY);
-        assertEquals(List.of(idx(EsAnalyzer.NGRAM, "2026W52", "010000")), planned);
+        assertEquals(List.of(idx(EsAnalyzer.NGRAM, "2026w52", "010000")), planned);
     }
 
     @Test
@@ -46,8 +46,8 @@ class EsSearchPlannerTest {
         LocalDateTime end = LocalDateTime.of(2026, 12, 22, 10, 0, 0);
         List<String> planned = EsSearchPlanner.plan(THREE_WEEKS, start, end, TODAY);
         assertEquals(List.of(
-                idx(EsAnalyzer.NGRAM, "2026W51", "010000"),
-                idx(EsAnalyzer.NGRAM, "2026W52", "010000")), planned);
+                idx(EsAnalyzer.NGRAM, "2026w51", "010000"),
+                idx(EsAnalyzer.NGRAM, "2026w52", "010000")), planned);
     }
 
     @Test
@@ -56,15 +56,15 @@ class EsSearchPlannerTest {
         List<String> all = List.of(
                 ALIAS,
                 ALIAS + "-ngram-20261221093000123",
-                idx(EsAnalyzer.NGRAM, "2026W51", "010000"),
-                idx(EsAnalyzer.NGRAM, "2026W52", "020000"));
+                idx(EsAnalyzer.NGRAM, "2026w51", "010000"),
+                idx(EsAnalyzer.NGRAM, "2026w52", "020000"));
         LocalDateTime start = LocalDateTime.of(2026, 12, 21, 0, 0, 0);
         LocalDateTime end = LocalDateTime.of(2026, 12, 21, 12, 0, 0);
         List<String> planned = EsSearchPlanner.plan(all, start, end, TODAY);
         assertTrue(planned.contains(ALIAS));
         assertTrue(planned.contains(ALIAS + "-ngram-20261221093000123"));
-        assertTrue(planned.contains(idx(EsAnalyzer.NGRAM, "2026W52", "020000")));
-        assertFalse(planned.contains(idx(EsAnalyzer.NGRAM, "2026W51", "010000")));
+        assertTrue(planned.contains(idx(EsAnalyzer.NGRAM, "2026w52", "020000")));
+        assertFalse(planned.contains(idx(EsAnalyzer.NGRAM, "2026w51", "010000")));
     }
 
     @Test
@@ -80,8 +80,8 @@ class EsSearchPlannerTest {
         LocalDateTime start = LocalDateTime.of(2026, 12, 21, 0, 0, 0);
         LocalDateTime end = LocalDateTime.of(2026, 12, 21, 12, 0, 0);
         List<String> onlyWeek52 = List.of(
-                idx(EsAnalyzer.NGRAM, "2026W52", "010000"),
-                idx(EsAnalyzer.IK_SMART, "2026W52", "020000"));
+                idx(EsAnalyzer.NGRAM, "2026w52", "010000"),
+                idx(EsAnalyzer.IK_SMART, "2026w52", "020000"));
         assertTrue(EsSearchPlanner.plan(onlyWeek52, start, end, TODAY).isEmpty());
         // 查询周没有任何索引 → 回退整别名（交给 ES 返回空，不因时钟/计算异常漏查）
         LocalDateTime old = LocalDateTime.of(2026, 6, 1, 0, 0, 0);
@@ -92,17 +92,17 @@ class EsSearchPlannerTest {
 
     @Test
     void isoWeekBasedYearBoundary() {
-        // 2027-01-01 是周五，ISO 周为 2026W53；2027W01 从 2027-01-04 才开始
-        assertEquals("2026W53", EsSearchPlanner.weekKey(LocalDate.of(2027, 1, 1)));
-        assertEquals("2027W01", EsSearchPlanner.weekKey(LocalDate.of(2027, 1, 4)));
+        // 2027-01-01 是周五，ISO 周为 2026w53；2027w01 从 2027-01-04 才开始
+        assertEquals("2026w53", EsSearchPlanner.weekKey(LocalDate.of(2027, 1, 1)));
+        assertEquals("2027w01", EsSearchPlanner.weekKey(LocalDate.of(2027, 1, 4)));
         List<String> all = List.of(
-                idx(EsAnalyzer.NGRAM, "2026W52", "010000"),
-                idx(EsAnalyzer.NGRAM, "2026W53", "010000"),
-                idx(EsAnalyzer.NGRAM, "2027W01", "010000"));
+                idx(EsAnalyzer.NGRAM, "2026w52", "010000"),
+                idx(EsAnalyzer.NGRAM, "2026w53", "010000"),
+                idx(EsAnalyzer.NGRAM, "2027w01", "010000"));
         LocalDateTime start = LocalDateTime.of(2026, 12, 28, 0, 0, 0);
         LocalDateTime end = LocalDateTime.of(2027, 1, 3, 23, 59, 59);
         List<String> planned = EsSearchPlanner.plan(all, start, end, LocalDate.of(2027, 1, 3));
-        assertEquals(List.of(idx(EsAnalyzer.NGRAM, "2026W53", "010000")), planned);
+        assertEquals(List.of(idx(EsAnalyzer.NGRAM, "2026w53", "010000")), planned);
     }
 
     @Test
@@ -111,7 +111,7 @@ class EsSearchPlannerTest {
         LocalDateTime end = LocalDateTime.of(2026, 12, 16, 12, 0, 0);
         List<String> planned = EsSearchPlanner.plan(THREE_WEEKS, null, end, TODAY);
         assertEquals(List.of(
-                idx(EsAnalyzer.NGRAM, "2026W50", "010000"),
-                idx(EsAnalyzer.NGRAM, "2026W51", "010000")), planned);
+                idx(EsAnalyzer.NGRAM, "2026w50", "010000"),
+                idx(EsAnalyzer.NGRAM, "2026w51", "010000")), planned);
     }
 }

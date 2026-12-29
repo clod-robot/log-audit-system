@@ -50,9 +50,9 @@ class ElasticsearchSearchEngineTest {
         engine = new ElasticsearchSearchEngine(restClient, props, new EsDocumentMapper(), indexManager, metrics);
 
         when(indexManager.listIndices("audit-log-fulltext")).thenReturn(List.of(
-                "audit-log-fulltext-ngram-2026W50-010000",
-                "audit-log-fulltext-ngram-2026W51-010000",
-                "audit-log-fulltext-ngram-2026W52-010000"));
+                "audit-log-fulltext-ngram-2026w50-010000",
+                "audit-log-fulltext-ngram-2026w51-010000",
+                "audit-log-fulltext-ngram-2026w52-010000"));
     }
 
     private static Response resp(String json) throws Exception {
@@ -85,7 +85,7 @@ class ElasticsearchSearchEngineTest {
 
         assertEquals(1, r.getTotal());
         Request req = captureRequest();
-        assertEquals("/audit-log-fulltext-ngram-2026W52-010000/_search", req.getEndpoint());
+        assertEquals("/audit-log-fulltext-ngram-2026w52-010000/_search", req.getEndpoint());
         assertTrue(metrics.count() >= 1);
     }
 

@@ -69,7 +69,7 @@ public class EsRolloverService {
         String activeWrite = indexManager.currentAliasTarget(writeAlias);
         int retentionDays = Math.max(180, props.getEsRetentionDays());
         LocalDate cutoff = LocalDate.now().minusDays(retentionDays);
-        String cutoffWeek = String.format("%04dW%02d", cutoff.get(IsoFields.WEEK_BASED_YEAR),
+        String cutoffWeek = String.format("%04dw%02d", cutoff.get(IsoFields.WEEK_BASED_YEAR),
                 cutoff.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
         List<String> indices = indexManager.listIndices(alias);
         for (String index : indices) {
@@ -84,13 +84,13 @@ public class EsRolloverService {
         }
     }
 
-    /** 从索引名解析周键（形如 {alias}-{analyzer}-2026W52-HHMMSS）；解析不出返回 null */
+    /** 从索引名解析周键（形如 {alias}-{analyzer}-2026w52-HHMMSS）；解析不出返回 null */
     static String weekKeyFromIndex(String index) {
         if (index == null) {
             return null;
         }
         java.util.regex.Matcher m = java.util.regex.Pattern
-                .compile("(\\d{4}W\\d{2})(-\\d{6})?$").matcher(index);
+                .compile("(\\d{4}w\\d{2})(-\\d{6})?$").matcher(index);
         return m.find() ? m.group(1) : null;
     }
 }

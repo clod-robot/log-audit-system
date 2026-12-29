@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public final class EsSearchPlanner {
 
     /** 周索引名尾部：-{yyyy}W{ww}-{HHmmss} */
-    private static final Pattern WEEK_KEY = Pattern.compile("-(\\d{4}W\\d{2})-\\d{6}$");
+    private static final Pattern WEEK_KEY = Pattern.compile("-(\\d{4}w\\d{2})-\\d{6}$");
 
     /** 时间范围超过该天数（约 17 周）不做裁剪，直接查整别名，避免大范围下逐个拼索引反而更慢 */
     static final long MAX_PRUNE_DAYS = 120L;
@@ -31,9 +31,9 @@ public final class EsSearchPlanner {
     private EsSearchPlanner() {
     }
 
-    /** 日期所属 ISO 周键，如 2026W52（与索引命名规则一致） */
+    /** 日期所属 ISO 周键，如 2026w52（与索引命名规则一致） */
     public static String weekKey(LocalDate d) {
-        return String.format("%04dW%02d", d.get(IsoFields.WEEK_BASED_YEAR),
+        return String.format("%04dw%02d", d.get(IsoFields.WEEK_BASED_YEAR),
                 d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
     }
 

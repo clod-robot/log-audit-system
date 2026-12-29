@@ -30,7 +30,11 @@ class EsIndexManagerTemplateTest {
     void ngramTemplateDefinesCustomAnalyzerAndBindsTextFields() throws Exception {
         Map<String, Object> t = parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false));
         Map<String, Object> settings = map(t.get("settings"));
-        assertEquals("1s", settings.get("refresh_interval"));
+        // OPT-E1：默认刷新间隔 10s（ES 默认 1s 会持续制造小 segment）；translog 默认 async；merge 线程 1
+        assertEquals("10s", settings.get("refresh_interval"));
+        assertEquals("async", settings.get("index.translog.durability"));
+        assertEquals("5s", settings.get("index.translog.sync_interval"));
+        assertEquals(1, settings.get("index.merge.scheduler.max_thread_count"));
         assertEquals(Boolean.TRUE, settings.containsKey("analysis"));
 
         Map<String, Object> analysis = map(settings.get("analysis"));
@@ -44,6 +48,8 @@ class EsIndexManagerTemplateTest {
 
         Map<String, Object> props = map(map(t.get("mappings")).get("properties"));
         assertEquals("audit_text", map(props.get("rawMessage")).get("analyzer"));
+        // OPT-E2：rawMessage 不再带 .keyword 子域（未被任何查询/排序/聚合引用，去掉一条全文写放大）
+        assertFalse(map(props.get("rawMessage")).containsKey("fields"), "rawMessage 不应再有 keyword 子域");
         assertEquals("audit_text", map(map(map(props.get("eventName")).get("fields")).get("text")).get("analyzer"));
         assertEquals("audit_text", map(props.get("extraJson")).get("analyzer"));
     }
@@ -109,10 +115,10 @@ class EsIndexManagerTemplateTest {
 
     @Test
     void weeklyIndexNameEncodesAnalyzerAndWeek() {
-        String n = EsIndexManager.newWeeklyIndexName("audit-log-fulltext", EsAnalyzer.NGRAM, "2026W52");
-        assertTrue(n.startsWith("audit-log-fulltext-ngram-2026W52-"), n);
+        String n = EsIndexManager.newWeeklyIndexName("audit-log-fulltext", EsAnalyzer.NGRAM, "2026w52");
+        assertTrue(n.startsWith("audit-log-fulltext-ngram-2026w52-"), n);
         assertEquals(EsAnalyzer.NGRAM, EsAnalyzer.fromIndexName(n));
-        assertTrue(n.matches(".*-2026W52-\\d{6}$"), n);
+        assertTrue(n.matches(".*-2026w52-\\d{6}$"), n);
     }
 
     @Test
@@ -168,6 +174,39 @@ class EsIndexManagerTemplateTest {
         Map<String, Object> settings = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false)).get("settings"));
         assertEquals(EsIndexManager.DEFAULT_TOTAL_FIELDS_LIMIT, settings.get("index.mapping.total_fields.limit"));
         assertEquals(EsIndexManager.DEFAULT_SLOWLOG_QUERY_WARN, settings.get("index.search.slowlog.threshold.query.warn"));
+    }
+
+    @Test
+    void writeSideSettingsAreConfigurableAndSanitized() throws Exception {
+        Map<String, Object> s = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false,
+                1, 0, null, 200, "2s", "30s", "request", "1s", 4)).get("settings"));
+        assertEquals("30s", s.get("refresh_interval"));
+        assertEquals("request", s.get("index.translog.durability"));
+        assertFalse(s.containsKey("index.translog.sync_interval"), "request 模式不写 sync_interval");
+        assertEquals(4, s.get("index.merge.scheduler.max_thread_count"));
+
+        // 非法值回退默认，保证模板仍是合法 JSON 且不会把配置注入带进 ES
+        Map<String, Object> safe = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, false,
+                1, 0, null, 200, "2s", "1s\",\"evil\":true", "bogus", "x", 0)).get("settings"));
+        assertEquals(EsIndexManager.DEFAULT_REFRESH_INTERVAL, safe.get("refresh_interval"));
+        assertEquals(EsIndexManager.DEFAULT_TRANSLOG_DURABILITY, safe.get("index.translog.durability"));
+        assertEquals(EsIndexManager.DEFAULT_TRANSLOG_SYNC_INTERVAL, safe.get("index.translog.sync_interval"));
+        assertEquals(EsIndexManager.DEFAULT_MERGE_MAX_THREADS, safe.get("index.merge.scheduler.max_thread_count"));
+
+        assertEquals("-1", EsIndexManager.normalizeRefresh("-1"));
+        assertEquals("500ms", EsIndexManager.normalizeRefresh(" 500ms "));
+        assertEquals("10s", EsIndexManager.normalizeRefresh("99999999s"));
+        assertEquals("request", EsIndexManager.normalizeDurability("REQUEST"));
+        assertEquals("async", EsIndexManager.normalizeDurability("evil"));
+        assertEquals("5s", EsIndexManager.normalizeSyncInterval("5m"));
+    }
+
+    @Test
+    void bulkBuildOverridesRefreshButKeepsOtherWriteSettings() throws Exception {
+        Map<String, Object> s = map(parse(EsIndexManager.buildIndexTemplate(EsAnalyzer.NGRAM, true,
+                1, 0, null, 200, "2s", "30s", "async", "5s", 1)).get("settings"));
+        assertEquals("-1", s.get("refresh_interval"));
+        assertEquals("async", s.get("index.translog.durability"));
     }
 
     @Test

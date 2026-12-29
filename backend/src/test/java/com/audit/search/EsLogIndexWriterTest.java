@@ -5,6 +5,7 @@ import com.audit.entity.AuditLog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.entity.GzipCompressingEntity;
+import org.apache.http.util.EntityUtils;
 import org.elasticsearch.client.Request;
 import org.elasticsearch.client.Response;
 import org.elasticsearch.client.RestClient;
@@ -150,5 +151,54 @@ class EsLogIndexWriterTest {
         verify(client).performRequest(cap.capture());
         assertFalse(cap.getValue().getEntity() instanceof GzipCompressingEntity);
         assertNotNull(cap.getValue().getEntity());
+    }
+
+    /** OPT-E3：流式 NDJSON 按字节上限切分 bulk，统计项完整记录 */
+    @Test
+    void bulkSplitByBytesAndStatsRecorded() throws Exception {
+        RestClient client = mock(RestClient.class);
+        when(client.performRequest(any(Request.class))).thenAnswer(inv -> ok(false));
+        SearchProperties p = props();
+        p.setEsBulkSize(100);
+        p.setEsBulkMaxBytes(1024);
+        EsLogIndexWriter writer = new EsLogIndexWriter(client, p, new EsDocumentMapper(), mock(ThreadPoolManager.class));
+
+        java.util.List<AuditLog> batch = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            AuditLog e = entity();
+            e.setEventId("evt-" + i);
+            e.setRawMessage("x".repeat(300));
+            batch.add(e);
+        }
+        ReflectionTestUtils.invokeMethod(writer, "doWrite", batch);
+
+        ArgumentCaptor<Request> cap = ArgumentCaptor.forClass(Request.class);
+        verify(client, atLeast(2)).performRequest(cap.capture());
+        int docs = 0;
+        for (Request r : cap.getAllValues()) {
+            byte[] body = EntityUtils.toByteArray(r.getEntity());
+            assertTrue(body.length <= 2048, "单请求应受字节上限约束: " + body.length);
+            assertEquals('\n', body[body.length - 1], "bulk 必须以换行结尾");
+            String text = new String(body, StandardCharsets.UTF_8);
+            String[] lines = text.split("\n", -1);
+            // 每条文档 2 行（action + doc），末尾空行拆出 2 个空串
+            assertEquals(0, (lines.length - 2) % 2, "action/doc 必须成对: " + lines.length);
+            for (int i = 0; i < lines.length - 2; i += 2) {
+                assertTrue(lines[i].contains("\"index\":{"), lines[i]);
+                assertTrue(lines[i].contains("\"_index\":\"audit-log-fulltext-write\""), lines[i]);
+                assertTrue(lines[i].contains("\"_id\":\"evt-"), lines[i]);
+                assertTrue(lines[i + 1].startsWith("{\"id\":1,"), lines[i + 1]);
+                docs++;
+            }
+        }
+        assertEquals(10, docs);
+        Map<String, Object> st = writer.stats();
+        assertEquals(10L, st.get("indexedTotal"));
+        assertEquals(0L, st.get("failedTotal"));
+        assertEquals((long) cap.getAllValues().size(), st.get("bulkRequests"));
+        assertEquals(0L, st.get("bulkFailures"));
+        assertTrue((Long) st.get("bytesTotal") > 0);
+        assertEquals(0L, st.get("retriedTotal"));
+        assertNotNull(st.get("bulkMsTotal"));
     }
 }

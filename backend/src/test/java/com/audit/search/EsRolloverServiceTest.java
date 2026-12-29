@@ -11,9 +11,9 @@ class EsRolloverServiceTest {
 
     @Test
     void weekKeyParsedFromWeeklyIndexName() {
-        assertEquals("2026W52", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ngram-2026W52-153000"));
-        assertEquals("2027W01", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ik_smart-2027W01-093000"));
-        assertEquals("2026W05", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ngram-2026W05"));
+        assertEquals("2026w52", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ngram-2026w52-153000"));
+        assertEquals("2027w01", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ik_smart-2027w01-093000"));
+        assertEquals("2026w05", EsRolloverService.weekKeyFromIndex("audit-log-fulltext-ngram-2026w05"));
     }
 
     @Test
@@ -25,6 +25,6 @@ class EsRolloverServiceTest {
 
     @Test
     void currentWeekKeyFormat() {
-        assertTrue(EsIndexManager.currentWeekKey().matches("\\d{4}W\\d{2}"));
+        assertTrue(EsIndexManager.currentWeekKey().matches("\\d{4}w\\d{2}"));
     }
 }

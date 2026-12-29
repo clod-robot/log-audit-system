@@ -12,6 +12,9 @@
   落库 EPS   = Δ web /api/metrics audit_logs_mysql_inserted_total / Δt
   综合 EPS   = min(采集, 处理, 入库, 终态落库)（保留基线口径）
   综合事件 EPS = min(采集, 评估完成, 入库, 终态事件)（聚合语义下的真实事件吞吐）
+  版本B（ELK）追加：
+  ES 写入 EPS = Δ ES _stats primaries.indexing.index_total / Δt（交叉核对 web audit_es_index_write_total）
+  ELK 综合事件 EPS = min(采集, 评估完成, 入库, 终态事件, ES 写入 EPS)
 
 用法示例：
   python3 eps_bench.py --warmup-rate 200 --warmup-duration 5 \
@@ -33,6 +36,8 @@ from datetime import datetime, timedelta, timezone
 COLLECTOR_METRICS = "http://127.0.0.1:8082/api/metrics"
 WEB_METRICS = "http://127.0.0.1:8080/api/metrics"
 HEALTH = "http://127.0.0.1:8080/api/health/ready"
+# 版本B（ELK）：ES 索引统计（读别名匹配全部周索引，只取 primaries 避免副本重复计数）
+ES_STATS = "http://127.0.0.1:9200/audit-log-fulltext*/_stats/docs,indexing?filter_path=_all.primaries.docs.count,_all.primaries.indexing.index_total,_all.primaries.indexing.index_failed,_all.primaries.indexing.throttle_time_in_millis"
 AUDIT_ENV = "/opt/log-audit/backend/audit.env"
 METRICS_TOKEN_ENV = "AUDIT_METRICS_TOKEN"
 
@@ -60,13 +65,11 @@ def parse_metrics(url, token):
     return out
 
 
-def mysql_audit_count():
-    """读取 audit.env 建立临时凭据文件，查询后立即删除；不输出任何凭据。
+DB_BASE_ID = 0
 
-    返回 (audit_log 总行数, 压测标记日志的 SUM(repeat_count))。
-    repeat_count 是 LogAggregator 重复日志聚合的计数：行数口径会低估真实事件吞吐，
-    因此单独采集事件口径用于交叉验证。
-    """
+
+def _mysql_exec(sql, timeout=300):
+    """以 audit.env 凭据执行只读查询，返回非空行列表；不输出任何凭据。"""
     cfg = {}
     with open(AUDIT_ENV, encoding="utf-8") as f:
         for line in f:
@@ -83,18 +86,61 @@ def mysql_audit_count():
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write("[client]\nuser=%s\npassword=%s\n" % (user, password))
         out = subprocess.check_output(
-            ["mysql", "--defaults-extra-file=" + cnf, "-N", db,
-             "-e", "SELECT COUNT(*) FROM audit_log; "
-                   "SELECT COALESCE(SUM(repeat_count),0) FROM audit_log "
-                   "WHERE raw_message LIKE '%eps_bench_20261228%';"],
-            stderr=subprocess.DEVNULL, text=True, timeout=60)
-        lines = [x.strip() for x in out.strip().splitlines() if x.strip()]
-        return int(lines[0]), int(lines[1] if len(lines) > 1 else 0)
+            ["mysql", "--defaults-extra-file=" + cnf, "-N", db, "-e", sql],
+            stderr=subprocess.DEVNULL, text=True, timeout=timeout)
+        return [x.strip() for x in out.strip().splitlines() if x.strip()]
     finally:
         try:
             os.unlink(cnf)
         except OSError:
             pass
+
+
+def db_capture_base():
+    """记录压测开始前 audit_log 的最大主键，后续仅统计该主键之后的新增行。
+
+    LIKE '%token%' 全表扫描在几十万行后需数十秒~数分钟，会把稳态窗口分母撑大，
+    导致全部速率被稀释；主键区间扫描只读新增行，等价且常数级。
+    """
+    global DB_BASE_ID
+    try:
+        lines = _mysql_exec("SELECT COALESCE(MAX(id),0) FROM audit_log;", timeout=60)
+        DB_BASE_ID = int(lines[0]) if lines else 0
+    except Exception as e:  # noqa: BLE001
+        DB_BASE_ID = 0
+        print("DB baseline warn:", str(e)[:120], flush=True)
+    print("DB baseline id=%d" % DB_BASE_ID, flush=True)
+
+
+def mysql_audit_count():
+    """返回 (主键基线之后的新增行数, 新增行的 SUM(repeat_count))。
+
+    repeat_count 是 LogAggregator 重复日志聚合的计数：行数口径会低估真实事件吞吐，
+    因此单独采集事件口径用于交叉验证。窗口内只取增量，绝对值不参与速率计算。
+    """
+    sql = ("SELECT COUNT(*) FROM audit_log WHERE id > %d; "
+           "SELECT COALESCE(SUM(repeat_count),0) FROM audit_log WHERE id > %d;") % (DB_BASE_ID, DB_BASE_ID)
+    lines = _mysql_exec(sql, timeout=300)
+    return int(lines[0]), int(lines[1] if len(lines) > 1 else 0)
+
+
+def es_stats():
+    """版本B：读取 ES 索引写入总计数（primaries）。ES 不可达（版本A）时返回 unavailable。"""
+    try:
+        with urllib.request.urlopen(ES_STATS, timeout=12) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        p = d.get("_all", {}).get("primaries", {})
+        idx = p.get("indexing", {})
+        return {
+            "docs": int(p.get("docs", {}).get("count", 0)),
+            "index_total": int(idx.get("index_total", 0)),
+            "index_failed": int(idx.get("index_failed", 0)),
+            "throttle_ms": int(idx.get("throttle_time_in_millis", 0)),
+            "available": True,
+        }
+    except Exception as e:
+        return {"docs": 0, "index_total": 0, "index_failed": 0, "throttle_ms": 0,
+                "available": False, "error": str(e)[:120]}
 
 
 def snapshot(token):
@@ -105,6 +151,7 @@ def snapshot(token):
         "web": parse_metrics(WEB_METRICS, token),
         "db_rows": db_rows,
         "db_events": db_events,
+        "es": es_stats(),
     }
 
 
@@ -251,6 +298,29 @@ def compute_window(a, b, sent):
         "audit_logs_consume_detect_dropped_total", "audit_logs_consume_persist_ms_total",
     ]
     d["web_rates"] = {k: delta_rate(a, b, k, "web") for k in web_metrics}
+    # OPT-E5：版本B（ELK）ES 写入指标 + ES 侧 _stats 文档计数
+    es_metrics = [
+        "audit_es_index_write_total", "audit_es_index_write_failed_total",
+        "audit_es_index_write_retried_total", "audit_es_index_bulk_requests_total",
+        "audit_es_index_bulk_failures_total", "audit_es_index_bulk_ms_total",
+        "audit_es_index_bytes_total",
+    ]
+    d["es_web_rates"] = {k: delta_rate(a, b, k, "web") for k in es_metrics}
+    d["es_web_deltas"] = {k: metric_delta(a, b, k, "web") for k in es_metrics}
+    es_a = a.get("es") or {}
+    es_b = b.get("es") or {}
+    d["es_available"] = bool(es_b.get("available"))
+    d["es_docs"] = es_b.get("docs", 0)
+    d["es_docs_delta"] = es_b.get("docs", 0) - es_a.get("docs", 0)
+    d["es_index_eps"] = round((es_b.get("index_total", 0) - es_a.get("index_total", 0)) / dt, 2)
+    d["es_index_failed_delta"] = es_b.get("index_failed", 0) - es_a.get("index_failed", 0)
+    d["es_throttle_ms_delta"] = es_b.get("throttle_ms", 0) - es_a.get("throttle_ms", 0)
+    d["es_write_eps"] = d["es_web_rates"]["audit_es_index_write_total"]
+    d["es_write_failed_delta"] = d["es_web_deltas"]["audit_es_index_write_failed_total"]
+    d["es_bulk_requests_delta"] = d["es_web_deltas"]["audit_es_index_bulk_requests_total"]
+    d["es_bulk_failures_delta"] = d["es_web_deltas"]["audit_es_index_bulk_failures_total"]
+    d["es_retried_delta"] = d["es_web_deltas"]["audit_es_index_write_retried_total"]
+    d["es_bulk_ms_delta"] = d["es_web_deltas"]["audit_es_index_bulk_ms_total"]
     d["consume_eps"] = d["web_rates"]["audit_logs_consumed_total"]
     d["mysql_insert_eps"] = d["web_rates"]["audit_logs_mysql_inserted_total"]
     d["consume_enrich_eps"] = d["web_rates"]["audit_logs_consume_enriched_total"]
@@ -268,6 +338,16 @@ def compute_window(a, b, sent):
         d["audit_logs_persisted_total"],
         d["db_events_eps"],
     ), 2)
+    # OPT-E5：ELK 综合事件 EPS = min(版本A 综合事件四分量, ES 写入 EPS)
+    # 版本A（ES 不可达）不输出该字段，保持旧报告结构兼容
+    if d["es_available"]:
+        d["elk_composite_event_eps"] = round(min(
+            d["audit_logs_received_total"],
+            d["audit_logs_eval_completed_total"],
+            d["audit_logs_persisted_total"],
+            d["db_events_eps"],
+            d["es_index_eps"],
+        ), 2)
     d["jvm_heap_used_bytes"] = int(b["collector"].get("audit_jvm_memory_used_bytes", 0))
     d["jvm_threads_live"] = int(b["collector"].get("audit_jvm_threads_live", 0))
     return d
@@ -300,6 +380,7 @@ def main():
     }
     seq = 1
     try:
+        db_capture_base()
         # 预热
         if args.warmup_duration > 0:
             s0 = snapshot(token)
@@ -348,7 +429,8 @@ def main():
                 "eval_done=%.1f persist_eps=%.1f consume_eps=%.1f mysql_insert_eps=%.1f "
                 "db_eps=%.1f db_event_eps=%.1f "
                 "composite=%.1f composite_event=%.1f bp=%d suppressed=%d "
-                "pool_rej=%d eval_drop=%d rate_lim=%d" % (
+                "pool_rej=%d eval_drop=%d rate_lim=%d es_eps=%.1f es_write=%.1f "
+                "es_fail=%d es_retry=%d es_bulk_req=%d elk_composite=%.1f" % (
                     rate, w["sent_eps"], w["audit_logs_received_total"],
                     w["audit_alerts_evaluated_total"], w["audit_logs_eval_completed_total"],
                     w["audit_logs_persisted_total"], w["consume_eps"], w["mysql_insert_eps"],
@@ -359,6 +441,10 @@ def main():
                     w["collector_pool_rejected_total"],
                     w["deltas"]["audit_alerts_eval_dropped_total"],
                     w["deltas"]["audit_logs_ingest_rate_limited_total"],
+                    w.get("es_index_eps", 0.0), w.get("es_write_eps", 0.0),
+                    w.get("es_write_failed_delta", 0) + w.get("es_index_failed_delta", 0),
+                    w.get("es_retried_delta", 0), w.get("es_bulk_requests_delta", 0),
+                    w.get("elk_composite_event_eps", 0.0),
                 ),
                 flush=True,
             )

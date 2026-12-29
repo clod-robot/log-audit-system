@@ -90,10 +90,10 @@ public class EsIndexManager {
                 currentAliasTarget(props.getEsWriteAlias()), configuredAnalyzer().code());
     }
 
-    /** 当前 ISO 周键，如 2026W52（按自然周滚动，删除粒度 ≤7 天） */
+    /** 当前 ISO 周键，如 2026w52（按自然周滚动，删除粒度 ≤7 天） */
     static String currentWeekKey() {
         LocalDate d = LocalDate.now();
-        return String.format("%04dW%02d", d.get(IsoFields.WEEK_BASED_YEAR),
+        return String.format("%04dw%02d", d.get(IsoFields.WEEK_BASED_YEAR),
                 d.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR));
     }
 
@@ -281,6 +281,11 @@ public class EsIndexManager {
     /** 默认字段数上限（防字段爆炸）/ 默认 ES 侧慢查询日志阈值 */
     static final int DEFAULT_TOTAL_FIELDS_LIMIT = 200;
     static final String DEFAULT_SLOWLOG_QUERY_WARN = "2s";
+    /** OPT-E1：写索引侧默认值（与 SearchProperties 默认一致） */
+    static final String DEFAULT_REFRESH_INTERVAL = "10s";
+    static final String DEFAULT_TRANSLOG_DURABILITY = "async";
+    static final String DEFAULT_TRANSLOG_SYNC_INTERVAL = "5s";
+    static final int DEFAULT_MERGE_MAX_THREADS = 1;
 
     static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild) {
         return buildIndexTemplate(analyzer, bulkBuild, 1, 0, null);
@@ -306,6 +311,25 @@ public class EsIndexManager {
     static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild,
                                      int shards, int replicas, String ilmPolicy,
                                      int totalFieldsLimit, String slowlogQueryWarn) {
+        return buildIndexTemplate(analyzer, bulkBuild, shards, replicas, ilmPolicy, totalFieldsLimit,
+                slowlogQueryWarn, DEFAULT_REFRESH_INTERVAL, DEFAULT_TRANSLOG_DURABILITY,
+                DEFAULT_TRANSLOG_SYNC_INTERVAL, DEFAULT_MERGE_MAX_THREADS);
+    }
+
+    /**
+     * OPT-E1：写索引侧可调参数（refresh / translog / merge 线程）。
+     * 这些 settings 只影响新建索引；旧索引需重建或手工改 settings。
+     *
+     * @param refreshInterval   刷新间隔（"-1" 关闭）；bulkBuild=true 时强制 "-1"
+     * @param translogDurability request / async
+     * @param translogSyncInterval async 模式 fsync 周期
+     * @param mergeMaxThreads    单索引后台 merge 线程数
+     */
+    static String buildIndexTemplate(EsAnalyzer analyzer, boolean bulkBuild,
+                                     int shards, int replicas, String ilmPolicy,
+                                     int totalFieldsLimit, String slowlogQueryWarn,
+                                     String refreshInterval, String translogDurability,
+                                     String translogSyncInterval, int mergeMaxThreads) {
         EsAnalyzer a = analyzer == null ? EsAnalyzer.NGRAM : analyzer;
         String analyzerRef;
         String ngramSetting;
@@ -343,6 +367,13 @@ public class EsIndexManager {
         int safeReplicas = Math.max(0, replicas);
         int safeFieldsLimit = totalFieldsLimit > 0 ? totalFieldsLimit : DEFAULT_TOTAL_FIELDS_LIMIT;
         String safeSlowlog = normalizeSlowlog(slowlogQueryWarn);
+        String safeRefresh = bulkBuild ? "-1" : normalizeRefresh(refreshInterval);
+        String safeDurability = normalizeDurability(translogDurability);
+        String safeSync = normalizeSyncInterval(translogSyncInterval);
+        int safeMerge = mergeMaxThreads > 0 ? mergeMaxThreads : DEFAULT_MERGE_MAX_THREADS;
+        // OPT-E1：translog async 才需要 sync_interval；request 模式每次 bulk 都 fsync
+        String translogSyncSetting = "async".equals(safeDurability)
+                ? ",\n        \"index.translog.sync_interval\": \"" + safeSync + "\"" : "";
         String ilmSetting = (ilmPolicy == null || ilmPolicy.isBlank()) ? ""
                 : ",\n        \"index.lifecycle.name\": \"" + ilmPolicy + "\"";
         return """
@@ -350,7 +381,9 @@ public class EsIndexManager {
                   "settings": {
                     "number_of_shards": %d,
                     "number_of_replicas": %d,
-                    "refresh_interval": "%s"%s%s%s,
+                    "refresh_interval": "%s",
+                    "index.translog.durability": "%s"%s,
+                    "index.merge.scheduler.max_thread_count": %d%s%s%s,
                     "index.mapping.total_fields.limit": %d,
                     "index.search.slowlog.threshold.query.warn": "%s",
                     "index.search.slowlog.threshold.fetch.warn": "1s",
@@ -375,7 +408,7 @@ public class EsIndexManager {
                       "hostName": {"type": "keyword"},
                       "threatLevel": {"type": "integer"},
                       "riskScore": {"type": "integer"},
-                      "rawMessage": {"type": "text", "analyzer": "%s", "fields": {"keyword": {"type": "keyword", "ignore_above": 1024}}},
+                      "rawMessage": {"type": "text", "analyzer": "%s"},
                       "ruleId": {"type": "long"},
                       "ruleName": {"type": "keyword"},
                       "geoCountry": {"type": "keyword"},
@@ -392,8 +425,46 @@ public class EsIndexManager {
                     }
                   }
                 }
-                """.formatted(safeShards, safeReplicas, bulkBuild ? "-1" : "1s", ngramSetting, analysisBlock, ilmSetting,
+                """.formatted(safeShards, safeReplicas, safeRefresh, safeDurability, translogSyncSetting,
+                safeMerge, ngramSetting, analysisBlock, ilmSetting,
                 safeFieldsLimit, safeSlowlog, analyzerRef, analyzerRef, analyzerRef);
+    }
+
+    /** refresh_interval 仅允许 "-1" 或 数字+ms/s/m；非法回退默认 */
+    static String normalizeRefresh(String raw) {
+        if (raw == null) {
+            return DEFAULT_REFRESH_INTERVAL;
+        }
+        String v = raw.trim().toLowerCase();
+        if (v.matches("-1|\\d{1,5}(ms|s|m)")) {
+            return "-1".equals(v) ? "-1" : v;
+        }
+        log.warn("[ES] refresh-interval 配置 '{}' 非法，回退默认 {}", raw, DEFAULT_REFRESH_INTERVAL);
+        return DEFAULT_REFRESH_INTERVAL;
+    }
+
+    static String normalizeDurability(String raw) {
+        if (raw == null) {
+            return DEFAULT_TRANSLOG_DURABILITY;
+        }
+        String v = raw.trim().toLowerCase();
+        if ("request".equals(v) || "async".equals(v)) {
+            return v;
+        }
+        log.warn("[ES] translog-durability 配置 '{}' 非法，回退默认 {}", raw, DEFAULT_TRANSLOG_DURABILITY);
+        return DEFAULT_TRANSLOG_DURABILITY;
+    }
+
+    static String normalizeSyncInterval(String raw) {
+        if (raw == null) {
+            return DEFAULT_TRANSLOG_SYNC_INTERVAL;
+        }
+        String v = raw.trim().toLowerCase();
+        if (v.matches("\\d{1,5}(ms|s)")) {
+            return v;
+        }
+        log.warn("[ES] translog-sync-interval 配置 '{}' 非法，回退默认 {}", raw, DEFAULT_TRANSLOG_SYNC_INTERVAL);
+        return DEFAULT_TRANSLOG_SYNC_INTERVAL;
     }
 
     /** slowlog 阈值只允许“数字+时间单位”（如 2s / 500ms / 1m），防配置注入破坏模板 JSON；非法回退默认 */
@@ -424,7 +495,9 @@ public class EsIndexManager {
         String ilm = props.isEsIlmEnabled() ? props.getEsIlmPolicy() : null;
         req.setJsonEntity(buildIndexTemplate(analyzer, bulkBuild,
                 props.getEsShards(), props.getEsReplicas(), ilm,
-                props.getEsTotalFieldsLimit(), props.getEsSlowlogQueryWarn()));
+                props.getEsTotalFieldsLimit(), props.getEsSlowlogQueryWarn(),
+                props.getEsRefreshInterval(), props.getEsTranslogDurability(),
+                props.getEsTranslogSyncInterval(), props.getEsMergeMaxThreads()));
         try {
             restClient.performRequest(req);
             log.info("[ES] 物理索引 {} 创建成功（分词器 {}，bulkBuild={}）", physical, analyzer.code(), bulkBuild);
@@ -483,10 +556,14 @@ public class EsIndexManager {
         log.info("[ES] 读别名 {} 与写别名 {} 已切换到物理索引 {}", alias, writeAlias, newPhysical);
     }
 
-    /** 大批量灌入收尾：恢复自动刷新并强制 refresh，保证切换前全部文档可检索 */
+    /** 大批量灌入收尾：恢复自动刷新（按配置间隔，非硬编码 1s）并强制 refresh，保证切换前全部文档可检索 */
     public void finishBulkIndex(String physical) throws IOException {
+        String refreshVal = normalizeRefresh(props.getEsRefreshInterval());
+        if ("-1".equals(refreshVal)) {
+            refreshVal = "1s"; // 收尾必须恢复自动刷新
+        }
         Request set = new Request("PUT", "/" + physical + "/_settings");
-        set.setJsonEntity("{\"index.refresh_interval\":\"1s\"}");
+        set.setJsonEntity("{\"index.refresh_interval\":\"" + refreshVal + "\"}");
         restClient.performRequest(set);
         refresh(physical);
     }

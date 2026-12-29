@@ -1,11 +1,13 @@
 package com.audit.search;
 
 import com.audit.entity.AuditLog;
+import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -59,6 +61,72 @@ public class EsDocumentMapper {
         d.put("createTime", fmt(e.getCreateTime()));
         d.put("deleted", e.getDeleted() == null ? 0 : e.getDeleted());
         return d;
+    }
+
+    /**
+     * OPT-E3：流式写出单个 ES 源文档（供 bulk NDJSON 直接拼接，免去每条日志 31 项 LinkedHashMap 分配）。
+     *
+     * <p><b>必须与 {@link #toDocument(AuditLog)} 保持字段名、顺序、取值完全一致</b>——
+     * 由 {@code EsDocumentMapperStreamTest} 做逐字段等价性断言。</p>
+     */
+    public void writeDocument(JsonGenerator gen, AuditLog e) throws IOException {
+        gen.writeStartObject();
+        writeLong(gen, "id", e.getId());
+        gen.writeStringField("eventId", e.getEventId());
+        writeDate(gen, "logTime", e.getLogTime());
+        gen.writeStringField("logType", e.getLogType());
+        gen.writeStringField("vendor", e.getVendor());
+        gen.writeStringField("product", e.getProduct());
+        gen.writeStringField("eventName", e.getEventName());
+        gen.writeStringField("eventCategory", e.getEventCategory());
+        gen.writeStringField("sourceIp", e.getSourceIp());
+        gen.writeStringField("destIp", e.getDestIp());
+        writeInt(gen, "sourcePort", e.getSourcePort());
+        writeInt(gen, "destPort", e.getDestPort());
+        gen.writeStringField("protocol", e.getProtocol());
+        gen.writeStringField("userName", e.getUserName());
+        gen.writeStringField("hostName", e.getHostName());
+        writeInt(gen, "threatLevel", e.getThreatLevel());
+        writeInt(gen, "riskScore", e.getRiskScore());
+        gen.writeStringField("rawMessage", e.getRawMessage());
+        writeLong(gen, "ruleId", e.getRuleId());
+        gen.writeStringField("ruleName", e.getRuleName());
+        gen.writeStringField("geoCountry", e.getGeoCountry());
+        gen.writeStringField("geoCity", e.getGeoCity());
+        gen.writeStringField("extraJson", e.getExtraJson());
+        gen.writeStringField("parseStatus", e.getParseStatus());
+        gen.writeStringField("parserName", e.getParserName());
+        gen.writeStringField("watermark", e.getWatermark());
+        writeInt(gen, "repeatCount", e.getRepeatCount());
+        writeDate(gen, "lastTime", e.getLastTime());
+        gen.writeStringField("nodeCode", e.getNodeCode());
+        writeDate(gen, "createTime", e.getCreateTime());
+        writeInt(gen, "deleted", e.getDeleted() == null ? 0 : e.getDeleted());
+        gen.writeEndObject();
+    }
+
+    private static void writeLong(JsonGenerator gen, String name, Long v) throws IOException {
+        if (v == null) {
+            gen.writeNullField(name);
+        } else {
+            gen.writeNumberField(name, v);
+        }
+    }
+
+    private static void writeInt(JsonGenerator gen, String name, Integer v) throws IOException {
+        if (v == null) {
+            gen.writeNullField(name);
+        } else {
+            gen.writeNumberField(name, v);
+        }
+    }
+
+    private static void writeDate(JsonGenerator gen, String name, LocalDateTime t) throws IOException {
+        if (t == null) {
+            gen.writeNullField(name);
+        } else {
+            gen.writeStringField(name, t.format(DF));
+        }
     }
 
     /** ES 源文档 -> 实体 */

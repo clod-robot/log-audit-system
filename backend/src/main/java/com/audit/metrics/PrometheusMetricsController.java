@@ -175,6 +175,11 @@ public class PrometheusMetricsController {
             Map<String, Object> st = esWriter.stats();
             counter(sb, "audit_es_index_write_total", "ES 写入成功的日志条数", asLong(st.get("indexedTotal")));
             counter(sb, "audit_es_index_write_failed_total", "ES 写入失败的日志条数", asLong(st.get("failedTotal")));
+            counter(sb, "audit_es_index_write_retried_total", "ES bulk 失败重试次数", asLong(st.get("retriedTotal")));
+            counter(sb, "audit_es_index_bulk_requests_total", "ES bulk 请求次数", asLong(st.get("bulkRequests")));
+            counter(sb, "audit_es_index_bulk_failures_total", "ES bulk 失败请求次数", asLong(st.get("bulkFailures")));
+            counter(sb, "audit_es_index_bulk_ms_total", "ES bulk 请求累计耗时毫秒", asLong(st.get("bulkMsTotal")));
+            counter(sb, "audit_es_index_bytes_total", "ES bulk 请求体累计字节数", asLong(st.get("bytesTotal")));
         }
 
         // ES 检索耗时/错误/慢查询

@@ -187,7 +187,19 @@ audit:
     es-bulk-retries: ${AUDIT_ES_BULK_RETRIES:3}
     es-bulk-retry-backoff-ms: ${AUDIT_ES_BULK_RETRY_BACKOFF_MS:200}
     es-bulk-concurrency: ${AUDIT_ES_BULK_CONCURRENCY:4}
+    # OPT-E4：等待 bulk 并发许可的最长时间（与请求超时分离，避免突发排队被误判为失败）
+    es-bulk-queue-wait-ms: ${AUDIT_ES_BULK_QUEUE_WAIT_MS:60000}
     es-bulk-compress: ${AUDIT_ES_BULK_COMPRESS:false}
+    # OPT-E3：单 bulk 请求体字节上限（与 es-bulk-size 同时约束，防止大报文长尾）
+    es-bulk-max-bytes: ${AUDIT_ES_BULK_MAX_BYTES:5242880}
+    # OPT-E1：写索引侧 settings（仅新建索引生效；旧索引需重建或手工改 settings）
+    # 刷新间隔：ES 默认 1s 会持续制造小 segment；"-1" 关闭自动刷新
+    es-refresh-interval: ${AUDIT_ES_REFRESH_INTERVAL:10s}
+    # translog 落盘：request（每次 bulk fsync）/ async（周期 fsync，MySQL 权威源可重建 ES）
+    es-translog-durability: ${AUDIT_ES_TRANSLOG_DURABILITY:async}
+    es-translog-sync-interval: ${AUDIT_ES_TRANSLOG_SYNC_INTERVAL:5s}
+    # 单索引后台 merge 线程数（共享机器压低 merge 抢占）
+    es-merge-max-threads: ${AUDIT_ES_MERGE_MAX_THREADS:1}
     es-timeout-ms: ${AUDIT_ES_TIMEOUT_MS:5000}
     # 生产建议 false：ES 故障时不影响 MySQL 主流程（ES 可重建）
     es-fail-fast: ${AUDIT_ES_FAIL_FAST:false}

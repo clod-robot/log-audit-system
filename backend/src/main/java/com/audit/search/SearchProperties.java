@@ -64,8 +64,31 @@ public class SearchProperties {
     @Min(value = 1, message = "audit.search.es-bulk-concurrency 必须 >= 1")
     @Max(value = 64, message = "audit.search.es-bulk-concurrency 不能超过 64")
     private int esBulkConcurrency = 4;
+    /** OPT-E4：等待 bulk 并发许可的最长时间（毫秒）。与请求超时分离：突发流量下写任务排队不应被误判为失败 */
+    @Min(value = 100, message = "audit.search.es-bulk-queue-wait-ms 必须 >= 100")
+    @Max(value = 600000, message = "audit.search.es-bulk-queue-wait-ms 不能超过 600000")
+    private int esBulkQueueWaitMs = 60000;
     /** bulk 请求体 gzip 压缩（跨机部署降低网络开销；本机 ES 可保持 false） */
     private boolean esBulkCompress = false;
+    /** OPT-E3：单个 bulk 请求体字节上限（除条数外再按字节切分，防止大报文长尾） */
+    @Min(value = 1024, message = "audit.search.es-bulk-max-bytes 必须 >= 1024")
+    @Max(value = 104857600, message = "audit.search.es-bulk-max-bytes 不能超过 104857600")
+    private int esBulkMaxBytes = 5 * 1024 * 1024;
+
+    // ===== OPT-E1：写索引侧 settings（新建索引生效；旧索引需重建/手工改 settings） =====
+    /** 写索引刷新间隔：默认 10s（ES 默认 1s，每秒一次 refresh 制造大量小 segment）；"-1" 关闭自动刷新 */
+    @Pattern(regexp = "^-1$|^\\d+(ms|s|m)$", message = "audit.search.es-refresh-interval 仅支持 -1 或 数字+ms/s/m")
+    private String esRefreshInterval = "10s";
+    /** translog 落盘策略：request（每次 bulk fsync，最安全）/ async（周期 fsync；MySQL 权威源可重建 ES） */
+    @Pattern(regexp = "(?i)^(request|async)$", message = "audit.search.es-translog-durability 仅支持 request / async")
+    private String esTranslogDurability = "async";
+    /** async 模式 translog fsync 周期 */
+    @Pattern(regexp = "^\\d+(ms|s)$", message = "audit.search.es-translog-sync-interval 仅支持 数字+ms/s")
+    private String esTranslogSyncInterval = "5s";
+    /** 单索引后台 merge 线程数（共享机器上压低后台合并抢 CPU/IO） */
+    @Min(value = 1, message = "audit.search.es-merge-max-threads 必须 >= 1")
+    @Max(value = 16, message = "audit.search.es-merge-max-threads 不能超过 16")
+    private int esMergeMaxThreads = 1;
     /** 是否投递 audit-raw-* 原始通道：双版本默认关闭（版本A无ES，版本B用Java双写），
      *  仅当仍有外部 Logstash 等消费者时设为 true */
     private boolean rawChannelEnabled = false;
@@ -334,12 +357,60 @@ public class SearchProperties {
         this.esBulkConcurrency = esBulkConcurrency;
     }
 
+    public int getEsBulkQueueWaitMs() {
+        return esBulkQueueWaitMs;
+    }
+
+    public void setEsBulkQueueWaitMs(int esBulkQueueWaitMs) {
+        this.esBulkQueueWaitMs = esBulkQueueWaitMs;
+    }
+
     public boolean isEsBulkCompress() {
         return esBulkCompress;
     }
 
     public void setEsBulkCompress(boolean esBulkCompress) {
         this.esBulkCompress = esBulkCompress;
+    }
+
+    public int getEsBulkMaxBytes() {
+        return esBulkMaxBytes;
+    }
+
+    public void setEsBulkMaxBytes(int esBulkMaxBytes) {
+        this.esBulkMaxBytes = esBulkMaxBytes;
+    }
+
+    public String getEsRefreshInterval() {
+        return esRefreshInterval;
+    }
+
+    public void setEsRefreshInterval(String esRefreshInterval) {
+        this.esRefreshInterval = esRefreshInterval;
+    }
+
+    public String getEsTranslogDurability() {
+        return esTranslogDurability;
+    }
+
+    public void setEsTranslogDurability(String esTranslogDurability) {
+        this.esTranslogDurability = esTranslogDurability;
+    }
+
+    public String getEsTranslogSyncInterval() {
+        return esTranslogSyncInterval;
+    }
+
+    public void setEsTranslogSyncInterval(String esTranslogSyncInterval) {
+        this.esTranslogSyncInterval = esTranslogSyncInterval;
+    }
+
+    public int getEsMergeMaxThreads() {
+        return esMergeMaxThreads;
+    }
+
+    public void setEsMergeMaxThreads(int esMergeMaxThreads) {
+        this.esMergeMaxThreads = esMergeMaxThreads;
     }
 
 

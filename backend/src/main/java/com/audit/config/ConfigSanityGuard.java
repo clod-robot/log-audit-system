@@ -256,6 +256,22 @@ public class ConfigSanityGuard {
         intValue("audit.search.es-bulk-retries", "ES bulk 重试次数", 3, 0, 10, errors);
         intValue("audit.search.es-bulk-retry-backoff-ms", "ES bulk 重试退避毫秒", 200, 1, 60000, errors);
         intValue("audit.search.es-bulk-concurrency", "ES bulk 并发上限", 4, 1, 64, errors);
+        intValue("audit.search.es-bulk-queue-wait-ms", "ES bulk 许可等待超时毫秒", 60000, 100, 600000, errors);
+        // OPT-E1/E3：写索引 settings 与 bulk 字节上限
+        intValue("audit.search.es-bulk-max-bytes", "ES bulk 单请求字节上限", 5 * 1024 * 1024, 1024, 104_857_600, errors);
+        intValue("audit.search.es-merge-max-threads", "ES 单索引 merge 线程数", 1, 1, 16, errors);
+        String esRefresh = stringValue("audit.search.es-refresh-interval", "10s").trim().toLowerCase();
+        if (!Pattern.matches("^-1$|^\\d+(ms|s|m)$", esRefresh)) {
+            errors.add("ES 刷新间隔（audit.search.es-refresh-interval / AUDIT_ES_REFRESH_INTERVAL）仅支持 -1 或 数字+ms/s/m，当前值: " + esRefresh);
+        }
+        String esDurability = stringValue("audit.search.es-translog-durability", "async").trim();
+        if (!"request".equalsIgnoreCase(esDurability) && !"async".equalsIgnoreCase(esDurability)) {
+            errors.add("ES translog 落盘策略（audit.search.es-translog-durability / AUDIT_ES_TRANSLOG_DURABILITY）仅支持 request / async，当前值: " + esDurability);
+        }
+        String esSync = stringValue("audit.search.es-translog-sync-interval", "5s").trim().toLowerCase();
+        if (!Pattern.matches("^\\d+(ms|s)$", esSync)) {
+            errors.add("ES translog 同步间隔（audit.search.es-translog-sync-interval / AUDIT_ES_TRANSLOG_SYNC_INTERVAL）仅支持 数字+ms/s，当前值: " + esSync);
+        }
         intValue("audit.search.es-timeout-ms", "ES 超时毫秒", 5000, 100, 600000, errors);
         intValue("audit.search.es-shards", "ES 主分片数", 3, 1, 1024, errors);
         intValue("audit.search.es-replicas", "ES 副本数", 0, 0, 100, errors);
