@@ -1,0 +1,12 @@
+{
+  "duration_sec": 134.77,
+  "target_qps": 10.0,
+  "workers": 4,
+  "ok": 566,
+  "err": 2,
+  "actual_qps": 4.2,
+  "avg_ms": 756.4,
+  "p50_ms": 100.9,
+  "p95_ms": 4352.3,
+  "p99_ms": 8003.0
+}
